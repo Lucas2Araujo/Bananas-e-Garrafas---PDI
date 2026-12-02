@@ -7,7 +7,7 @@ from PIL import Image, ImageTk
 from caracteristicas import extrair_todas_caracteristicas
 from componentes import PainelImagem
 from processamento import gerar_histograma_canal, processar_imagem, processar_matriz_bgr
-from segmentacao import aplicar_segmentacao, detectar_roi_yolo, segmentar_roi
+from segmentacao import aplicar_grabcut, aplicar_segmentacao, detectar_roi_yolo, segmentar_roi
 from validar_segmentacao import calcular_iou_dice
 from caracteristicas import extrair_vetor_caracteristicas
 from gerar_dataset_features import gerar_xy
@@ -143,6 +143,12 @@ class AnalisadorCoresApp:
         self.notebook.add(self.tab_classificacao, text="  5. Classificação (Random Forest)  ")
         self._setup_aba_classificacao()
 
+        from aba_validacao import construir_aba_validacao
+
+        self.tab_validacao = tk.Frame(self.notebook)
+        self.notebook.add(self.tab_validacao, text="  6. Validação & Explicabilidade  ")
+        construir_aba_validacao(self.tab_validacao, self)
+
         self.notebook.bind("<<NotebookTabChanged>>", self._ao_trocar_aba)
 
         self.lbl_status = tk.Label(
@@ -177,10 +183,22 @@ class AnalisadorCoresApp:
             frame, text="Extratores selecionados (Aba 4): chain, lbp",
             font=("Arial", 9, "italic"), bg="#f5f5f5", fg="#555",
         )
-        self.lbl_rf_extratores.pack(pady=(0, 15))
+        self.lbl_rf_extratores.pack(pady=(0, 8))
+
+        linha_origem = tk.Frame(frame, bg="#f5f5f5")
+        linha_origem.pack(pady=(0, 10))
+        tk.Label(linha_origem, text="Origem da Máscara:", font=("Arial", 9, "bold"), bg="#f5f5f5").pack(side=tk.LEFT, padx=(0, 6))
+        self.rf_origem_mask_var = tk.StringVar(value="Aba 2 (Otsu)")
+        ttk.Combobox(
+            linha_origem,
+            textvariable=self.rf_origem_mask_var,
+            values=["Aba 2 (Otsu)", "Aba 3 (YOLO ROI)", "Aba 6 (Pipeline)"],
+            width=20,
+            state="readonly",
+        ).pack(side=tk.LEFT)
 
         tk.Button(
-            frame, text="2. Classificar Imagem Atual (Otsu)",
+            frame, text="2. Classificar Imagem Atual",
             command=self._classificar_atual_ui, font=("Arial", 10, "bold"),
             bg="#1565c0", fg="white", padx=12, pady=6,
         ).pack(pady=(0, 10))
@@ -192,6 +210,13 @@ class AnalisadorCoresApp:
 
         self.lbl_rf_img = tk.Label(frame, bg="#e0e0e0", text="Nenhuma imagem classificada", width=420, height=280)
         self.lbl_rf_img.pack(pady=10)
+
+        self.txt_rf_metricas = tk.Text(
+            frame, height=11, font=("Consolas", 9), bg="#1e1e1e", fg="#dcdcdc", padx=10, pady=6
+        )
+        self.txt_rf_metricas.pack(fill=tk.BOTH, expand=True, pady=(6, 0))
+        self._rf_resumo_treino = "Treine o modelo para ver Acurácia, F1-macro, Matriz de Confusão e Top Features."
+        self.txt_rf_metricas.insert(tk.END, self._rf_resumo_treino + "\n")
 
     def _ao_trocar_aba(self, _event=None):
         if self.seg_img_objeto_bgr is None and self.dados_imagens.get("ind"):
@@ -217,42 +242,115 @@ class AnalisadorCoresApp:
         self.lbl_rf_extratores.config(text=f"Extratores selecionados (Aba 4): {', '.join(ativos)}")
 
     def _treinar_rf_ui(self):
+        from sklearn.metrics import accuracy_score, confusion_matrix, f1_score
+        from validacao_metricas import nomes_features
+
         ativos = self._extratores_ativos()
         npz = DATASET_DIR / "features_xy.npz"
         gerar_xy(npz, extratores=ativos)
-        self.rf_modelo, _, _ = treinar(npz)
+        self.rf_modelo, y_true, y_pred = treinar(npz)
         self.lbl_rf_status.config(text=f"Modelo: treinado ({', '.join(ativos)}) e salvo em dataset/modelo_rf.pkl")
         self._atualizar_aviso_extratores()
 
+        acc = accuracy_score(y_true, y_pred)
+        f1 = f1_score(y_true, y_pred, average="macro")
+        cm = confusion_matrix(y_true, y_pred, labels=[0, 1])
+        nomes = nomes_features(ativos)
+        top_feats = sorted(zip(nomes, self.rf_modelo.feature_importances_), key=lambda x: x[1], reverse=True)[:5]
+
+        linhas = [
+            "=== MÉTRICAS DO TREINO (K-FOLD 5 sobre máscaras GT de dataset/masks/) ===",
+            f"Acurácia: {acc:.4f}  |  F1-macro: {f1:.4f}  |  Amostras: {len(y_true)} (Garrafa={(y_true == 0).sum()}, Banana={(y_true == 1).sum()})",
+            f"Matriz de Confusão: Garrafa(0) -> [{cm[0,0]} acertos, {cm[0,1]} erros]  |  Banana(1) -> [{cm[1,0]} erros, {cm[1,1]} acertos]",
+            "Top 5 Features globais: " + ", ".join(f"{n}={v:.3f}" for n, v in top_feats),
+        ]
+        self._rf_resumo_treino = "\n".join(linhas)
+        self.txt_rf_metricas.delete("1.0", tk.END)
+        self.txt_rf_metricas.insert(tk.END, self._rf_resumo_treino + "\n")
+
     def _classificar_atual_ui(self):
+        from validacao_metricas import calcular_iou_dice, nomes_features
+
         if self.rf_modelo is None:
             messagebox.showwarning("Aviso", "Treine o modelo primeiro.")
             return
-        mask = self.seg_resultados.get("mask_otsu") if hasattr(self, "seg_resultados") else None
-        if self.seg_img_objeto_bgr is None or mask is None:
-            messagebox.showwarning("Aviso", "Carregue e segmente uma imagem na Aba 2 primeiro.")
+
+        origem = self.rf_origem_mask_var.get() if hasattr(self, "rf_origem_mask_var") else "Aba 2 (Otsu)"
+        if origem == "Aba 3 (YOLO ROI)":
+            mask = self.grabcut_resultados.get("mask_resultado") if hasattr(self, "grabcut_resultados") else None
+            img_ref = getattr(self, "grabcut_img_bgr", None) or self.seg_img_objeto_bgr
+            metodo_a3 = self.gc_metodo_var.get() if hasattr(self, "gc_metodo_var") else "?"
+            desc_origem = f"Aba 3 (YOLO ROI -> {metodo_a3})"
+        elif origem == "Aba 6 (Pipeline)":
+            mask = getattr(self, "pipeline_mask_atual", None)
+            img_ref = self.seg_img_objeto_bgr
+            desc_origem = getattr(self, "pipeline_desc_atual", "Aba 6 (Pipeline)")
+        else:
+            mask = self.seg_resultados.get("mask_otsu") if hasattr(self, "seg_resultados") else None
+            img_ref = self.seg_img_objeto_bgr
+            canal = self.seg_canal_var.get() if hasattr(self, "seg_canal_var") else "?"
+            inv = self.seg_inverter_var.get() if hasattr(self, "seg_inverter_var") else "?"
+            blur_txt = f"Gauss({self.seg_blur_var.get()})" if (hasattr(self, "seg_usar_blur_var") and self.seg_usar_blur_var.get()) else "Sem Blur"
+            desc_origem = f"Aba 2 (Otsu) | Canal={canal} | {blur_txt} | Inverter={inv}"
+
+        if img_ref is None or mask is None:
+            messagebox.showwarning("Aviso", f"Gere a máscara em '{origem}' primeiro.")
             return
 
         ativos = self._extratores_ativos()
-        x = extrair_vetor_caracteristicas(self.seg_img_objeto_bgr, mask, extratores=ativos).reshape(1, -1)
+        x = extrair_vetor_caracteristicas(img_ref, mask, extratores=ativos).reshape(1, -1)
         if x.shape[1] != self.rf_modelo.n_features_in_:
             messagebox.showwarning(
                 "Aviso",
                 f"Os extratores atuais geram {x.shape[1]} features, mas o modelo foi treinado com {self.rf_modelo.n_features_in_}.\nClique em '1. Treinar Random Forest' primeiro.",
             )
             return
-        pred = int(self.rf_modelo.predict(x)[0])
-        prob = float(self.rf_modelo.predict_proba(x)[0][pred]) * 100.0
+        probs = self.rf_modelo.predict_proba(x)[0]
+        pred = int(probs.argmax())
+        prob = float(probs[pred]) * 100.0
         classe = "Banana (1)" if pred == 1 else "Garrafa (0)"
         cor = "#b8860b" if pred == 1 else "#1565c0"
-        self.lbl_rf_resultado.config(text=f"Resultado: {classe} — {prob:.1f}%", fg=cor)
+        self.lbl_rf_resultado.config(
+            text=f"Resultado: {classe} — {prob:.1f}% ({', '.join(ativos)})",
+            fg=cor,
+        )
+        self.lbl_rf_resultado.update_idletasks()
 
-        vis = cv2.bitwise_and(self.seg_img_objeto_bgr, self.seg_img_objeto_bgr, mask=mask)
+        vis = cv2.bitwise_and(img_ref, img_ref, mask=mask)
         vis_rgb = cv2.cvtColor(vis, cv2.COLOR_BGR2RGB)
         img_pil = Image.fromarray(vis_rgb)
-        img_pil.thumbnail((420, 280), Image.Resampling.LANCZOS)
+        img_pil.thumbnail((420, 260), Image.Resampling.LANCZOS)
         self._rf_photo = ImageTk.PhotoImage(img_pil)
         self.lbl_rf_img.config(image=self._rf_photo, text="")
+
+        # Rastreabilidade completa do que entrou no classificador
+        ind_info = self.dados_imagens.get("ind") or {}
+        nome_raw = ind_info.get("nome_base") or ind_info.get("nome") or ""
+        nome_img = os.path.basename(nome_raw) if nome_raw else "Imagem atual"
+        h_img, w_img = img_ref.shape[:2]
+        px_ativos = int((mask > 0).sum())
+        pct_area = (px_ativos / max(h_img * w_img, 1)) * 100.0
+
+        gt_txt = ""
+        if getattr(self, "seg_gt_mask", None) is not None and self.seg_gt_mask.shape == mask.shape:
+            iou, dice = calcular_iou_dice(mask, self.seg_gt_mask)
+            gt_txt = f"  |  IoU vs GT: {iou:.4f} (Dice: {dice:.4f})"
+
+        nomes = nomes_features(ativos)
+        feats_fmt = ", ".join(f"{n}={val:.3f}" for n, val in zip(nomes, x[0]))
+
+        bloco_pred = [
+            "=== RASTREAMENTO DA IMAGEM CLASSIFICADA ===",
+            f"Imagem: {nome_img} ({w_img}x{h_img}px)",
+            f"Origem da Máscara: {desc_origem}",
+            f"Cobertura da Máscara: {px_ativos} px ({pct_area:.1f}% da imagem){gt_txt}",
+            f"Probabilidades: Garrafa (0) = {probs[0]*100:.1f}%  |  Banana (1) = {probs[1]*100:.1f}%  =>  {classe}",
+            f"Features extraídas ({len(nomes)}): {feats_fmt}",
+            "",
+            getattr(self, "_rf_resumo_treino", ""),
+        ]
+        self.txt_rf_metricas.delete("1.0", tk.END)
+        self.txt_rf_metricas.insert(tk.END, "\n".join(bloco_pred) + "\n")
 
     def _entrar_workspace(self):
         if not self.workspace_ativo:
@@ -923,7 +1021,7 @@ class AnalisadorCoresApp:
         tk.Label(topo, text="Técnica ROI:", font=("Arial", 9, "bold")).pack(side=tk.LEFT, padx=(6, 4))
         combo_gc = ttk.Combobox(
             topo, textvariable=self.gc_metodo_var, state="readonly", width=11,
-            values=["Otsu", "Adaptativa", "Watershed"],
+            values=["Otsu", "Adaptativa", "Watershed", "GrabCut"],
         )
         combo_gc.pack(side=tk.LEFT, padx=2)
         combo_gc.bind("<<ComboboxSelected>>", lambda _e: self._atualizar_grabcut())
@@ -959,7 +1057,7 @@ class AnalisadorCoresApp:
         paineis_gc = [
             ("bbox_vis", "1. Detecção YOLO / ROI", 0, 0),
             ("roi_crop", "2. Recorte da ROI", 0, 1),
-            ("mask_resultado", "3. Máscara (Otsu / Adaptativa / Watershed)", 1, 0),
+            ("mask_resultado", "3. Máscara (Otsu / Adaptativa / Watershed / GrabCut)", 1, 0),
             ("objeto_isolado", "4. Objeto Isolado (Fundo Removido)", 1, 1),
         ]
         for chave, titulo, r, c in paineis_gc:
@@ -1308,7 +1406,7 @@ class AnalisadorCoresApp:
         tk.Label(topo, text="Máscara Ativa:", font=("Arial", 9, "bold")).pack(side=tk.LEFT, padx=(4, 4))
         ttk.Combobox(
             topo, textvariable=self.carac_mascara_var, state="readonly", width=14,
-            values=["Otsu", "Adaptativa", "Watershed"],
+            values=["Otsu", "Adaptativa", "Watershed", "GrabCut"],
         ).pack(side=tk.LEFT, padx=4)
 
         tk.Checkbutton(
@@ -1393,6 +1491,8 @@ class AnalisadorCoresApp:
             "Adaptativa": seg["mask_adaptativa"],
             "Watershed": seg["mask_watershed"],
         }
+        if self.carac_mascara_var.get() == "GrabCut":
+            mapa_mask["GrabCut"] = aplicar_grabcut(img_proc)
 
         def _prep_mask(m):
             return cv2.bitwise_not(m) if self.carac_inverter_var.get() else m
