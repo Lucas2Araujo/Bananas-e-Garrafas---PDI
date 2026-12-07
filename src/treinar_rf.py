@@ -5,7 +5,7 @@ import numpy as np
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.model_selection import StratifiedKFold, cross_val_predict
 
-DATASET_DIR = Path(__file__).resolve().parents[2] / "dataset"
+DATASET_DIR = Path(__file__).resolve().parents[1] / "dataset"
 
 
 def treinar(npz_path: Path = DATASET_DIR / "features_xy.npz", saida_modelo: Path = DATASET_DIR / "modelo_rf.pkl"):

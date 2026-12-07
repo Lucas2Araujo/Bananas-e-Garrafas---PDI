@@ -4,7 +4,7 @@ import numpy as np
 
 from caracteristicas import extrair_vetor_caracteristicas
 
-DATASET_DIR = Path(__file__).resolve().parents[2] / "dataset"
+DATASET_DIR = Path(__file__).resolve().parents[1] / "dataset"
 CLASSES = [("reciclavel", 0), ("organico", 1)]  # 0 = garrafa, 1 = banana
 IMG_EXTS = {".jpg", ".jpeg", ".png", ".bmp", ".webp"}
 

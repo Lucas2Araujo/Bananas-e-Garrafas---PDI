@@ -110,7 +110,7 @@ def _obter_yolo():
 
     from ultralytics import YOLO
 
-    raiz = Path(__file__).resolve().parents[2]
+    raiz = Path(__file__).resolve().parents[1]
     for nome in ("yolo26n.pt", "yolo11n.pt"):
         caminho = raiz / nome
         if caminho.exists():
@@ -242,6 +242,7 @@ def executar_pipeline_unificado(
     orientacao="Auto (Bordas)",
     morfologia="Fechamento",
     morf_ksize=7,
+    region_filling=False,
 ):
     """
     Motor unificado do Estúdio PDI:
@@ -328,7 +329,9 @@ def executar_pipeline_unificado(
     px_antes_morf = int((mask_seg_full > 0).sum())
 
     # --- Etapa 5: Morfologia Matemática ---
-    mask_final = aplicar_morfologia(mask_seg_full, operacao=morfologia, ksize=morf_ksize)
+    mask_final = aplicar_morfologia(
+        mask_seg_full, operacao=morfologia, ksize=morf_ksize, region_filling=region_filling
+    )
     px_depois_morf = int((mask_final > 0).sum())
 
     # --- Etapa 6: Entrada do Classificador ---
@@ -414,20 +417,38 @@ def aplicar_correcao_gama(img, gamma=1.0):
     return cv2.LUT(img, lut)
 
 
-def aplicar_morfologia(mask, operacao="Nenhuma", ksize=5):
-    """Aplica pós-processamento morfológico ('Nenhuma', 'Fechamento', 'Abertura', 'Fechamento + Abertura')."""
-    if mask is None or operacao == "Nenhuma":
-        return mask
-    k = _garantir_impar_minimo(ksize, minimo=3)
-    kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (k, k))
-    if operacao == "Fechamento":
-        return cv2.morphologyEx(mask, cv2.MORPH_CLOSE, kernel)
-    if operacao == "Abertura":
-        return cv2.morphologyEx(mask, cv2.MORPH_OPEN, kernel)
-    if operacao == "Fechamento + Abertura":
-        fechada = cv2.morphologyEx(mask, cv2.MORPH_CLOSE, kernel)
-        return cv2.morphologyEx(fechada, cv2.MORPH_OPEN, kernel)
-    return mask
+def aplicar_region_filling(mask):
+    """Preenche buracos internos fechados dos contornos externos (Region Filling)."""
+    if mask is None:
+        return None
+    mask_u8 = np.where(mask > 0, 255, 0).astype(np.uint8)
+    contornos, _ = cv2.findContours(mask_u8, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+    if not contornos:
+        return mask_u8
+    preenchida = np.zeros_like(mask_u8)
+    cv2.drawContours(preenchida, contornos, -1, 255, thickness=cv2.FILLED)
+    return preenchida
+
+
+def aplicar_morfologia(mask, operacao="Nenhuma", ksize=5, region_filling=False):
+    """Aplica pós-processamento morfológico ('Nenhuma', 'Fechamento', 'Abertura', 'Fechamento + Abertura') e Region Filling opcional."""
+    if mask is None:
+        return None
+    resultado = mask
+    if operacao != "Nenhuma":
+        k = _garantir_impar_minimo(ksize, minimo=3)
+        kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (k, k))
+        if operacao == "Fechamento":
+            resultado = cv2.morphologyEx(mask, cv2.MORPH_CLOSE, kernel)
+        elif operacao == "Abertura":
+            resultado = cv2.morphologyEx(mask, cv2.MORPH_OPEN, kernel)
+        elif operacao == "Fechamento + Abertura":
+            fechada = cv2.morphologyEx(mask, cv2.MORPH_CLOSE, kernel)
+            resultado = cv2.morphologyEx(fechada, cv2.MORPH_OPEN, kernel)
+
+    if region_filling:
+        resultado = aplicar_region_filling(resultado)
+    return resultado
 
 
 def executar_pipeline_otsu(
@@ -543,7 +564,7 @@ def segmentar_roi(
 if __name__ == "__main__":
     from processamento import gerar_histograma_canal, processar_imagem
 
-    img_teste = Path(__file__).resolve().parents[2] / "testes" / "banana2.png"
+    img_teste = Path(__file__).resolve().parents[1] / "testes" / "banana2.png"
     res = processar_imagem(str(img_teste))
     assert res is not None and "bgr" in res
     assert gerar_histograma_canal(res["h"], "Canal H", (200, 20, 200), 180).shape == (480, 800, 3)

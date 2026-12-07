@@ -458,6 +458,11 @@ class EstudioPDIWindow(QMainWindow):
         self.sld_mk.valueChanged.connect(self._ao_mudar_mk)
         lay_morf.addWidget(self.lbl_mk)
         lay_morf.addWidget(self.sld_mk)
+
+        self.chk_region_filling = QCheckBox("Preencher Buracos (Region Filling)")
+        self.chk_region_filling.setChecked(False)
+        self.chk_region_filling.stateChanged.connect(self._agendar_recalculo)
+        lay_morf.addWidget(self.chk_region_filling)
         ctrl_lay.addWidget(grp_morf)
 
         # Bloco 5: Features
@@ -767,14 +772,16 @@ class EstudioPDIWindow(QMainWindow):
             "orientacao": self.cmb_orient.currentText(),
             "morfologia": self.cmb_morf.currentText(),
             "morf_ksize": mk,
+            "region_filling": self.chk_region_filling.isChecked(),
         }
 
     def _agendar_recalculo(self):
         cfg = self._cfg_pipeline_atual()
+        fill_txt = "+Fill" if cfg["region_filling"] else ""
         self.lbl_cfg_herdado.setText(
             f"ROI={cfg['modo_roi']} | Canal={cfg['canal']} | γ={cfg['gamma']:.1f} | "
             f"Filtro={cfg['filtro']}({cfg['filtro_ksize']}) | Seg={cfg['metodo_seg']} ({cfg['orientacao']}) | "
-            f"Morf={cfg['morfologia']}({cfg['morf_ksize']}) | Features={', '.join(self._extratores_ativos())}"
+            f"Morf={cfg['morfologia']}({cfg['morf_ksize']}){fill_txt} | Features={', '.join(self._extratores_ativos())}"
         )
         if not self.timer_webcam.isActive():
             self.timer_recalc.start(100)
@@ -847,7 +854,8 @@ class EstudioPDIWindow(QMainWindow):
         self.cards["roi_vis"].atualizar(res["roi_vis"], res["label_roi"])
         self.cards["preproc_full"].atualizar(res["preproc_full"], f"{cfg['canal']} • γ={cfg['gamma']:.1f} • {cfg['filtro']}")
         self.cards["mask_seg"].atualizar(res["mask_seg"], f"{cfg['metodo_seg']} • {lim_txt}{orient_badge}")
-        self.cards["mask_final"].atualizar(res["mask_final"], f"{cfg['morfologia']} ({sinal}{delta_px} px)")
+        fill_badge = " + Fill" if cfg["region_filling"] else ""
+        self.cards["mask_final"].atualizar(res["mask_final"], f"{cfg['morfologia']}{fill_badge} ({sinal}{delta_px} px)")
         self.cards["entrada_rf"].atualizar(res["entrada_rf"], f"Área: {res['pct_cobertura']:.1f}%")
 
         # Atualiza Inspetor e Predição
@@ -917,8 +925,9 @@ class EstudioPDIWindow(QMainWindow):
             )
         elif chave == "mask_final":
             delta = res["px_depois_morf"] - res["px_antes_morf"]
+            fill_info = " + <b>Region Filling</b> (preenchimento de buracos internos)" if cfg["region_filling"] else ""
             txt = (
-                f"<b>5. Morfologia ({cfg['morfologia']} {cfg['morf_ksize']}×{cfg['morf_ksize']}):</b> "
+                f"<b>5. Morfologia ({cfg['morfologia']} {cfg['morf_ksize']}×{cfg['morf_ksize']}){fill_info}:</b> "
                 f"Pixels ativos antes = {res['px_antes_morf']:,} → depois = {res['px_depois_morf']:,} "
                 f"(<b>{delta:+,} px</b>). Fechamento (Dilatação → Erosão) tapa buracos internos; Abertura remove ruídos isolados."
             )
@@ -984,9 +993,10 @@ class EstudioPDIWindow(QMainWindow):
 
         nomes = nomes_features(ativos)
         nome_arq = os.path.basename(self.caminho_atual) if self.caminho_atual else "Webcam Live"
+        fill_pipe = "+Fill" if cfg["region_filling"] else ""
         linhas = [
             f"Arquivo: {nome_arq}",
-            f"Pipeline: {cfg['modo_roi']} -> {cfg['canal']} (γ={cfg['gamma']:.1f}) -> {cfg['filtro']}({cfg['filtro_ksize']}) -> {cfg['metodo_seg']} -> {cfg['morfologia']}({cfg['morf_ksize']})",
+            f"Pipeline: {cfg['modo_roi']} -> {cfg['canal']} (γ={cfg['gamma']:.1f}) -> {cfg['filtro']}({cfg['filtro_ksize']}) -> {cfg['metodo_seg']} -> {cfg['morfologia']}({cfg['morf_ksize']}){fill_pipe}",
             f"Máscara: {res['px_depois_morf']:,} px ativos ({res['pct_cobertura']:.1f}%)",
             "",
             f"Vetor extraído ({len(nomes)} features):",
