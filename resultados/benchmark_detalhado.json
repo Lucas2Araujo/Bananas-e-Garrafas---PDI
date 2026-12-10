@@ -1,0 +1,5626 @@
+[
+  {
+    "pipeline": "A1_controle_S_morf21",
+    "extratores": "chain+lbp",
+    "n_features": 29,
+    "regime": "pipeline_para_pipeline",
+    "modelo": "RF",
+    "n_amostras": 128,
+    "iou_medio": 0.5728,
+    "dice_medio": 0.677,
+    "tempo_ms": 138.96,
+    "acc_mean": 86.8,
+    "acc_std": 7.18,
+    "f1_mean": 86.6,
+    "f1_std": 7.25,
+    "cm_garrafa_ok": 48,
+    "cm_garrafa_err": 8,
+    "cm_banana_err": 9,
+    "cm_banana_ok": 63,
+    "peso_forma_pct": 46.1,
+    "peso_textura_pct": 53.9,
+    "top3_features": "LBP_1=19.5%; Compacidade=8.8%; LBP_5=6.4%",
+    "descricao": "Controle A1: Canal S (HSV), Gamma 2.0, Gaussiano 5x5, Otsu, Fechamento 21x21, sem Resize, features legado",
+    "cfg": {
+      "modo_roi": "YOLO + Fallback PDI",
+      "padding_roi": 10,
+      "canal": "S",
+      "gamma": 2.0,
+      "filtro": "Gaussiano",
+      "filtro_ksize": 5,
+      "ordem_preproc": "gamma_filtro",
+      "metodo_seg": "Otsu",
+      "orientacao": "Auto (Bordas)",
+      "morfologia": "Fechamento",
+      "morf_ksize": 21,
+      "region_filling": false,
+      "resize_max_lado": null,
+      "resize_pos": "nenhum"
+    },
+    "acc_folds": [
+      80.77,
+      88.46,
+      80.77,
+      84.0,
+      100.0
+    ],
+    "f1_folds": [
+      80.51,
+      88.02,
+      80.51,
+      83.97,
+      100.0
+    ],
+    "matriz_confusao": [
+      [
+        48,
+        8
+      ],
+      [
+        9,
+        63
+      ]
+    ],
+    "importancias": [
+      [
+        "LBP_1",
+        0.19516
+      ],
+      [
+        "Compacidade",
+        0.08805
+      ],
+      [
+        "LBP_5",
+        0.06444
+      ],
+      [
+        "LBP_6",
+        0.06023
+      ],
+      [
+        "LBP_0",
+        0.06022
+      ],
+      [
+        "ChainDir_6",
+        0.0484
+      ],
+      [
+        "LBP_2",
+        0.04788
+      ],
+      [
+        "ChainDir_2",
+        0.04599
+      ],
+      [
+        "LBP_9",
+        0.0452
+      ],
+      [
+        "ChainDiff_0",
+        0.03082
+      ],
+      [
+        "ChainDir_4",
+        0.02846
+      ],
+      [
+        "ChainDir_5",
+        0.02733
+      ],
+      [
+        "ChainDiff_7",
+        0.02454
+      ],
+      [
+        "ChainDiff_1",
+        0.02375
+      ],
+      [
+        "ChainDir_0",
+        0.0228
+      ],
+      [
+        "Razao_PA",
+        0.02163
+      ],
+      [
+        "LBP_3",
+        0.0211
+      ],
+      [
+        "LBP_7",
+        0.01876
+      ],
+      [
+        "Perimetro",
+        0.01802
+      ],
+      [
+        "LBP_8",
+        0.01541
+      ],
+      [
+        "ChainDir_7",
+        0.01534
+      ],
+      [
+        "ChainDiff_2",
+        0.01442
+      ],
+      [
+        "ChainDir_1",
+        0.014
+      ],
+      [
+        "ChainDiff_6",
+        0.01247
+      ],
+      [
+        "ChainDir_3",
+        0.01112
+      ],
+      [
+        "LBP_4",
+        0.01011
+      ],
+      [
+        "ChainDiff_3",
+        0.0089
+      ],
+      [
+        "ChainDiff_4",
+        0.00545
+      ],
+      [
+        "ChainDiff_5",
+        0.0
+      ]
+    ]
+  },
+  {
+    "pipeline": "A1_controle_S_morf21",
+    "extratores": "chain+lbp",
+    "n_features": 29,
+    "regime": "pipeline_para_pipeline",
+    "modelo": "SVM",
+    "n_amostras": 128,
+    "iou_medio": 0.5728,
+    "dice_medio": 0.677,
+    "tempo_ms": 138.96,
+    "acc_mean": 82.86,
+    "acc_std": 5.18,
+    "f1_mean": 82.54,
+    "f1_std": 5.28,
+    "cm_garrafa_ok": 47,
+    "cm_garrafa_err": 9,
+    "cm_banana_err": 13,
+    "cm_banana_ok": 59,
+    "peso_forma_pct": "",
+    "peso_textura_pct": "",
+    "top3_features": "-",
+    "descricao": "Controle A1: Canal S (HSV), Gamma 2.0, Gaussiano 5x5, Otsu, Fechamento 21x21, sem Resize, features legado",
+    "cfg": {
+      "modo_roi": "YOLO + Fallback PDI",
+      "padding_roi": 10,
+      "canal": "S",
+      "gamma": 2.0,
+      "filtro": "Gaussiano",
+      "filtro_ksize": 5,
+      "ordem_preproc": "gamma_filtro",
+      "metodo_seg": "Otsu",
+      "orientacao": "Auto (Bordas)",
+      "morfologia": "Fechamento",
+      "morf_ksize": 21,
+      "region_filling": false,
+      "resize_max_lado": null,
+      "resize_pos": "nenhum"
+    },
+    "acc_folds": [
+      80.77,
+      84.62,
+      76.92,
+      80.0,
+      92.0
+    ],
+    "f1_folds": [
+      80.74,
+      83.75,
+      76.36,
+      79.87,
+      91.99
+    ],
+    "matriz_confusao": [
+      [
+        47,
+        9
+      ],
+      [
+        13,
+        59
+      ]
+    ],
+    "importancias": []
+  },
+  {
+    "pipeline": "A1_controle_S_morf21",
+    "extratores": "chain+lbp",
+    "n_features": 29,
+    "regime": "gt_mais_pipeline_para_pipeline",
+    "modelo": "RF",
+    "n_amostras": 128,
+    "iou_medio": 0.5728,
+    "dice_medio": 0.677,
+    "tempo_ms": 138.96,
+    "acc_mean": 85.2,
+    "acc_std": 8.75,
+    "f1_mean": 84.97,
+    "f1_std": 8.84,
+    "cm_garrafa_ok": 47,
+    "cm_garrafa_err": 9,
+    "cm_banana_err": 10,
+    "cm_banana_ok": 62,
+    "peso_forma_pct": 57.3,
+    "peso_textura_pct": 42.7,
+    "top3_features": "Compacidade=16.2%; LBP_1=14.1%; ChainDir_6=7.0%",
+    "descricao": "Controle A1: Canal S (HSV), Gamma 2.0, Gaussiano 5x5, Otsu, Fechamento 21x21, sem Resize, features legado",
+    "cfg": {
+      "modo_roi": "YOLO + Fallback PDI",
+      "padding_roi": 10,
+      "canal": "S",
+      "gamma": 2.0,
+      "filtro": "Gaussiano",
+      "filtro_ksize": 5,
+      "ordem_preproc": "gamma_filtro",
+      "metodo_seg": "Otsu",
+      "orientacao": "Auto (Bordas)",
+      "morfologia": "Fechamento",
+      "morf_ksize": 21,
+      "region_filling": false,
+      "resize_max_lado": null,
+      "resize_pos": "nenhum"
+    },
+    "acc_folds": [
+      84.62,
+      88.46,
+      76.92,
+      76.0,
+      100.0
+    ],
+    "f1_folds": [
+      84.52,
+      88.02,
+      76.36,
+      75.96,
+      100.0
+    ],
+    "matriz_confusao": [
+      [
+        47,
+        9
+      ],
+      [
+        10,
+        62
+      ]
+    ],
+    "importancias": [
+      [
+        "Compacidade",
+        0.16242
+      ],
+      [
+        "LBP_1",
+        0.14064
+      ],
+      [
+        "ChainDir_6",
+        0.07027
+      ],
+      [
+        "ChainDir_2",
+        0.0646
+      ],
+      [
+        "LBP_5",
+        0.05904
+      ],
+      [
+        "LBP_6",
+        0.05751
+      ],
+      [
+        "LBP_0",
+        0.04327
+      ],
+      [
+        "ChainDir_1",
+        0.03559
+      ],
+      [
+        "Razao_PA",
+        0.03401
+      ],
+      [
+        "ChainDiff_0",
+        0.0328
+      ],
+      [
+        "LBP_9",
+        0.03252
+      ],
+      [
+        "LBP_2",
+        0.0313
+      ],
+      [
+        "ChainDir_5",
+        0.02787
+      ],
+      [
+        "ChainDiff_7",
+        0.02364
+      ],
+      [
+        "ChainDir_4",
+        0.02318
+      ],
+      [
+        "ChainDiff_1",
+        0.02044
+      ],
+      [
+        "LBP_8",
+        0.01956
+      ],
+      [
+        "Perimetro",
+        0.01723
+      ],
+      [
+        "LBP_3",
+        0.01541
+      ],
+      [
+        "LBP_7",
+        0.01418
+      ],
+      [
+        "LBP_4",
+        0.01361
+      ],
+      [
+        "ChainDir_0",
+        0.01259
+      ],
+      [
+        "ChainDir_7",
+        0.01202
+      ],
+      [
+        "ChainDir_3",
+        0.01009
+      ],
+      [
+        "ChainDiff_2",
+        0.00873
+      ],
+      [
+        "ChainDiff_6",
+        0.00704
+      ],
+      [
+        "ChainDiff_3",
+        0.00665
+      ],
+      [
+        "ChainDiff_4",
+        0.00379
+      ],
+      [
+        "ChainDiff_5",
+        0.0
+      ]
+    ]
+  },
+  {
+    "pipeline": "A1_controle_S_morf21",
+    "extratores": "chain+lbp",
+    "n_features": 29,
+    "regime": "gt_mais_pipeline_para_pipeline",
+    "modelo": "SVM",
+    "n_amostras": 128,
+    "iou_medio": 0.5728,
+    "dice_medio": 0.677,
+    "tempo_ms": 138.96,
+    "acc_mean": 85.2,
+    "acc_std": 4.42,
+    "f1_mean": 85.05,
+    "f1_std": 4.38,
+    "cm_garrafa_ok": 50,
+    "cm_garrafa_err": 6,
+    "cm_banana_err": 13,
+    "cm_banana_ok": 59,
+    "peso_forma_pct": "",
+    "peso_textura_pct": "",
+    "top3_features": "-",
+    "descricao": "Controle A1: Canal S (HSV), Gamma 2.0, Gaussiano 5x5, Otsu, Fechamento 21x21, sem Resize, features legado",
+    "cfg": {
+      "modo_roi": "YOLO + Fallback PDI",
+      "padding_roi": 10,
+      "canal": "S",
+      "gamma": 2.0,
+      "filtro": "Gaussiano",
+      "filtro_ksize": 5,
+      "ordem_preproc": "gamma_filtro",
+      "metodo_seg": "Otsu",
+      "orientacao": "Auto (Bordas)",
+      "morfologia": "Fechamento",
+      "morf_ksize": 21,
+      "region_filling": false,
+      "resize_max_lado": null,
+      "resize_pos": "nenhum"
+    },
+    "acc_folds": [
+      80.77,
+      88.46,
+      80.77,
+      84.0,
+      92.0
+    ],
+    "f1_folds": [
+      80.74,
+      88.02,
+      80.74,
+      83.77,
+      91.99
+    ],
+    "matriz_confusao": [
+      [
+        50,
+        6
+      ],
+      [
+        13,
+        59
+      ]
+    ],
+    "importancias": []
+  },
+  {
+    "pipeline": "A1_controle_S_morf21",
+    "extratores": "chain+lbp",
+    "n_features": 29,
+    "regime": "gt_para_pipeline",
+    "modelo": "RF",
+    "n_amostras": 128,
+    "iou_medio": 0.5728,
+    "dice_medio": 0.677,
+    "tempo_ms": 138.96,
+    "acc_mean": 79.82,
+    "acc_std": 10.09,
+    "f1_mean": 79.67,
+    "f1_std": 10.09,
+    "cm_garrafa_ok": 48,
+    "cm_garrafa_err": 8,
+    "cm_banana_err": 18,
+    "cm_banana_ok": 54,
+    "peso_forma_pct": 68.3,
+    "peso_textura_pct": 31.7,
+    "top3_features": "Compacidade=21.8%; LBP_1=8.0%; ChainDir_1=7.8%",
+    "descricao": "Controle A1: Canal S (HSV), Gamma 2.0, Gaussiano 5x5, Otsu, Fechamento 21x21, sem Resize, features legado",
+    "cfg": {
+      "modo_roi": "YOLO + Fallback PDI",
+      "padding_roi": 10,
+      "canal": "S",
+      "gamma": 2.0,
+      "filtro": "Gaussiano",
+      "filtro_ksize": 5,
+      "ordem_preproc": "gamma_filtro",
+      "metodo_seg": "Otsu",
+      "orientacao": "Auto (Bordas)",
+      "morfologia": "Fechamento",
+      "morf_ksize": 21,
+      "region_filling": false,
+      "resize_max_lado": null,
+      "resize_pos": "nenhum"
+    },
+    "acc_folds": [
+      69.23,
+      84.62,
+      69.23,
+      80.0,
+      96.0
+    ],
+    "f1_folds": [
+      69.23,
+      84.24,
+      69.05,
+      79.87,
+      95.97
+    ],
+    "matriz_confusao": [
+      [
+        48,
+        8
+      ],
+      [
+        18,
+        54
+      ]
+    ],
+    "importancias": [
+      [
+        "Compacidade",
+        0.21757
+      ],
+      [
+        "LBP_1",
+        0.07992
+      ],
+      [
+        "ChainDir_1",
+        0.07764
+      ],
+      [
+        "ChainDiff_1",
+        0.06095
+      ],
+      [
+        "ChainDiff_7",
+        0.05896
+      ],
+      [
+        "LBP_6",
+        0.05788
+      ],
+      [
+        "LBP_5",
+        0.0557
+      ],
+      [
+        "Razao_PA",
+        0.05394
+      ],
+      [
+        "ChainDir_6",
+        0.04726
+      ],
+      [
+        "ChainDiff_0",
+        0.03897
+      ],
+      [
+        "ChainDir_2",
+        0.0296
+      ],
+      [
+        "LBP_9",
+        0.02606
+      ],
+      [
+        "LBP_0",
+        0.02554
+      ],
+      [
+        "ChainDir_5",
+        0.02219
+      ],
+      [
+        "LBP_2",
+        0.01777
+      ],
+      [
+        "LBP_4",
+        0.01775
+      ],
+      [
+        "ChainDir_4",
+        0.01686
+      ],
+      [
+        "LBP_8",
+        0.01472
+      ],
+      [
+        "ChainDir_0",
+        0.01469
+      ],
+      [
+        "LBP_7",
+        0.01285
+      ],
+      [
+        "ChainDir_7",
+        0.01228
+      ],
+      [
+        "Perimetro",
+        0.01181
+      ],
+      [
+        "LBP_3",
+        0.00932
+      ],
+      [
+        "ChainDir_3",
+        0.00833
+      ],
+      [
+        "ChainDiff_2",
+        0.00595
+      ],
+      [
+        "ChainDiff_6",
+        0.00523
+      ],
+      [
+        "ChainDiff_3",
+        0.00026
+      ],
+      [
+        "ChainDiff_4",
+        0.0
+      ],
+      [
+        "ChainDiff_5",
+        0.0
+      ]
+    ]
+  },
+  {
+    "pipeline": "A1_controle_S_morf21",
+    "extratores": "chain+lbp",
+    "n_features": 29,
+    "regime": "gt_para_pipeline",
+    "modelo": "SVM",
+    "n_amostras": 128,
+    "iou_medio": 0.5728,
+    "dice_medio": 0.677,
+    "tempo_ms": 138.96,
+    "acc_mean": 70.46,
+    "acc_std": 11.64,
+    "f1_mean": 69.41,
+    "f1_std": 12.72,
+    "cm_garrafa_ok": 51,
+    "cm_garrafa_err": 5,
+    "cm_banana_err": 33,
+    "cm_banana_ok": 39,
+    "peso_forma_pct": "",
+    "peso_textura_pct": "",
+    "top3_features": "-",
+    "descricao": "Controle A1: Canal S (HSV), Gamma 2.0, Gaussiano 5x5, Otsu, Fechamento 21x21, sem Resize, features legado",
+    "cfg": {
+      "modo_roi": "YOLO + Fallback PDI",
+      "padding_roi": 10,
+      "canal": "S",
+      "gamma": 2.0,
+      "filtro": "Gaussiano",
+      "filtro_ksize": 5,
+      "ordem_preproc": "gamma_filtro",
+      "metodo_seg": "Otsu",
+      "orientacao": "Auto (Bordas)",
+      "morfologia": "Fechamento",
+      "morf_ksize": 21,
+      "region_filling": false,
+      "resize_max_lado": null,
+      "resize_pos": "nenhum"
+    },
+    "acc_folds": [
+      57.69,
+      76.92,
+      57.69,
+      72.0,
+      88.0
+    ],
+    "f1_folds": [
+      54.39,
+      76.79,
+      56.07,
+      71.82,
+      88.0
+    ],
+    "matriz_confusao": [
+      [
+        51,
+        5
+      ],
+      [
+        33,
+        39
+      ]
+    ],
+    "importancias": []
+  },
+  {
+    "pipeline": "A1_controle_S_morf21",
+    "extratores": "chain+lbp",
+    "n_features": 29,
+    "regime": "gt_para_gt",
+    "modelo": "RF",
+    "n_amostras": 128,
+    "iou_medio": 0.5728,
+    "dice_medio": 0.677,
+    "tempo_ms": 138.96,
+    "acc_mean": 92.12,
+    "acc_std": 5.62,
+    "f1_mean": 92.02,
+    "f1_std": 5.67,
+    "cm_garrafa_ok": 51,
+    "cm_garrafa_err": 5,
+    "cm_banana_err": 5,
+    "cm_banana_ok": 67,
+    "peso_forma_pct": 68.3,
+    "peso_textura_pct": 31.7,
+    "top3_features": "Compacidade=21.8%; LBP_1=8.0%; ChainDir_1=7.8%",
+    "descricao": "Controle A1: Canal S (HSV), Gamma 2.0, Gaussiano 5x5, Otsu, Fechamento 21x21, sem Resize, features legado",
+    "cfg": {
+      "modo_roi": "YOLO + Fallback PDI",
+      "padding_roi": 10,
+      "canal": "S",
+      "gamma": 2.0,
+      "filtro": "Gaussiano",
+      "filtro_ksize": 5,
+      "ordem_preproc": "gamma_filtro",
+      "metodo_seg": "Otsu",
+      "orientacao": "Auto (Bordas)",
+      "morfologia": "Fechamento",
+      "morf_ksize": 21,
+      "region_filling": false,
+      "resize_max_lado": null,
+      "resize_pos": "nenhum"
+    },
+    "acc_folds": [
+      88.46,
+      96.15,
+      100.0,
+      84.0,
+      92.0
+    ],
+    "f1_folds": [
+      88.44,
+      96.01,
+      100.0,
+      83.77,
+      91.88
+    ],
+    "matriz_confusao": [
+      [
+        51,
+        5
+      ],
+      [
+        5,
+        67
+      ]
+    ],
+    "importancias": [
+      [
+        "Compacidade",
+        0.21757
+      ],
+      [
+        "LBP_1",
+        0.07992
+      ],
+      [
+        "ChainDir_1",
+        0.07764
+      ],
+      [
+        "ChainDiff_1",
+        0.06095
+      ],
+      [
+        "ChainDiff_7",
+        0.05896
+      ],
+      [
+        "LBP_6",
+        0.05788
+      ],
+      [
+        "LBP_5",
+        0.0557
+      ],
+      [
+        "Razao_PA",
+        0.05394
+      ],
+      [
+        "ChainDir_6",
+        0.04726
+      ],
+      [
+        "ChainDiff_0",
+        0.03897
+      ],
+      [
+        "ChainDir_2",
+        0.0296
+      ],
+      [
+        "LBP_9",
+        0.02606
+      ],
+      [
+        "LBP_0",
+        0.02554
+      ],
+      [
+        "ChainDir_5",
+        0.02219
+      ],
+      [
+        "LBP_2",
+        0.01777
+      ],
+      [
+        "LBP_4",
+        0.01775
+      ],
+      [
+        "ChainDir_4",
+        0.01686
+      ],
+      [
+        "LBP_8",
+        0.01472
+      ],
+      [
+        "ChainDir_0",
+        0.01469
+      ],
+      [
+        "LBP_7",
+        0.01285
+      ],
+      [
+        "ChainDir_7",
+        0.01228
+      ],
+      [
+        "Perimetro",
+        0.01181
+      ],
+      [
+        "LBP_3",
+        0.00932
+      ],
+      [
+        "ChainDir_3",
+        0.00833
+      ],
+      [
+        "ChainDiff_2",
+        0.00595
+      ],
+      [
+        "ChainDiff_6",
+        0.00523
+      ],
+      [
+        "ChainDiff_3",
+        0.00026
+      ],
+      [
+        "ChainDiff_4",
+        0.0
+      ],
+      [
+        "ChainDiff_5",
+        0.0
+      ]
+    ]
+  },
+  {
+    "pipeline": "A1_controle_S_morf21",
+    "extratores": "chain+lbp",
+    "n_features": 29,
+    "regime": "gt_para_gt",
+    "modelo": "SVM",
+    "n_amostras": 128,
+    "iou_medio": 0.5728,
+    "dice_medio": 0.677,
+    "tempo_ms": 138.96,
+    "acc_mean": 88.25,
+    "acc_std": 5.53,
+    "f1_mean": 88.14,
+    "f1_std": 5.53,
+    "cm_garrafa_ok": 51,
+    "cm_garrafa_err": 5,
+    "cm_banana_err": 10,
+    "cm_banana_ok": 62,
+    "peso_forma_pct": "",
+    "peso_textura_pct": "",
+    "top3_features": "-",
+    "descricao": "Controle A1: Canal S (HSV), Gamma 2.0, Gaussiano 5x5, Otsu, Fechamento 21x21, sem Resize, features legado",
+    "cfg": {
+      "modo_roi": "YOLO + Fallback PDI",
+      "padding_roi": 10,
+      "canal": "S",
+      "gamma": 2.0,
+      "filtro": "Gaussiano",
+      "filtro_ksize": 5,
+      "ordem_preproc": "gamma_filtro",
+      "metodo_seg": "Otsu",
+      "orientacao": "Auto (Bordas)",
+      "morfologia": "Fechamento",
+      "morf_ksize": 21,
+      "region_filling": false,
+      "resize_max_lado": null,
+      "resize_pos": "nenhum"
+    },
+    "acc_folds": [
+      80.77,
+      96.15,
+      92.31,
+      84.0,
+      88.0
+    ],
+    "f1_folds": [
+      80.74,
+      96.01,
+      92.26,
+      83.77,
+      87.92
+    ],
+    "matriz_confusao": [
+      [
+        51,
+        5
+      ],
+      [
+        10,
+        62
+      ]
+    ],
+    "importancias": []
+  },
+  {
+    "pipeline": "A2_controle_GRAY_morf7",
+    "extratores": "chain+lbp",
+    "n_features": 29,
+    "regime": "pipeline_para_pipeline",
+    "modelo": "RF",
+    "n_amostras": 128,
+    "iou_medio": 0.7784,
+    "dice_medio": 0.8522,
+    "tempo_ms": 4.12,
+    "acc_mean": 89.05,
+    "acc_std": 3.02,
+    "f1_mean": 88.85,
+    "f1_std": 3.22,
+    "cm_garrafa_ok": 50,
+    "cm_garrafa_err": 6,
+    "cm_banana_err": 8,
+    "cm_banana_ok": 64,
+    "peso_forma_pct": 63.7,
+    "peso_textura_pct": 36.3,
+    "top3_features": "LBP_1=12.7%; ChainDiff_2=9.2%; LBP_6=8.2%",
+    "descricao": "Controle A2: Canal GRAY, Gamma 2.0, Gaussiano 5x5, Otsu, Fechamento 7x7, sem Resize, features legado",
+    "cfg": {
+      "modo_roi": "YOLO + Fallback PDI",
+      "padding_roi": 10,
+      "canal": "GRAY",
+      "gamma": 2.0,
+      "filtro": "Gaussiano",
+      "filtro_ksize": 5,
+      "ordem_preproc": "gamma_filtro",
+      "metodo_seg": "Otsu",
+      "orientacao": "Auto (Bordas)",
+      "morfologia": "Fechamento",
+      "morf_ksize": 7,
+      "region_filling": false,
+      "resize_max_lado": null,
+      "resize_pos": "nenhum"
+    },
+    "acc_folds": [
+      92.31,
+      88.46,
+      88.46,
+      84.0,
+      92.0
+    ],
+    "f1_folds": [
+      92.26,
+      88.31,
+      88.44,
+      83.33,
+      91.88
+    ],
+    "matriz_confusao": [
+      [
+        50,
+        6
+      ],
+      [
+        8,
+        64
+      ]
+    ],
+    "importancias": [
+      [
+        "LBP_1",
+        0.12714
+      ],
+      [
+        "ChainDiff_2",
+        0.092
+      ],
+      [
+        "LBP_6",
+        0.08176
+      ],
+      [
+        "ChainDiff_1",
+        0.08011
+      ],
+      [
+        "ChainDiff_7",
+        0.06907
+      ],
+      [
+        "ChainDiff_0",
+        0.06677
+      ],
+      [
+        "ChainDir_6",
+        0.04929
+      ],
+      [
+        "ChainDir_1",
+        0.04676
+      ],
+      [
+        "ChainDir_5",
+        0.04418
+      ],
+      [
+        "LBP_5",
+        0.04184
+      ],
+      [
+        "ChainDir_2",
+        0.03434
+      ],
+      [
+        "LBP_0",
+        0.03415
+      ],
+      [
+        "LBP_9",
+        0.02667
+      ],
+      [
+        "ChainDiff_6",
+        0.02551
+      ],
+      [
+        "Razao_PA",
+        0.02403
+      ],
+      [
+        "Compacidade",
+        0.02173
+      ],
+      [
+        "ChainDir_4",
+        0.02032
+      ],
+      [
+        "ChainDir_0",
+        0.01859
+      ],
+      [
+        "LBP_2",
+        0.01665
+      ],
+      [
+        "ChainDir_7",
+        0.01423
+      ],
+      [
+        "ChainDir_3",
+        0.0129
+      ],
+      [
+        "LBP_3",
+        0.01192
+      ],
+      [
+        "LBP_8",
+        0.01027
+      ],
+      [
+        "Perimetro",
+        0.00827
+      ],
+      [
+        "LBP_4",
+        0.00782
+      ],
+      [
+        "ChainDiff_3",
+        0.00661
+      ],
+      [
+        "LBP_7",
+        0.00523
+      ],
+      [
+        "ChainDiff_4",
+        0.00185
+      ],
+      [
+        "ChainDiff_5",
+        0.0
+      ]
+    ]
+  },
+  {
+    "pipeline": "A2_controle_GRAY_morf7",
+    "extratores": "chain+lbp",
+    "n_features": 29,
+    "regime": "pipeline_para_pipeline",
+    "modelo": "SVM",
+    "n_amostras": 128,
+    "iou_medio": 0.7784,
+    "dice_medio": 0.8522,
+    "tempo_ms": 4.12,
+    "acc_mean": 91.35,
+    "acc_std": 6.4,
+    "f1_mean": 91.16,
+    "f1_std": 6.56,
+    "cm_garrafa_ok": 49,
+    "cm_garrafa_err": 7,
+    "cm_banana_err": 4,
+    "cm_banana_ok": 68,
+    "peso_forma_pct": "",
+    "peso_textura_pct": "",
+    "top3_features": "-",
+    "descricao": "Controle A2: Canal GRAY, Gamma 2.0, Gaussiano 5x5, Otsu, Fechamento 7x7, sem Resize, features legado",
+    "cfg": {
+      "modo_roi": "YOLO + Fallback PDI",
+      "padding_roi": 10,
+      "canal": "GRAY",
+      "gamma": 2.0,
+      "filtro": "Gaussiano",
+      "filtro_ksize": 5,
+      "ordem_preproc": "gamma_filtro",
+      "metodo_seg": "Otsu",
+      "orientacao": "Auto (Bordas)",
+      "morfologia": "Fechamento",
+      "morf_ksize": 7,
+      "region_filling": false,
+      "resize_max_lado": null,
+      "resize_pos": "nenhum"
+    },
+    "acc_folds": [
+      88.46,
+      96.15,
+      96.15,
+      80.0,
+      96.0
+    ],
+    "f1_folds": [
+      88.31,
+      96.01,
+      96.1,
+      79.47,
+      95.89
+    ],
+    "matriz_confusao": [
+      [
+        49,
+        7
+      ],
+      [
+        4,
+        68
+      ]
+    ],
+    "importancias": []
+  },
+  {
+    "pipeline": "A2_controle_GRAY_morf7",
+    "extratores": "chain+lbp",
+    "n_features": 29,
+    "regime": "gt_mais_pipeline_para_pipeline",
+    "modelo": "RF",
+    "n_amostras": 128,
+    "iou_medio": 0.7784,
+    "dice_medio": 0.8522,
+    "tempo_ms": 4.12,
+    "acc_mean": 88.25,
+    "acc_std": 6.73,
+    "f1_mean": 88.11,
+    "f1_std": 6.81,
+    "cm_garrafa_ok": 50,
+    "cm_garrafa_err": 6,
+    "cm_banana_err": 9,
+    "cm_banana_ok": 63,
+    "peso_forma_pct": 59.8,
+    "peso_textura_pct": 40.2,
+    "top3_features": "LBP_1=12.3%; ChainDiff_1=9.6%; LBP_6=8.1%",
+    "descricao": "Controle A2: Canal GRAY, Gamma 2.0, Gaussiano 5x5, Otsu, Fechamento 7x7, sem Resize, features legado",
+    "cfg": {
+      "modo_roi": "YOLO + Fallback PDI",
+      "padding_roi": 10,
+      "canal": "GRAY",
+      "gamma": 2.0,
+      "filtro": "Gaussiano",
+      "filtro_ksize": 5,
+      "ordem_preproc": "gamma_filtro",
+      "metodo_seg": "Otsu",
+      "orientacao": "Auto (Bordas)",
+      "morfologia": "Fechamento",
+      "morf_ksize": 7,
+      "region_filling": false,
+      "resize_max_lado": null,
+      "resize_pos": "nenhum"
+    },
+    "acc_folds": [
+      88.46,
+      92.31,
+      88.46,
+      76.0,
+      96.0
+    ],
+    "f1_folds": [
+      88.44,
+      92.12,
+      88.44,
+      75.65,
+      95.89
+    ],
+    "matriz_confusao": [
+      [
+        50,
+        6
+      ],
+      [
+        9,
+        63
+      ]
+    ],
+    "importancias": [
+      [
+        "LBP_1",
+        0.12339
+      ],
+      [
+        "ChainDiff_1",
+        0.09557
+      ],
+      [
+        "LBP_6",
+        0.0813
+      ],
+      [
+        "Compacidade",
+        0.06359
+      ],
+      [
+        "ChainDir_6",
+        0.06112
+      ],
+      [
+        "ChainDiff_0",
+        0.05964
+      ],
+      [
+        "LBP_5",
+        0.05706
+      ],
+      [
+        "ChainDiff_7",
+        0.05506
+      ],
+      [
+        "ChainDir_1",
+        0.04711
+      ],
+      [
+        "ChainDir_2",
+        0.04334
+      ],
+      [
+        "LBP_0",
+        0.03659
+      ],
+      [
+        "Razao_PA",
+        0.03619
+      ],
+      [
+        "LBP_9",
+        0.03377
+      ],
+      [
+        "ChainDir_5",
+        0.03257
+      ],
+      [
+        "LBP_2",
+        0.01919
+      ],
+      [
+        "ChainDir_4",
+        0.01845
+      ],
+      [
+        "ChainDiff_2",
+        0.01579
+      ],
+      [
+        "LBP_7",
+        0.01562
+      ],
+      [
+        "ChainDir_0",
+        0.01489
+      ],
+      [
+        "ChainDir_7",
+        0.01304
+      ],
+      [
+        "ChainDir_3",
+        0.01275
+      ],
+      [
+        "LBP_3",
+        0.01214
+      ],
+      [
+        "LBP_8",
+        0.01201
+      ],
+      [
+        "ChainDiff_6",
+        0.01131
+      ],
+      [
+        "LBP_4",
+        0.01125
+      ],
+      [
+        "Perimetro",
+        0.0084
+      ],
+      [
+        "ChainDiff_3",
+        0.007
+      ],
+      [
+        "ChainDiff_4",
+        0.00184
+      ],
+      [
+        "ChainDiff_5",
+        0.0
+      ]
+    ]
+  },
+  {
+    "pipeline": "A2_controle_GRAY_morf7",
+    "extratores": "chain+lbp",
+    "n_features": 29,
+    "regime": "gt_mais_pipeline_para_pipeline",
+    "modelo": "SVM",
+    "n_amostras": 128,
+    "iou_medio": 0.7784,
+    "dice_medio": 0.8522,
+    "tempo_ms": 4.12,
+    "acc_mean": 89.82,
+    "acc_std": 3.25,
+    "f1_mean": 89.7,
+    "f1_std": 3.29,
+    "cm_garrafa_ok": 51,
+    "cm_garrafa_err": 5,
+    "cm_banana_err": 8,
+    "cm_banana_ok": 64,
+    "peso_forma_pct": "",
+    "peso_textura_pct": "",
+    "top3_features": "-",
+    "descricao": "Controle A2: Canal GRAY, Gamma 2.0, Gaussiano 5x5, Otsu, Fechamento 7x7, sem Resize, features legado",
+    "cfg": {
+      "modo_roi": "YOLO + Fallback PDI",
+      "padding_roi": 10,
+      "canal": "GRAY",
+      "gamma": 2.0,
+      "filtro": "Gaussiano",
+      "filtro_ksize": 5,
+      "ordem_preproc": "gamma_filtro",
+      "metodo_seg": "Otsu",
+      "orientacao": "Auto (Bordas)",
+      "morfologia": "Fechamento",
+      "morf_ksize": 7,
+      "region_filling": false,
+      "resize_max_lado": null,
+      "resize_pos": "nenhum"
+    },
+    "acc_folds": [
+      88.46,
+      92.31,
+      92.31,
+      84.0,
+      92.0
+    ],
+    "f1_folds": [
+      88.44,
+      92.12,
+      92.26,
+      83.77,
+      91.88
+    ],
+    "matriz_confusao": [
+      [
+        51,
+        5
+      ],
+      [
+        8,
+        64
+      ]
+    ],
+    "importancias": []
+  },
+  {
+    "pipeline": "A2_controle_GRAY_morf7",
+    "extratores": "chain+lbp",
+    "n_features": 29,
+    "regime": "gt_para_pipeline",
+    "modelo": "RF",
+    "n_amostras": 128,
+    "iou_medio": 0.7784,
+    "dice_medio": 0.8522,
+    "tempo_ms": 4.12,
+    "acc_mean": 80.34,
+    "acc_std": 9.88,
+    "f1_mean": 77.76,
+    "f1_std": 12.09,
+    "cm_garrafa_ok": 32,
+    "cm_garrafa_err": 24,
+    "cm_banana_err": 1,
+    "cm_banana_ok": 71,
+    "peso_forma_pct": 68.3,
+    "peso_textura_pct": 31.7,
+    "top3_features": "Compacidade=21.8%; LBP_1=8.0%; ChainDir_1=7.8%",
+    "descricao": "Controle A2: Canal GRAY, Gamma 2.0, Gaussiano 5x5, Otsu, Fechamento 7x7, sem Resize, features legado",
+    "cfg": {
+      "modo_roi": "YOLO + Fallback PDI",
+      "padding_roi": 10,
+      "canal": "GRAY",
+      "gamma": 2.0,
+      "filtro": "Gaussiano",
+      "filtro_ksize": 5,
+      "ordem_preproc": "gamma_filtro",
+      "metodo_seg": "Otsu",
+      "orientacao": "Auto (Bordas)",
+      "morfologia": "Fechamento",
+      "morf_ksize": 7,
+      "region_filling": false,
+      "resize_max_lado": null,
+      "resize_pos": "nenhum"
+    },
+    "acc_folds": [
+      76.92,
+      92.31,
+      88.46,
+      64.0,
+      80.0
+    ],
+    "f1_folds": [
+      74.51,
+      91.88,
+      87.56,
+      57.14,
+      77.72
+    ],
+    "matriz_confusao": [
+      [
+        32,
+        24
+      ],
+      [
+        1,
+        71
+      ]
+    ],
+    "importancias": [
+      [
+        "Compacidade",
+        0.21757
+      ],
+      [
+        "LBP_1",
+        0.07992
+      ],
+      [
+        "ChainDir_1",
+        0.07764
+      ],
+      [
+        "ChainDiff_1",
+        0.06095
+      ],
+      [
+        "ChainDiff_7",
+        0.05896
+      ],
+      [
+        "LBP_6",
+        0.05788
+      ],
+      [
+        "LBP_5",
+        0.0557
+      ],
+      [
+        "Razao_PA",
+        0.05394
+      ],
+      [
+        "ChainDir_6",
+        0.04726
+      ],
+      [
+        "ChainDiff_0",
+        0.03897
+      ],
+      [
+        "ChainDir_2",
+        0.0296
+      ],
+      [
+        "LBP_9",
+        0.02606
+      ],
+      [
+        "LBP_0",
+        0.02554
+      ],
+      [
+        "ChainDir_5",
+        0.02219
+      ],
+      [
+        "LBP_2",
+        0.01777
+      ],
+      [
+        "LBP_4",
+        0.01775
+      ],
+      [
+        "ChainDir_4",
+        0.01686
+      ],
+      [
+        "LBP_8",
+        0.01472
+      ],
+      [
+        "ChainDir_0",
+        0.01469
+      ],
+      [
+        "LBP_7",
+        0.01285
+      ],
+      [
+        "ChainDir_7",
+        0.01228
+      ],
+      [
+        "Perimetro",
+        0.01181
+      ],
+      [
+        "LBP_3",
+        0.00932
+      ],
+      [
+        "ChainDir_3",
+        0.00833
+      ],
+      [
+        "ChainDiff_2",
+        0.00595
+      ],
+      [
+        "ChainDiff_6",
+        0.00523
+      ],
+      [
+        "ChainDiff_3",
+        0.00026
+      ],
+      [
+        "ChainDiff_4",
+        0.0
+      ],
+      [
+        "ChainDiff_5",
+        0.0
+      ]
+    ]
+  },
+  {
+    "pipeline": "A2_controle_GRAY_morf7",
+    "extratores": "chain+lbp",
+    "n_features": 29,
+    "regime": "gt_para_pipeline",
+    "modelo": "SVM",
+    "n_amostras": 128,
+    "iou_medio": 0.7784,
+    "dice_medio": 0.8522,
+    "tempo_ms": 4.12,
+    "acc_mean": 75.02,
+    "acc_std": 5.84,
+    "f1_mean": 74.95,
+    "f1_std": 5.83,
+    "cm_garrafa_ok": 50,
+    "cm_garrafa_err": 6,
+    "cm_banana_err": 26,
+    "cm_banana_ok": 46,
+    "peso_forma_pct": "",
+    "peso_textura_pct": "",
+    "top3_features": "-",
+    "descricao": "Controle A2: Canal GRAY, Gamma 2.0, Gaussiano 5x5, Otsu, Fechamento 7x7, sem Resize, features legado",
+    "cfg": {
+      "modo_roi": "YOLO + Fallback PDI",
+      "padding_roi": 10,
+      "canal": "GRAY",
+      "gamma": 2.0,
+      "filtro": "Gaussiano",
+      "filtro_ksize": 5,
+      "ordem_preproc": "gamma_filtro",
+      "metodo_seg": "Otsu",
+      "orientacao": "Auto (Bordas)",
+      "morfologia": "Fechamento",
+      "morf_ksize": 7,
+      "region_filling": false,
+      "resize_max_lado": null,
+      "resize_pos": "nenhum"
+    },
+    "acc_folds": [
+      76.92,
+      69.23,
+      76.92,
+      68.0,
+      84.0
+    ],
+    "f1_folds": [
+      76.79,
+      69.23,
+      76.79,
+      67.95,
+      83.97
+    ],
+    "matriz_confusao": [
+      [
+        50,
+        6
+      ],
+      [
+        26,
+        46
+      ]
+    ],
+    "importancias": []
+  },
+  {
+    "pipeline": "A2_controle_GRAY_morf7",
+    "extratores": "chain+lbp",
+    "n_features": 29,
+    "regime": "gt_para_gt",
+    "modelo": "RF",
+    "n_amostras": 128,
+    "iou_medio": 0.7784,
+    "dice_medio": 0.8522,
+    "tempo_ms": 4.12,
+    "acc_mean": 92.12,
+    "acc_std": 5.62,
+    "f1_mean": 92.02,
+    "f1_std": 5.67,
+    "cm_garrafa_ok": 51,
+    "cm_garrafa_err": 5,
+    "cm_banana_err": 5,
+    "cm_banana_ok": 67,
+    "peso_forma_pct": 68.3,
+    "peso_textura_pct": 31.7,
+    "top3_features": "Compacidade=21.8%; LBP_1=8.0%; ChainDir_1=7.8%",
+    "descricao": "Controle A2: Canal GRAY, Gamma 2.0, Gaussiano 5x5, Otsu, Fechamento 7x7, sem Resize, features legado",
+    "cfg": {
+      "modo_roi": "YOLO + Fallback PDI",
+      "padding_roi": 10,
+      "canal": "GRAY",
+      "gamma": 2.0,
+      "filtro": "Gaussiano",
+      "filtro_ksize": 5,
+      "ordem_preproc": "gamma_filtro",
+      "metodo_seg": "Otsu",
+      "orientacao": "Auto (Bordas)",
+      "morfologia": "Fechamento",
+      "morf_ksize": 7,
+      "region_filling": false,
+      "resize_max_lado": null,
+      "resize_pos": "nenhum"
+    },
+    "acc_folds": [
+      88.46,
+      96.15,
+      100.0,
+      84.0,
+      92.0
+    ],
+    "f1_folds": [
+      88.44,
+      96.01,
+      100.0,
+      83.77,
+      91.88
+    ],
+    "matriz_confusao": [
+      [
+        51,
+        5
+      ],
+      [
+        5,
+        67
+      ]
+    ],
+    "importancias": [
+      [
+        "Compacidade",
+        0.21757
+      ],
+      [
+        "LBP_1",
+        0.07992
+      ],
+      [
+        "ChainDir_1",
+        0.07764
+      ],
+      [
+        "ChainDiff_1",
+        0.06095
+      ],
+      [
+        "ChainDiff_7",
+        0.05896
+      ],
+      [
+        "LBP_6",
+        0.05788
+      ],
+      [
+        "LBP_5",
+        0.0557
+      ],
+      [
+        "Razao_PA",
+        0.05394
+      ],
+      [
+        "ChainDir_6",
+        0.04726
+      ],
+      [
+        "ChainDiff_0",
+        0.03897
+      ],
+      [
+        "ChainDir_2",
+        0.0296
+      ],
+      [
+        "LBP_9",
+        0.02606
+      ],
+      [
+        "LBP_0",
+        0.02554
+      ],
+      [
+        "ChainDir_5",
+        0.02219
+      ],
+      [
+        "LBP_2",
+        0.01777
+      ],
+      [
+        "LBP_4",
+        0.01775
+      ],
+      [
+        "ChainDir_4",
+        0.01686
+      ],
+      [
+        "LBP_8",
+        0.01472
+      ],
+      [
+        "ChainDir_0",
+        0.01469
+      ],
+      [
+        "LBP_7",
+        0.01285
+      ],
+      [
+        "ChainDir_7",
+        0.01228
+      ],
+      [
+        "Perimetro",
+        0.01181
+      ],
+      [
+        "LBP_3",
+        0.00932
+      ],
+      [
+        "ChainDir_3",
+        0.00833
+      ],
+      [
+        "ChainDiff_2",
+        0.00595
+      ],
+      [
+        "ChainDiff_6",
+        0.00523
+      ],
+      [
+        "ChainDiff_3",
+        0.00026
+      ],
+      [
+        "ChainDiff_4",
+        0.0
+      ],
+      [
+        "ChainDiff_5",
+        0.0
+      ]
+    ]
+  },
+  {
+    "pipeline": "A2_controle_GRAY_morf7",
+    "extratores": "chain+lbp",
+    "n_features": 29,
+    "regime": "gt_para_gt",
+    "modelo": "SVM",
+    "n_amostras": 128,
+    "iou_medio": 0.7784,
+    "dice_medio": 0.8522,
+    "tempo_ms": 4.12,
+    "acc_mean": 88.25,
+    "acc_std": 5.53,
+    "f1_mean": 88.14,
+    "f1_std": 5.53,
+    "cm_garrafa_ok": 51,
+    "cm_garrafa_err": 5,
+    "cm_banana_err": 10,
+    "cm_banana_ok": 62,
+    "peso_forma_pct": "",
+    "peso_textura_pct": "",
+    "top3_features": "-",
+    "descricao": "Controle A2: Canal GRAY, Gamma 2.0, Gaussiano 5x5, Otsu, Fechamento 7x7, sem Resize, features legado",
+    "cfg": {
+      "modo_roi": "YOLO + Fallback PDI",
+      "padding_roi": 10,
+      "canal": "GRAY",
+      "gamma": 2.0,
+      "filtro": "Gaussiano",
+      "filtro_ksize": 5,
+      "ordem_preproc": "gamma_filtro",
+      "metodo_seg": "Otsu",
+      "orientacao": "Auto (Bordas)",
+      "morfologia": "Fechamento",
+      "morf_ksize": 7,
+      "region_filling": false,
+      "resize_max_lado": null,
+      "resize_pos": "nenhum"
+    },
+    "acc_folds": [
+      80.77,
+      96.15,
+      92.31,
+      84.0,
+      88.0
+    ],
+    "f1_folds": [
+      80.74,
+      96.01,
+      92.26,
+      83.77,
+      87.92
+    ],
+    "matriz_confusao": [
+      [
+        51,
+        5
+      ],
+      [
+        10,
+        62
+      ]
+    ],
+    "importancias": []
+  },
+  {
+    "pipeline": "B_antes_256_morf5",
+    "extratores": "chain+lbp",
+    "n_features": 29,
+    "regime": "pipeline_para_pipeline",
+    "modelo": "RF",
+    "n_amostras": 128,
+    "iou_medio": 0.8194,
+    "dice_medio": 0.8793,
+    "tempo_ms": 4.2,
+    "acc_mean": 91.32,
+    "acc_std": 6.86,
+    "f1_mean": 91.15,
+    "f1_std": 7.04,
+    "cm_garrafa_ok": 50,
+    "cm_garrafa_err": 6,
+    "cm_banana_err": 5,
+    "cm_banana_ok": 67,
+    "peso_forma_pct": 68.7,
+    "peso_textura_pct": 31.3,
+    "top3_features": "LBP_1=16.2%; ChainDir_6=8.4%; ChainDiff_1=6.9%",
+    "descricao": "Pipeline B (Resize 256px ANTES seg): GRAY, Gaussiano 5x5 -> Gamma 2.0, Otsu, Fechamento 5x5 + Fill, features legado",
+    "cfg": {
+      "modo_roi": "YOLO + Fallback PDI",
+      "padding_roi": 10,
+      "canal": "GRAY",
+      "gamma": 2.0,
+      "filtro": "Gaussiano",
+      "filtro_ksize": 5,
+      "ordem_preproc": "filtro_gamma",
+      "metodo_seg": "Otsu",
+      "orientacao": "Auto (Bordas)",
+      "morfologia": "Fechamento",
+      "morf_ksize": 5,
+      "region_filling": true,
+      "resize_max_lado": 256,
+      "resize_pos": "antes_seg"
+    },
+    "acc_folds": [
+      96.15,
+      88.46,
+      100.0,
+      80.0,
+      92.0
+    ],
+    "f1_folds": [
+      96.1,
+      88.31,
+      100.0,
+      79.47,
+      91.88
+    ],
+    "matriz_confusao": [
+      [
+        50,
+        6
+      ],
+      [
+        5,
+        67
+      ]
+    ],
+    "importancias": [
+      [
+        "LBP_1",
+        0.16221
+      ],
+      [
+        "ChainDir_6",
+        0.08407
+      ],
+      [
+        "ChainDiff_1",
+        0.06923
+      ],
+      [
+        "ChainDiff_2",
+        0.06222
+      ],
+      [
+        "Compacidade",
+        0.06001
+      ],
+      [
+        "Razao_PA",
+        0.05534
+      ],
+      [
+        "ChainDiff_0",
+        0.05311
+      ],
+      [
+        "ChainDiff_7",
+        0.05159
+      ],
+      [
+        "ChainDir_2",
+        0.0484
+      ],
+      [
+        "ChainDir_1",
+        0.04524
+      ],
+      [
+        "ChainDir_5",
+        0.04117
+      ],
+      [
+        "ChainDiff_6",
+        0.03071
+      ],
+      [
+        "LBP_2",
+        0.02923
+      ],
+      [
+        "LBP_7",
+        0.02639
+      ],
+      [
+        "ChainDir_4",
+        0.02514
+      ],
+      [
+        "LBP_4",
+        0.02385
+      ],
+      [
+        "ChainDir_0",
+        0.019
+      ],
+      [
+        "LBP_0",
+        0.01582
+      ],
+      [
+        "ChainDir_7",
+        0.0151
+      ],
+      [
+        "LBP_5",
+        0.0149
+      ],
+      [
+        "ChainDir_3",
+        0.01214
+      ],
+      [
+        "LBP_6",
+        0.01173
+      ],
+      [
+        "LBP_9",
+        0.01134
+      ],
+      [
+        "LBP_8",
+        0.01025
+      ],
+      [
+        "Perimetro",
+        0.00801
+      ],
+      [
+        "LBP_3",
+        0.00695
+      ],
+      [
+        "ChainDiff_3",
+        0.00592
+      ],
+      [
+        "ChainDiff_4",
+        0.00092
+      ],
+      [
+        "ChainDiff_5",
+        0.0
+      ]
+    ]
+  },
+  {
+    "pipeline": "B_antes_256_morf5",
+    "extratores": "chain+lbp",
+    "n_features": 29,
+    "regime": "pipeline_para_pipeline",
+    "modelo": "SVM",
+    "n_amostras": 128,
+    "iou_medio": 0.8194,
+    "dice_medio": 0.8793,
+    "tempo_ms": 4.2,
+    "acc_mean": 89.75,
+    "acc_std": 7.36,
+    "f1_mean": 89.68,
+    "f1_std": 7.37,
+    "cm_garrafa_ok": 51,
+    "cm_garrafa_err": 5,
+    "cm_banana_err": 8,
+    "cm_banana_ok": 64,
+    "peso_forma_pct": "",
+    "peso_textura_pct": "",
+    "top3_features": "-",
+    "descricao": "Pipeline B (Resize 256px ANTES seg): GRAY, Gaussiano 5x5 -> Gamma 2.0, Otsu, Fechamento 5x5 + Fill, features legado",
+    "cfg": {
+      "modo_roi": "YOLO + Fallback PDI",
+      "padding_roi": 10,
+      "canal": "GRAY",
+      "gamma": 2.0,
+      "filtro": "Gaussiano",
+      "filtro_ksize": 5,
+      "ordem_preproc": "filtro_gamma",
+      "metodo_seg": "Otsu",
+      "orientacao": "Auto (Bordas)",
+      "morfologia": "Fechamento",
+      "morf_ksize": 5,
+      "region_filling": true,
+      "resize_max_lado": 256,
+      "resize_pos": "antes_seg"
+    },
+    "acc_folds": [
+      84.62,
+      96.15,
+      100.0,
+      80.0,
+      88.0
+    ],
+    "f1_folds": [
+      84.62,
+      96.01,
+      100.0,
+      79.87,
+      87.92
+    ],
+    "matriz_confusao": [
+      [
+        51,
+        5
+      ],
+      [
+        8,
+        64
+      ]
+    ],
+    "importancias": []
+  },
+  {
+    "pipeline": "B_antes_256_morf5",
+    "extratores": "chain+lbp",
+    "n_features": 29,
+    "regime": "gt_mais_pipeline_para_pipeline",
+    "modelo": "RF",
+    "n_amostras": 128,
+    "iou_medio": 0.8194,
+    "dice_medio": 0.8793,
+    "tempo_ms": 4.2,
+    "acc_mean": 90.58,
+    "acc_std": 4.1,
+    "f1_mean": 90.33,
+    "f1_std": 4.26,
+    "cm_garrafa_ok": 48,
+    "cm_garrafa_err": 8,
+    "cm_banana_err": 4,
+    "cm_banana_ok": 68,
+    "peso_forma_pct": 68.3,
+    "peso_textura_pct": 31.7,
+    "top3_features": "LBP_1=15.2%; Compacidade=12.2%; Razao_PA=7.7%",
+    "descricao": "Pipeline B (Resize 256px ANTES seg): GRAY, Gaussiano 5x5 -> Gamma 2.0, Otsu, Fechamento 5x5 + Fill, features legado",
+    "cfg": {
+      "modo_roi": "YOLO + Fallback PDI",
+      "padding_roi": 10,
+      "canal": "GRAY",
+      "gamma": 2.0,
+      "filtro": "Gaussiano",
+      "filtro_ksize": 5,
+      "ordem_preproc": "filtro_gamma",
+      "metodo_seg": "Otsu",
+      "orientacao": "Auto (Bordas)",
+      "morfologia": "Fechamento",
+      "morf_ksize": 5,
+      "region_filling": true,
+      "resize_max_lado": 256,
+      "resize_pos": "antes_seg"
+    },
+    "acc_folds": [
+      88.46,
+      92.31,
+      96.15,
+      84.0,
+      92.0
+    ],
+    "f1_folds": [
+      88.31,
+      92.12,
+      96.01,
+      83.33,
+      91.88
+    ],
+    "matriz_confusao": [
+      [
+        48,
+        8
+      ],
+      [
+        4,
+        68
+      ]
+    ],
+    "importancias": [
+      [
+        "LBP_1",
+        0.15248
+      ],
+      [
+        "Compacidade",
+        0.12237
+      ],
+      [
+        "Razao_PA",
+        0.07715
+      ],
+      [
+        "ChainDir_6",
+        0.07525
+      ],
+      [
+        "ChainDir_1",
+        0.06155
+      ],
+      [
+        "ChainDiff_7",
+        0.05929
+      ],
+      [
+        "ChainDiff_0",
+        0.05925
+      ],
+      [
+        "ChainDir_2",
+        0.04987
+      ],
+      [
+        "ChainDiff_1",
+        0.04169
+      ],
+      [
+        "ChainDir_5",
+        0.04126
+      ],
+      [
+        "LBP_2",
+        0.0291
+      ],
+      [
+        "LBP_7",
+        0.02697
+      ],
+      [
+        "LBP_0",
+        0.02492
+      ],
+      [
+        "LBP_4",
+        0.02322
+      ],
+      [
+        "ChainDir_4",
+        0.02256
+      ],
+      [
+        "LBP_5",
+        0.01738
+      ],
+      [
+        "ChainDir_7",
+        0.01519
+      ],
+      [
+        "ChainDir_0",
+        0.01334
+      ],
+      [
+        "LBP_6",
+        0.01202
+      ],
+      [
+        "LBP_9",
+        0.01191
+      ],
+      [
+        "LBP_3",
+        0.00989
+      ],
+      [
+        "ChainDir_3",
+        0.00984
+      ],
+      [
+        "LBP_8",
+        0.00911
+      ],
+      [
+        "ChainDiff_3",
+        0.0089
+      ],
+      [
+        "ChainDiff_2",
+        0.00844
+      ],
+      [
+        "Perimetro",
+        0.00796
+      ],
+      [
+        "ChainDiff_6",
+        0.00773
+      ],
+      [
+        "ChainDiff_4",
+        0.00136
+      ],
+      [
+        "ChainDiff_5",
+        0.0
+      ]
+    ]
+  },
+  {
+    "pipeline": "B_antes_256_morf5",
+    "extratores": "chain+lbp",
+    "n_features": 29,
+    "regime": "gt_mais_pipeline_para_pipeline",
+    "modelo": "SVM",
+    "n_amostras": 128,
+    "iou_medio": 0.8194,
+    "dice_medio": 0.8793,
+    "tempo_ms": 4.2,
+    "acc_mean": 90.58,
+    "acc_std": 3.22,
+    "f1_mean": 90.44,
+    "f1_std": 3.22,
+    "cm_garrafa_ok": 50,
+    "cm_garrafa_err": 6,
+    "cm_banana_err": 6,
+    "cm_banana_ok": 66,
+    "peso_forma_pct": "",
+    "peso_textura_pct": "",
+    "top3_features": "-",
+    "descricao": "Pipeline B (Resize 256px ANTES seg): GRAY, Gaussiano 5x5 -> Gamma 2.0, Otsu, Fechamento 5x5 + Fill, features legado",
+    "cfg": {
+      "modo_roi": "YOLO + Fallback PDI",
+      "padding_roi": 10,
+      "canal": "GRAY",
+      "gamma": 2.0,
+      "filtro": "Gaussiano",
+      "filtro_ksize": 5,
+      "ordem_preproc": "filtro_gamma",
+      "metodo_seg": "Otsu",
+      "orientacao": "Auto (Bordas)",
+      "morfologia": "Fechamento",
+      "morf_ksize": 5,
+      "region_filling": true,
+      "resize_max_lado": 256,
+      "resize_pos": "antes_seg"
+    },
+    "acc_folds": [
+      88.46,
+      96.15,
+      92.31,
+      88.0,
+      88.0
+    ],
+    "f1_folds": [
+      88.44,
+      96.01,
+      92.12,
+      87.68,
+      87.92
+    ],
+    "matriz_confusao": [
+      [
+        50,
+        6
+      ],
+      [
+        6,
+        66
+      ]
+    ],
+    "importancias": []
+  },
+  {
+    "pipeline": "B_antes_256_morf5",
+    "extratores": "chain+lbp",
+    "n_features": 29,
+    "regime": "gt_para_pipeline",
+    "modelo": "RF",
+    "n_amostras": 128,
+    "iou_medio": 0.8194,
+    "dice_medio": 0.8793,
+    "tempo_ms": 4.2,
+    "acc_mean": 81.94,
+    "acc_std": 7.45,
+    "f1_mean": 79.88,
+    "f1_std": 9.03,
+    "cm_garrafa_ok": 34,
+    "cm_garrafa_err": 22,
+    "cm_banana_err": 1,
+    "cm_banana_ok": 71,
+    "peso_forma_pct": 72.8,
+    "peso_textura_pct": 27.2,
+    "top3_features": "Compacidade=22.0%; LBP_1=11.3%; Razao_PA=8.7%",
+    "descricao": "Pipeline B (Resize 256px ANTES seg): GRAY, Gaussiano 5x5 -> Gamma 2.0, Otsu, Fechamento 5x5 + Fill, features legado",
+    "cfg": {
+      "modo_roi": "YOLO + Fallback PDI",
+      "padding_roi": 10,
+      "canal": "GRAY",
+      "gamma": 2.0,
+      "filtro": "Gaussiano",
+      "filtro_ksize": 5,
+      "ordem_preproc": "filtro_gamma",
+      "metodo_seg": "Otsu",
+      "orientacao": "Auto (Bordas)",
+      "morfologia": "Fechamento",
+      "morf_ksize": 5,
+      "region_filling": true,
+      "resize_max_lado": 256,
+      "resize_pos": "antes_seg"
+    },
+    "acc_folds": [
+      76.92,
+      92.31,
+      88.46,
+      72.0,
+      80.0
+    ],
+    "f1_folds": [
+      74.51,
+      91.88,
+      87.56,
+      66.67,
+      78.78
+    ],
+    "matriz_confusao": [
+      [
+        34,
+        22
+      ],
+      [
+        1,
+        71
+      ]
+    ],
+    "importancias": [
+      [
+        "Compacidade",
+        0.22029
+      ],
+      [
+        "LBP_1",
+        0.1133
+      ],
+      [
+        "Razao_PA",
+        0.08695
+      ],
+      [
+        "ChainDir_1",
+        0.08178
+      ],
+      [
+        "ChainDiff_7",
+        0.07205
+      ],
+      [
+        "ChainDiff_0",
+        0.04765
+      ],
+      [
+        "ChainDir_6",
+        0.04264
+      ],
+      [
+        "ChainDiff_1",
+        0.03698
+      ],
+      [
+        "ChainDir_5",
+        0.03559
+      ],
+      [
+        "LBP_4",
+        0.03107
+      ],
+      [
+        "ChainDir_2",
+        0.02921
+      ],
+      [
+        "LBP_7",
+        0.02479
+      ],
+      [
+        "LBP_2",
+        0.02189
+      ],
+      [
+        "LBP_5",
+        0.01927
+      ],
+      [
+        "ChainDir_7",
+        0.0173
+      ],
+      [
+        "LBP_0",
+        0.01592
+      ],
+      [
+        "LBP_9",
+        0.01497
+      ],
+      [
+        "LBP_8",
+        0.01299
+      ],
+      [
+        "LBP_6",
+        0.01184
+      ],
+      [
+        "Perimetro",
+        0.01143
+      ],
+      [
+        "ChainDir_4",
+        0.01134
+      ],
+      [
+        "ChainDir_0",
+        0.0113
+      ],
+      [
+        "ChainDir_3",
+        0.01084
+      ],
+      [
+        "ChainDiff_2",
+        0.00796
+      ],
+      [
+        "LBP_3",
+        0.00555
+      ],
+      [
+        "ChainDiff_6",
+        0.00352
+      ],
+      [
+        "ChainDiff_3",
+        0.00114
+      ],
+      [
+        "ChainDiff_4",
+        0.00043
+      ],
+      [
+        "ChainDiff_5",
+        0.0
+      ]
+    ]
+  },
+  {
+    "pipeline": "B_antes_256_morf5",
+    "extratores": "chain+lbp",
+    "n_features": 29,
+    "regime": "gt_para_pipeline",
+    "modelo": "SVM",
+    "n_amostras": 128,
+    "iou_medio": 0.8194,
+    "dice_medio": 0.8793,
+    "tempo_ms": 4.2,
+    "acc_mean": 78.03,
+    "acc_std": 7.06,
+    "f1_mean": 75.77,
+    "f1_std": 8.34,
+    "cm_garrafa_ok": 32,
+    "cm_garrafa_err": 24,
+    "cm_banana_err": 4,
+    "cm_banana_ok": 68,
+    "peso_forma_pct": "",
+    "peso_textura_pct": "",
+    "top3_features": "-",
+    "descricao": "Pipeline B (Resize 256px ANTES seg): GRAY, Gaussiano 5x5 -> Gamma 2.0, Otsu, Fechamento 5x5 + Fill, features legado",
+    "cfg": {
+      "modo_roi": "YOLO + Fallback PDI",
+      "padding_roi": 10,
+      "canal": "GRAY",
+      "gamma": 2.0,
+      "filtro": "Gaussiano",
+      "filtro_ksize": 5,
+      "ordem_preproc": "filtro_gamma",
+      "metodo_seg": "Otsu",
+      "orientacao": "Auto (Bordas)",
+      "morfologia": "Fechamento",
+      "morf_ksize": 5,
+      "region_filling": true,
+      "resize_max_lado": 256,
+      "resize_pos": "antes_seg"
+    },
+    "acc_folds": [
+      73.08,
+      88.46,
+      84.62,
+      72.0,
+      72.0
+    ],
+    "f1_folds": [
+      72.04,
+      87.56,
+      83.75,
+      66.67,
+      68.81
+    ],
+    "matriz_confusao": [
+      [
+        32,
+        24
+      ],
+      [
+        4,
+        68
+      ]
+    ],
+    "importancias": []
+  },
+  {
+    "pipeline": "B_antes_256_morf5",
+    "extratores": "chain+lbp",
+    "n_features": 29,
+    "regime": "gt_para_gt",
+    "modelo": "RF",
+    "n_amostras": 128,
+    "iou_medio": 0.8194,
+    "dice_medio": 0.8793,
+    "tempo_ms": 4.2,
+    "acc_mean": 92.95,
+    "acc_std": 1.61,
+    "f1_mean": 92.85,
+    "f1_std": 1.63,
+    "cm_garrafa_ok": 52,
+    "cm_garrafa_err": 4,
+    "cm_banana_err": 5,
+    "cm_banana_ok": 67,
+    "peso_forma_pct": 72.8,
+    "peso_textura_pct": 27.2,
+    "top3_features": "Compacidade=22.0%; LBP_1=11.3%; Razao_PA=8.7%",
+    "descricao": "Pipeline B (Resize 256px ANTES seg): GRAY, Gaussiano 5x5 -> Gamma 2.0, Otsu, Fechamento 5x5 + Fill, features legado",
+    "cfg": {
+      "modo_roi": "YOLO + Fallback PDI",
+      "padding_roi": 10,
+      "canal": "GRAY",
+      "gamma": 2.0,
+      "filtro": "Gaussiano",
+      "filtro_ksize": 5,
+      "ordem_preproc": "filtro_gamma",
+      "metodo_seg": "Otsu",
+      "orientacao": "Auto (Bordas)",
+      "morfologia": "Fechamento",
+      "morf_ksize": 5,
+      "region_filling": true,
+      "resize_max_lado": 256,
+      "resize_pos": "antes_seg"
+    },
+    "acc_folds": [
+      92.31,
+      92.31,
+      96.15,
+      92.0,
+      92.0
+    ],
+    "f1_folds": [
+      92.26,
+      92.12,
+      96.1,
+      91.88,
+      91.88
+    ],
+    "matriz_confusao": [
+      [
+        52,
+        4
+      ],
+      [
+        5,
+        67
+      ]
+    ],
+    "importancias": [
+      [
+        "Compacidade",
+        0.22029
+      ],
+      [
+        "LBP_1",
+        0.1133
+      ],
+      [
+        "Razao_PA",
+        0.08695
+      ],
+      [
+        "ChainDir_1",
+        0.08178
+      ],
+      [
+        "ChainDiff_7",
+        0.07205
+      ],
+      [
+        "ChainDiff_0",
+        0.04765
+      ],
+      [
+        "ChainDir_6",
+        0.04264
+      ],
+      [
+        "ChainDiff_1",
+        0.03698
+      ],
+      [
+        "ChainDir_5",
+        0.03559
+      ],
+      [
+        "LBP_4",
+        0.03107
+      ],
+      [
+        "ChainDir_2",
+        0.02921
+      ],
+      [
+        "LBP_7",
+        0.02479
+      ],
+      [
+        "LBP_2",
+        0.02189
+      ],
+      [
+        "LBP_5",
+        0.01927
+      ],
+      [
+        "ChainDir_7",
+        0.0173
+      ],
+      [
+        "LBP_0",
+        0.01592
+      ],
+      [
+        "LBP_9",
+        0.01497
+      ],
+      [
+        "LBP_8",
+        0.01299
+      ],
+      [
+        "LBP_6",
+        0.01184
+      ],
+      [
+        "Perimetro",
+        0.01143
+      ],
+      [
+        "ChainDir_4",
+        0.01134
+      ],
+      [
+        "ChainDir_0",
+        0.0113
+      ],
+      [
+        "ChainDir_3",
+        0.01084
+      ],
+      [
+        "ChainDiff_2",
+        0.00796
+      ],
+      [
+        "LBP_3",
+        0.00555
+      ],
+      [
+        "ChainDiff_6",
+        0.00352
+      ],
+      [
+        "ChainDiff_3",
+        0.00114
+      ],
+      [
+        "ChainDiff_4",
+        0.00043
+      ],
+      [
+        "ChainDiff_5",
+        0.0
+      ]
+    ]
+  },
+  {
+    "pipeline": "B_antes_256_morf5",
+    "extratores": "chain+lbp",
+    "n_features": 29,
+    "regime": "gt_para_gt",
+    "modelo": "SVM",
+    "n_amostras": 128,
+    "iou_medio": 0.8194,
+    "dice_medio": 0.8793,
+    "tempo_ms": 4.2,
+    "acc_mean": 92.92,
+    "acc_std": 3.04,
+    "f1_mean": 92.84,
+    "f1_std": 3.03,
+    "cm_garrafa_ok": 53,
+    "cm_garrafa_err": 3,
+    "cm_banana_err": 6,
+    "cm_banana_ok": 66,
+    "peso_forma_pct": "",
+    "peso_textura_pct": "",
+    "top3_features": "-",
+    "descricao": "Pipeline B (Resize 256px ANTES seg): GRAY, Gaussiano 5x5 -> Gamma 2.0, Otsu, Fechamento 5x5 + Fill, features legado",
+    "cfg": {
+      "modo_roi": "YOLO + Fallback PDI",
+      "padding_roi": 10,
+      "canal": "GRAY",
+      "gamma": 2.0,
+      "filtro": "Gaussiano",
+      "filtro_ksize": 5,
+      "ordem_preproc": "filtro_gamma",
+      "metodo_seg": "Otsu",
+      "orientacao": "Auto (Bordas)",
+      "morfologia": "Fechamento",
+      "morf_ksize": 5,
+      "region_filling": true,
+      "resize_max_lado": 256,
+      "resize_pos": "antes_seg"
+    },
+    "acc_folds": [
+      92.31,
+      96.15,
+      96.15,
+      92.0,
+      88.0
+    ],
+    "f1_folds": [
+      92.31,
+      96.01,
+      96.1,
+      91.88,
+      87.92
+    ],
+    "matriz_confusao": [
+      [
+        53,
+        3
+      ],
+      [
+        6,
+        66
+      ]
+    ],
+    "importancias": []
+  },
+  {
+    "pipeline": "B_depois_256_morf5",
+    "extratores": "chain+lbp",
+    "n_features": 29,
+    "regime": "pipeline_para_pipeline",
+    "modelo": "RF",
+    "n_amostras": 128,
+    "iou_medio": 0.8204,
+    "dice_medio": 0.8792,
+    "tempo_ms": 7.59,
+    "acc_mean": 89.78,
+    "acc_std": 5.46,
+    "f1_mean": 89.61,
+    "f1_std": 5.64,
+    "cm_garrafa_ok": 51,
+    "cm_garrafa_err": 5,
+    "cm_banana_err": 8,
+    "cm_banana_ok": 64,
+    "peso_forma_pct": 65.2,
+    "peso_textura_pct": 34.8,
+    "top3_features": "LBP_1=17.5%; ChainDiff_1=8.6%; ChainDiff_7=7.4%",
+    "descricao": "Pipeline B (Resize 256px APÓS morf): GRAY, Gaussiano 5x5 -> Gamma 2.0, Otsu, Fechamento 5x5 + Fill, features legado",
+    "cfg": {
+      "modo_roi": "YOLO + Fallback PDI",
+      "padding_roi": 10,
+      "canal": "GRAY",
+      "gamma": 2.0,
+      "filtro": "Gaussiano",
+      "filtro_ksize": 5,
+      "ordem_preproc": "filtro_gamma",
+      "metodo_seg": "Otsu",
+      "orientacao": "Auto (Bordas)",
+      "morfologia": "Fechamento",
+      "morf_ksize": 5,
+      "region_filling": true,
+      "resize_max_lado": 256,
+      "resize_pos": "apos_morf"
+    },
+    "acc_folds": [
+      92.31,
+      88.46,
+      96.15,
+      80.0,
+      92.0
+    ],
+    "f1_folds": [
+      92.31,
+      88.31,
+      96.1,
+      79.47,
+      91.88
+    ],
+    "matriz_confusao": [
+      [
+        51,
+        5
+      ],
+      [
+        8,
+        64
+      ]
+    ],
+    "importancias": [
+      [
+        "LBP_1",
+        0.17507
+      ],
+      [
+        "ChainDiff_1",
+        0.08639
+      ],
+      [
+        "ChainDiff_7",
+        0.07396
+      ],
+      [
+        "ChainDiff_0",
+        0.06463
+      ],
+      [
+        "ChainDir_1",
+        0.06405
+      ],
+      [
+        "ChainDir_6",
+        0.05597
+      ],
+      [
+        "ChainDir_5",
+        0.04663
+      ],
+      [
+        "ChainDir_2",
+        0.04533
+      ],
+      [
+        "LBP_2",
+        0.03757
+      ],
+      [
+        "Razao_PA",
+        0.03479
+      ],
+      [
+        "LBP_4",
+        0.03221
+      ],
+      [
+        "Compacidade",
+        0.02793
+      ],
+      [
+        "ChainDiff_6",
+        0.02619
+      ],
+      [
+        "LBP_0",
+        0.02559
+      ],
+      [
+        "ChainDir_4",
+        0.0239
+      ],
+      [
+        "ChainDiff_2",
+        0.02248
+      ],
+      [
+        "ChainDir_7",
+        0.02033
+      ],
+      [
+        "ChainDiff_3",
+        0.01962
+      ],
+      [
+        "LBP_5",
+        0.01919
+      ],
+      [
+        "ChainDir_0",
+        0.01879
+      ],
+      [
+        "LBP_7",
+        0.01838
+      ],
+      [
+        "LBP_6",
+        0.01383
+      ],
+      [
+        "LBP_9",
+        0.01206
+      ],
+      [
+        "ChainDir_3",
+        0.01094
+      ],
+      [
+        "LBP_8",
+        0.00729
+      ],
+      [
+        "LBP_3",
+        0.00673
+      ],
+      [
+        "Perimetro",
+        0.0061
+      ],
+      [
+        "ChainDiff_4",
+        0.00403
+      ],
+      [
+        "ChainDiff_5",
+        0.0
+      ]
+    ]
+  },
+  {
+    "pipeline": "B_depois_256_morf5",
+    "extratores": "chain+lbp",
+    "n_features": 29,
+    "regime": "pipeline_para_pipeline",
+    "modelo": "SVM",
+    "n_amostras": 128,
+    "iou_medio": 0.8204,
+    "dice_medio": 0.8792,
+    "tempo_ms": 7.59,
+    "acc_mean": 90.58,
+    "acc_std": 5.35,
+    "f1_mean": 90.42,
+    "f1_std": 5.44,
+    "cm_garrafa_ok": 51,
+    "cm_garrafa_err": 5,
+    "cm_banana_err": 7,
+    "cm_banana_ok": 65,
+    "peso_forma_pct": "",
+    "peso_textura_pct": "",
+    "top3_features": "-",
+    "descricao": "Pipeline B (Resize 256px APÓS morf): GRAY, Gaussiano 5x5 -> Gamma 2.0, Otsu, Fechamento 5x5 + Fill, features legado",
+    "cfg": {
+      "modo_roi": "YOLO + Fallback PDI",
+      "padding_roi": 10,
+      "canal": "GRAY",
+      "gamma": 2.0,
+      "filtro": "Gaussiano",
+      "filtro_ksize": 5,
+      "ordem_preproc": "filtro_gamma",
+      "metodo_seg": "Otsu",
+      "orientacao": "Auto (Bordas)",
+      "morfologia": "Fechamento",
+      "morf_ksize": 5,
+      "region_filling": true,
+      "resize_max_lado": 256,
+      "resize_pos": "apos_morf"
+    },
+    "acc_folds": [
+      88.46,
+      88.46,
+      100.0,
+      84.0,
+      92.0
+    ],
+    "f1_folds": [
+      88.44,
+      88.02,
+      100.0,
+      83.77,
+      91.88
+    ],
+    "matriz_confusao": [
+      [
+        51,
+        5
+      ],
+      [
+        7,
+        65
+      ]
+    ],
+    "importancias": []
+  },
+  {
+    "pipeline": "B_depois_256_morf5",
+    "extratores": "chain+lbp",
+    "n_features": 29,
+    "regime": "gt_mais_pipeline_para_pipeline",
+    "modelo": "RF",
+    "n_amostras": 128,
+    "iou_medio": 0.8204,
+    "dice_medio": 0.8792,
+    "tempo_ms": 7.59,
+    "acc_mean": 91.32,
+    "acc_std": 5.94,
+    "f1_mean": 91.16,
+    "f1_std": 6.12,
+    "cm_garrafa_ok": 51,
+    "cm_garrafa_err": 5,
+    "cm_banana_err": 6,
+    "cm_banana_ok": 66,
+    "peso_forma_pct": 65.8,
+    "peso_textura_pct": 34.2,
+    "top3_features": "LBP_1=16.7%; Compacidade=8.2%; ChainDir_6=7.1%",
+    "descricao": "Pipeline B (Resize 256px APÓS morf): GRAY, Gaussiano 5x5 -> Gamma 2.0, Otsu, Fechamento 5x5 + Fill, features legado",
+    "cfg": {
+      "modo_roi": "YOLO + Fallback PDI",
+      "padding_roi": 10,
+      "canal": "GRAY",
+      "gamma": 2.0,
+      "filtro": "Gaussiano",
+      "filtro_ksize": 5,
+      "ordem_preproc": "filtro_gamma",
+      "metodo_seg": "Otsu",
+      "orientacao": "Auto (Bordas)",
+      "morfologia": "Fechamento",
+      "morf_ksize": 5,
+      "region_filling": true,
+      "resize_max_lado": 256,
+      "resize_pos": "apos_morf"
+    },
+    "acc_folds": [
+      96.15,
+      92.31,
+      96.15,
+      80.0,
+      92.0
+    ],
+    "f1_folds": [
+      96.1,
+      92.26,
+      96.1,
+      79.47,
+      91.88
+    ],
+    "matriz_confusao": [
+      [
+        51,
+        5
+      ],
+      [
+        6,
+        66
+      ]
+    ],
+    "importancias": [
+      [
+        "LBP_1",
+        0.16749
+      ],
+      [
+        "Compacidade",
+        0.08213
+      ],
+      [
+        "ChainDir_6",
+        0.07072
+      ],
+      [
+        "ChainDiff_7",
+        0.06817
+      ],
+      [
+        "ChainDiff_0",
+        0.06314
+      ],
+      [
+        "ChainDir_1",
+        0.06076
+      ],
+      [
+        "ChainDiff_1",
+        0.05868
+      ],
+      [
+        "Razao_PA",
+        0.0489
+      ],
+      [
+        "ChainDir_5",
+        0.04318
+      ],
+      [
+        "ChainDir_2",
+        0.04186
+      ],
+      [
+        "LBP_0",
+        0.03005
+      ],
+      [
+        "LBP_2",
+        0.03003
+      ],
+      [
+        "LBP_7",
+        0.02748
+      ],
+      [
+        "LBP_4",
+        0.02572
+      ],
+      [
+        "ChainDir_4",
+        0.02143
+      ],
+      [
+        "LBP_5",
+        0.01983
+      ],
+      [
+        "ChainDir_7",
+        0.0187
+      ],
+      [
+        "ChainDiff_2",
+        0.01447
+      ],
+      [
+        "ChainDiff_3",
+        0.01418
+      ],
+      [
+        "ChainDir_0",
+        0.01401
+      ],
+      [
+        "LBP_9",
+        0.01328
+      ],
+      [
+        "ChainDiff_6",
+        0.01322
+      ],
+      [
+        "ChainDir_3",
+        0.01157
+      ],
+      [
+        "LBP_6",
+        0.01118
+      ],
+      [
+        "LBP_8",
+        0.0094
+      ],
+      [
+        "LBP_3",
+        0.00766
+      ],
+      [
+        "Perimetro",
+        0.00642
+      ],
+      [
+        "ChainDiff_4",
+        0.00635
+      ],
+      [
+        "ChainDiff_5",
+        0.0
+      ]
+    ]
+  },
+  {
+    "pipeline": "B_depois_256_morf5",
+    "extratores": "chain+lbp",
+    "n_features": 29,
+    "regime": "gt_mais_pipeline_para_pipeline",
+    "modelo": "SVM",
+    "n_amostras": 128,
+    "iou_medio": 0.8204,
+    "dice_medio": 0.8792,
+    "tempo_ms": 7.59,
+    "acc_mean": 90.62,
+    "acc_std": 3.12,
+    "f1_mean": 90.48,
+    "f1_std": 3.17,
+    "cm_garrafa_ok": 52,
+    "cm_garrafa_err": 4,
+    "cm_banana_err": 8,
+    "cm_banana_ok": 64,
+    "peso_forma_pct": "",
+    "peso_textura_pct": "",
+    "top3_features": "-",
+    "descricao": "Pipeline B (Resize 256px APÓS morf): GRAY, Gaussiano 5x5 -> Gamma 2.0, Otsu, Fechamento 5x5 + Fill, features legado",
+    "cfg": {
+      "modo_roi": "YOLO + Fallback PDI",
+      "padding_roi": 10,
+      "canal": "GRAY",
+      "gamma": 2.0,
+      "filtro": "Gaussiano",
+      "filtro_ksize": 5,
+      "ordem_preproc": "filtro_gamma",
+      "metodo_seg": "Otsu",
+      "orientacao": "Auto (Bordas)",
+      "morfologia": "Fechamento",
+      "morf_ksize": 5,
+      "region_filling": true,
+      "resize_max_lado": 256,
+      "resize_pos": "apos_morf"
+    },
+    "acc_folds": [
+      88.46,
+      88.46,
+      96.15,
+      88.0,
+      92.0
+    ],
+    "f1_folds": [
+      88.44,
+      88.31,
+      96.1,
+      87.68,
+      91.88
+    ],
+    "matriz_confusao": [
+      [
+        52,
+        4
+      ],
+      [
+        8,
+        64
+      ]
+    ],
+    "importancias": []
+  },
+  {
+    "pipeline": "B_depois_256_morf5",
+    "extratores": "chain+lbp",
+    "n_features": 29,
+    "regime": "gt_para_pipeline",
+    "modelo": "RF",
+    "n_amostras": 128,
+    "iou_medio": 0.8204,
+    "dice_medio": 0.8792,
+    "tempo_ms": 7.59,
+    "acc_mean": 78.89,
+    "acc_std": 6.37,
+    "f1_mean": 76.16,
+    "f1_std": 7.88,
+    "cm_garrafa_ok": 30,
+    "cm_garrafa_err": 26,
+    "cm_banana_err": 1,
+    "cm_banana_ok": 71,
+    "peso_forma_pct": 72.8,
+    "peso_textura_pct": 27.2,
+    "top3_features": "Compacidade=22.0%; LBP_1=11.3%; Razao_PA=8.7%",
+    "descricao": "Pipeline B (Resize 256px APÓS morf): GRAY, Gaussiano 5x5 -> Gamma 2.0, Otsu, Fechamento 5x5 + Fill, features legado",
+    "cfg": {
+      "modo_roi": "YOLO + Fallback PDI",
+      "padding_roi": 10,
+      "canal": "GRAY",
+      "gamma": 2.0,
+      "filtro": "Gaussiano",
+      "filtro_ksize": 5,
+      "ordem_preproc": "filtro_gamma",
+      "metodo_seg": "Otsu",
+      "orientacao": "Auto (Bordas)",
+      "morfologia": "Fechamento",
+      "morf_ksize": 5,
+      "region_filling": true,
+      "resize_max_lado": 256,
+      "resize_pos": "apos_morf"
+    },
+    "acc_folds": [
+      76.92,
+      73.08,
+      88.46,
+      72.0,
+      84.0
+    ],
+    "f1_folds": [
+      74.51,
+      69.41,
+      87.56,
+      66.67,
+      82.64
+    ],
+    "matriz_confusao": [
+      [
+        30,
+        26
+      ],
+      [
+        1,
+        71
+      ]
+    ],
+    "importancias": [
+      [
+        "Compacidade",
+        0.22029
+      ],
+      [
+        "LBP_1",
+        0.1133
+      ],
+      [
+        "Razao_PA",
+        0.08695
+      ],
+      [
+        "ChainDir_1",
+        0.08178
+      ],
+      [
+        "ChainDiff_7",
+        0.07205
+      ],
+      [
+        "ChainDiff_0",
+        0.04765
+      ],
+      [
+        "ChainDir_6",
+        0.04264
+      ],
+      [
+        "ChainDiff_1",
+        0.03698
+      ],
+      [
+        "ChainDir_5",
+        0.03559
+      ],
+      [
+        "LBP_4",
+        0.03107
+      ],
+      [
+        "ChainDir_2",
+        0.02921
+      ],
+      [
+        "LBP_7",
+        0.02479
+      ],
+      [
+        "LBP_2",
+        0.02189
+      ],
+      [
+        "LBP_5",
+        0.01927
+      ],
+      [
+        "ChainDir_7",
+        0.0173
+      ],
+      [
+        "LBP_0",
+        0.01592
+      ],
+      [
+        "LBP_9",
+        0.01497
+      ],
+      [
+        "LBP_8",
+        0.01299
+      ],
+      [
+        "LBP_6",
+        0.01184
+      ],
+      [
+        "Perimetro",
+        0.01143
+      ],
+      [
+        "ChainDir_4",
+        0.01134
+      ],
+      [
+        "ChainDir_0",
+        0.0113
+      ],
+      [
+        "ChainDir_3",
+        0.01084
+      ],
+      [
+        "ChainDiff_2",
+        0.00796
+      ],
+      [
+        "LBP_3",
+        0.00555
+      ],
+      [
+        "ChainDiff_6",
+        0.00352
+      ],
+      [
+        "ChainDiff_3",
+        0.00114
+      ],
+      [
+        "ChainDiff_4",
+        0.00043
+      ],
+      [
+        "ChainDiff_5",
+        0.0
+      ]
+    ]
+  },
+  {
+    "pipeline": "B_depois_256_morf5",
+    "extratores": "chain+lbp",
+    "n_features": 29,
+    "regime": "gt_para_pipeline",
+    "modelo": "SVM",
+    "n_amostras": 128,
+    "iou_medio": 0.8204,
+    "dice_medio": 0.8792,
+    "tempo_ms": 7.59,
+    "acc_mean": 72.62,
+    "acc_std": 4.58,
+    "f1_mean": 67.56,
+    "f1_std": 7.46,
+    "cm_garrafa_ok": 23,
+    "cm_garrafa_err": 33,
+    "cm_banana_err": 2,
+    "cm_banana_ok": 70,
+    "peso_forma_pct": "",
+    "peso_textura_pct": "",
+    "top3_features": "-",
+    "descricao": "Pipeline B (Resize 256px APÓS morf): GRAY, Gaussiano 5x5 -> Gamma 2.0, Otsu, Fechamento 5x5 + Fill, features legado",
+    "cfg": {
+      "modo_roi": "YOLO + Fallback PDI",
+      "padding_roi": 10,
+      "canal": "GRAY",
+      "gamma": 2.0,
+      "filtro": "Gaussiano",
+      "filtro_ksize": 5,
+      "ordem_preproc": "filtro_gamma",
+      "metodo_seg": "Otsu",
+      "orientacao": "Auto (Bordas)",
+      "morfologia": "Fechamento",
+      "morf_ksize": 5,
+      "region_filling": true,
+      "resize_max_lado": 256,
+      "resize_pos": "apos_morf"
+    },
+    "acc_folds": [
+      73.08,
+      73.08,
+      76.92,
+      64.0,
+      76.0
+    ],
+    "f1_folds": [
+      72.04,
+      67.21,
+      72.92,
+      53.22,
+      72.43
+    ],
+    "matriz_confusao": [
+      [
+        23,
+        33
+      ],
+      [
+        2,
+        70
+      ]
+    ],
+    "importancias": []
+  },
+  {
+    "pipeline": "B_depois_256_morf5",
+    "extratores": "chain+lbp",
+    "n_features": 29,
+    "regime": "gt_para_gt",
+    "modelo": "RF",
+    "n_amostras": 128,
+    "iou_medio": 0.8204,
+    "dice_medio": 0.8792,
+    "tempo_ms": 7.59,
+    "acc_mean": 92.95,
+    "acc_std": 1.61,
+    "f1_mean": 92.85,
+    "f1_std": 1.63,
+    "cm_garrafa_ok": 52,
+    "cm_garrafa_err": 4,
+    "cm_banana_err": 5,
+    "cm_banana_ok": 67,
+    "peso_forma_pct": 72.8,
+    "peso_textura_pct": 27.2,
+    "top3_features": "Compacidade=22.0%; LBP_1=11.3%; Razao_PA=8.7%",
+    "descricao": "Pipeline B (Resize 256px APÓS morf): GRAY, Gaussiano 5x5 -> Gamma 2.0, Otsu, Fechamento 5x5 + Fill, features legado",
+    "cfg": {
+      "modo_roi": "YOLO + Fallback PDI",
+      "padding_roi": 10,
+      "canal": "GRAY",
+      "gamma": 2.0,
+      "filtro": "Gaussiano",
+      "filtro_ksize": 5,
+      "ordem_preproc": "filtro_gamma",
+      "metodo_seg": "Otsu",
+      "orientacao": "Auto (Bordas)",
+      "morfologia": "Fechamento",
+      "morf_ksize": 5,
+      "region_filling": true,
+      "resize_max_lado": 256,
+      "resize_pos": "apos_morf"
+    },
+    "acc_folds": [
+      92.31,
+      92.31,
+      96.15,
+      92.0,
+      92.0
+    ],
+    "f1_folds": [
+      92.26,
+      92.12,
+      96.1,
+      91.88,
+      91.88
+    ],
+    "matriz_confusao": [
+      [
+        52,
+        4
+      ],
+      [
+        5,
+        67
+      ]
+    ],
+    "importancias": [
+      [
+        "Compacidade",
+        0.22029
+      ],
+      [
+        "LBP_1",
+        0.1133
+      ],
+      [
+        "Razao_PA",
+        0.08695
+      ],
+      [
+        "ChainDir_1",
+        0.08178
+      ],
+      [
+        "ChainDiff_7",
+        0.07205
+      ],
+      [
+        "ChainDiff_0",
+        0.04765
+      ],
+      [
+        "ChainDir_6",
+        0.04264
+      ],
+      [
+        "ChainDiff_1",
+        0.03698
+      ],
+      [
+        "ChainDir_5",
+        0.03559
+      ],
+      [
+        "LBP_4",
+        0.03107
+      ],
+      [
+        "ChainDir_2",
+        0.02921
+      ],
+      [
+        "LBP_7",
+        0.02479
+      ],
+      [
+        "LBP_2",
+        0.02189
+      ],
+      [
+        "LBP_5",
+        0.01927
+      ],
+      [
+        "ChainDir_7",
+        0.0173
+      ],
+      [
+        "LBP_0",
+        0.01592
+      ],
+      [
+        "LBP_9",
+        0.01497
+      ],
+      [
+        "LBP_8",
+        0.01299
+      ],
+      [
+        "LBP_6",
+        0.01184
+      ],
+      [
+        "Perimetro",
+        0.01143
+      ],
+      [
+        "ChainDir_4",
+        0.01134
+      ],
+      [
+        "ChainDir_0",
+        0.0113
+      ],
+      [
+        "ChainDir_3",
+        0.01084
+      ],
+      [
+        "ChainDiff_2",
+        0.00796
+      ],
+      [
+        "LBP_3",
+        0.00555
+      ],
+      [
+        "ChainDiff_6",
+        0.00352
+      ],
+      [
+        "ChainDiff_3",
+        0.00114
+      ],
+      [
+        "ChainDiff_4",
+        0.00043
+      ],
+      [
+        "ChainDiff_5",
+        0.0
+      ]
+    ]
+  },
+  {
+    "pipeline": "B_depois_256_morf5",
+    "extratores": "chain+lbp",
+    "n_features": 29,
+    "regime": "gt_para_gt",
+    "modelo": "SVM",
+    "n_amostras": 128,
+    "iou_medio": 0.8204,
+    "dice_medio": 0.8792,
+    "tempo_ms": 7.59,
+    "acc_mean": 92.92,
+    "acc_std": 3.04,
+    "f1_mean": 92.84,
+    "f1_std": 3.03,
+    "cm_garrafa_ok": 53,
+    "cm_garrafa_err": 3,
+    "cm_banana_err": 6,
+    "cm_banana_ok": 66,
+    "peso_forma_pct": "",
+    "peso_textura_pct": "",
+    "top3_features": "-",
+    "descricao": "Pipeline B (Resize 256px APÓS morf): GRAY, Gaussiano 5x5 -> Gamma 2.0, Otsu, Fechamento 5x5 + Fill, features legado",
+    "cfg": {
+      "modo_roi": "YOLO + Fallback PDI",
+      "padding_roi": 10,
+      "canal": "GRAY",
+      "gamma": 2.0,
+      "filtro": "Gaussiano",
+      "filtro_ksize": 5,
+      "ordem_preproc": "filtro_gamma",
+      "metodo_seg": "Otsu",
+      "orientacao": "Auto (Bordas)",
+      "morfologia": "Fechamento",
+      "morf_ksize": 5,
+      "region_filling": true,
+      "resize_max_lado": 256,
+      "resize_pos": "apos_morf"
+    },
+    "acc_folds": [
+      92.31,
+      96.15,
+      96.15,
+      92.0,
+      88.0
+    ],
+    "f1_folds": [
+      92.31,
+      96.01,
+      96.1,
+      91.88,
+      87.92
+    ],
+    "matriz_confusao": [
+      [
+        53,
+        3
+      ],
+      [
+        6,
+        66
+      ]
+    ],
+    "importancias": []
+  },
+  {
+    "pipeline": "C_antes_256_morf5",
+    "extratores": "forma_inv+lbp_roi",
+    "n_features": 21,
+    "regime": "pipeline_para_pipeline",
+    "modelo": "RF",
+    "n_amostras": 128,
+    "iou_medio": 0.8194,
+    "dice_medio": 0.8793,
+    "tempo_ms": 5.52,
+    "acc_mean": 93.75,
+    "acc_std": 3.09,
+    "f1_mean": 93.7,
+    "f1_std": 3.06,
+    "cm_garrafa_ok": 54,
+    "cm_garrafa_err": 2,
+    "cm_banana_err": 6,
+    "cm_banana_ok": 66,
+    "peso_forma_pct": 68.5,
+    "peso_textura_pct": 31.5,
+    "top3_features": "Solidez=17.3%; LBP_1=12.6%; ChainDiff_2=12.4%",
+    "descricao": "Pipeline C (Resize 256px ANTES seg): Pipeline B + Descritores Invariantes (forma_inv + lbp_roi)",
+    "cfg": {
+      "modo_roi": "YOLO + Fallback PDI",
+      "padding_roi": 10,
+      "canal": "GRAY",
+      "gamma": 2.0,
+      "filtro": "Gaussiano",
+      "filtro_ksize": 5,
+      "ordem_preproc": "filtro_gamma",
+      "metodo_seg": "Otsu",
+      "orientacao": "Auto (Bordas)",
+      "morfologia": "Fechamento",
+      "morf_ksize": 5,
+      "region_filling": true,
+      "resize_max_lado": 256,
+      "resize_pos": "antes_seg"
+    },
+    "acc_folds": [
+      96.15,
+      88.46,
+      96.15,
+      96.0,
+      92.0
+    ],
+    "f1_folds": [
+      96.15,
+      88.44,
+      96.01,
+      95.89,
+      91.99
+    ],
+    "matriz_confusao": [
+      [
+        54,
+        2
+      ],
+      [
+        6,
+        66
+      ]
+    ],
+    "importancias": [
+      [
+        "Solidez",
+        0.17285
+      ],
+      [
+        "LBP_1",
+        0.12632
+      ],
+      [
+        "ChainDiff_2",
+        0.12368
+      ],
+      [
+        "Compacidade",
+        0.11772
+      ],
+      [
+        "ChainDiff_1",
+        0.0748
+      ],
+      [
+        "ChainDiff_7",
+        0.06311
+      ],
+      [
+        "ChainDiff_0",
+        0.05794
+      ],
+      [
+        "LBP_4",
+        0.03991
+      ],
+      [
+        "LBP_7",
+        0.03878
+      ],
+      [
+        "AspectRatio_MinRect",
+        0.031
+      ],
+      [
+        "ChainDiff_6",
+        0.03026
+      ],
+      [
+        "LBP_2",
+        0.02367
+      ],
+      [
+        "LBP_0",
+        0.02093
+      ],
+      [
+        "LBP_8",
+        0.01633
+      ],
+      [
+        "LBP_5",
+        0.01484
+      ],
+      [
+        "LBP_9",
+        0.01357
+      ],
+      [
+        "ChainDiff_3",
+        0.01296
+      ],
+      [
+        "LBP_3",
+        0.01048
+      ],
+      [
+        "LBP_6",
+        0.00979
+      ],
+      [
+        "ChainDiff_4",
+        0.00106
+      ],
+      [
+        "ChainDiff_5",
+        0.0
+      ]
+    ]
+  },
+  {
+    "pipeline": "C_antes_256_morf5",
+    "extratores": "forma_inv+lbp_roi",
+    "n_features": 21,
+    "regime": "pipeline_para_pipeline",
+    "modelo": "SVM",
+    "n_amostras": 128,
+    "iou_medio": 0.8194,
+    "dice_medio": 0.8793,
+    "tempo_ms": 5.52,
+    "acc_mean": 91.38,
+    "acc_std": 6.66,
+    "f1_mean": 91.31,
+    "f1_std": 6.65,
+    "cm_garrafa_ok": 51,
+    "cm_garrafa_err": 5,
+    "cm_banana_err": 6,
+    "cm_banana_ok": 66,
+    "peso_forma_pct": "",
+    "peso_textura_pct": "",
+    "top3_features": "-",
+    "descricao": "Pipeline C (Resize 256px ANTES seg): Pipeline B + Descritores Invariantes (forma_inv + lbp_roi)",
+    "cfg": {
+      "modo_roi": "YOLO + Fallback PDI",
+      "padding_roi": 10,
+      "canal": "GRAY",
+      "gamma": 2.0,
+      "filtro": "Gaussiano",
+      "filtro_ksize": 5,
+      "ordem_preproc": "filtro_gamma",
+      "metodo_seg": "Otsu",
+      "orientacao": "Auto (Bordas)",
+      "morfologia": "Fechamento",
+      "morf_ksize": 5,
+      "region_filling": true,
+      "resize_max_lado": 256,
+      "resize_pos": "antes_seg"
+    },
+    "acc_folds": [
+      80.77,
+      100.0,
+      96.15,
+      92.0,
+      88.0
+    ],
+    "f1_folds": [
+      80.74,
+      100.0,
+      96.01,
+      91.88,
+      87.92
+    ],
+    "matriz_confusao": [
+      [
+        51,
+        5
+      ],
+      [
+        6,
+        66
+      ]
+    ],
+    "importancias": []
+  },
+  {
+    "pipeline": "C_antes_256_morf5",
+    "extratores": "forma_inv+lbp_roi",
+    "n_features": 21,
+    "regime": "gt_mais_pipeline_para_pipeline",
+    "modelo": "RF",
+    "n_amostras": 128,
+    "iou_medio": 0.8194,
+    "dice_medio": 0.8793,
+    "tempo_ms": 5.52,
+    "acc_mean": 92.18,
+    "acc_std": 2.44,
+    "f1_mean": 92.05,
+    "f1_std": 2.44,
+    "cm_garrafa_ok": 51,
+    "cm_garrafa_err": 5,
+    "cm_banana_err": 5,
+    "cm_banana_ok": 67,
+    "peso_forma_pct": 64.8,
+    "peso_textura_pct": 35.2,
+    "top3_features": "Solidez=20.7%; Compacidade=17.7%; LBP_1=12.8%",
+    "descricao": "Pipeline C (Resize 256px ANTES seg): Pipeline B + Descritores Invariantes (forma_inv + lbp_roi)",
+    "cfg": {
+      "modo_roi": "YOLO + Fallback PDI",
+      "padding_roi": 10,
+      "canal": "GRAY",
+      "gamma": 2.0,
+      "filtro": "Gaussiano",
+      "filtro_ksize": 5,
+      "ordem_preproc": "filtro_gamma",
+      "metodo_seg": "Otsu",
+      "orientacao": "Auto (Bordas)",
+      "morfologia": "Fechamento",
+      "morf_ksize": 5,
+      "region_filling": true,
+      "resize_max_lado": 256,
+      "resize_pos": "antes_seg"
+    },
+    "acc_folds": [
+      88.46,
+      92.31,
+      96.15,
+      92.0,
+      92.0
+    ],
+    "f1_folds": [
+      88.31,
+      92.26,
+      96.01,
+      91.67,
+      91.99
+    ],
+    "matriz_confusao": [
+      [
+        51,
+        5
+      ],
+      [
+        5,
+        67
+      ]
+    ],
+    "importancias": [
+      [
+        "Solidez",
+        0.20692
+      ],
+      [
+        "Compacidade",
+        0.17694
+      ],
+      [
+        "LBP_1",
+        0.12846
+      ],
+      [
+        "ChainDiff_0",
+        0.08178
+      ],
+      [
+        "ChainDiff_7",
+        0.07097
+      ],
+      [
+        "LBP_7",
+        0.04849
+      ],
+      [
+        "ChainDiff_1",
+        0.04082
+      ],
+      [
+        "LBP_4",
+        0.03742
+      ],
+      [
+        "AspectRatio_MinRect",
+        0.0303
+      ],
+      [
+        "LBP_2",
+        0.02975
+      ],
+      [
+        "LBP_0",
+        0.02869
+      ],
+      [
+        "LBP_8",
+        0.01976
+      ],
+      [
+        "LBP_5",
+        0.01598
+      ],
+      [
+        "LBP_6",
+        0.01549
+      ],
+      [
+        "LBP_9",
+        0.01526
+      ],
+      [
+        "ChainDiff_2",
+        0.01422
+      ],
+      [
+        "ChainDiff_6",
+        0.01411
+      ],
+      [
+        "LBP_3",
+        0.01301
+      ],
+      [
+        "ChainDiff_3",
+        0.00959
+      ],
+      [
+        "ChainDiff_4",
+        0.00203
+      ],
+      [
+        "ChainDiff_5",
+        0.0
+      ]
+    ]
+  },
+  {
+    "pipeline": "C_antes_256_morf5",
+    "extratores": "forma_inv+lbp_roi",
+    "n_features": 21,
+    "regime": "gt_mais_pipeline_para_pipeline",
+    "modelo": "SVM",
+    "n_amostras": 128,
+    "iou_medio": 0.8194,
+    "dice_medio": 0.8793,
+    "tempo_ms": 5.52,
+    "acc_mean": 93.02,
+    "acc_std": 8.57,
+    "f1_mean": 92.93,
+    "f1_std": 8.62,
+    "cm_garrafa_ok": 51,
+    "cm_garrafa_err": 5,
+    "cm_banana_err": 4,
+    "cm_banana_ok": 68,
+    "peso_forma_pct": "",
+    "peso_textura_pct": "",
+    "top3_features": "-",
+    "descricao": "Pipeline C (Resize 256px ANTES seg): Pipeline B + Descritores Invariantes (forma_inv + lbp_roi)",
+    "cfg": {
+      "modo_roi": "YOLO + Fallback PDI",
+      "padding_roi": 10,
+      "canal": "GRAY",
+      "gamma": 2.0,
+      "filtro": "Gaussiano",
+      "filtro_ksize": 5,
+      "ordem_preproc": "filtro_gamma",
+      "metodo_seg": "Otsu",
+      "orientacao": "Auto (Bordas)",
+      "morfologia": "Fechamento",
+      "morf_ksize": 5,
+      "region_filling": true,
+      "resize_max_lado": 256,
+      "resize_pos": "antes_seg"
+    },
+    "acc_folds": [
+      76.92,
+      100.0,
+      96.15,
+      92.0,
+      100.0
+    ],
+    "f1_folds": [
+      76.79,
+      100.0,
+      96.01,
+      91.88,
+      100.0
+    ],
+    "matriz_confusao": [
+      [
+        51,
+        5
+      ],
+      [
+        4,
+        68
+      ]
+    ],
+    "importancias": []
+  },
+  {
+    "pipeline": "C_antes_256_morf5",
+    "extratores": "forma_inv+lbp_roi",
+    "n_features": 21,
+    "regime": "gt_para_pipeline",
+    "modelo": "RF",
+    "n_amostras": 128,
+    "iou_medio": 0.8194,
+    "dice_medio": 0.8793,
+    "tempo_ms": 5.52,
+    "acc_mean": 85.85,
+    "acc_std": 6.05,
+    "f1_mean": 84.9,
+    "f1_std": 6.52,
+    "cm_garrafa_ok": 40,
+    "cm_garrafa_err": 16,
+    "cm_banana_err": 2,
+    "cm_banana_ok": 70,
+    "peso_forma_pct": 69.7,
+    "peso_textura_pct": 30.3,
+    "top3_features": "Compacidade=24.3%; Solidez=22.2%; LBP_1=8.5%",
+    "descricao": "Pipeline C (Resize 256px ANTES seg): Pipeline B + Descritores Invariantes (forma_inv + lbp_roi)",
+    "cfg": {
+      "modo_roi": "YOLO + Fallback PDI",
+      "padding_roi": 10,
+      "canal": "GRAY",
+      "gamma": 2.0,
+      "filtro": "Gaussiano",
+      "filtro_ksize": 5,
+      "ordem_preproc": "filtro_gamma",
+      "metodo_seg": "Otsu",
+      "orientacao": "Auto (Bordas)",
+      "morfologia": "Fechamento",
+      "morf_ksize": 5,
+      "region_filling": true,
+      "resize_max_lado": 256,
+      "resize_pos": "antes_seg"
+    },
+    "acc_folds": [
+      84.62,
+      96.15,
+      88.46,
+      80.0,
+      80.0
+    ],
+    "f1_folds": [
+      83.75,
+      96.01,
+      87.56,
+      77.72,
+      79.47
+    ],
+    "matriz_confusao": [
+      [
+        40,
+        16
+      ],
+      [
+        2,
+        70
+      ]
+    ],
+    "importancias": [
+      [
+        "Compacidade",
+        0.24255
+      ],
+      [
+        "Solidez",
+        0.22224
+      ],
+      [
+        "LBP_1",
+        0.08516
+      ],
+      [
+        "ChainDiff_7",
+        0.0772
+      ],
+      [
+        "ChainDiff_0",
+        0.06883
+      ],
+      [
+        "LBP_7",
+        0.0499
+      ],
+      [
+        "ChainDiff_1",
+        0.04382
+      ],
+      [
+        "LBP_4",
+        0.03971
+      ],
+      [
+        "LBP_2",
+        0.02893
+      ],
+      [
+        "LBP_0",
+        0.02329
+      ],
+      [
+        "AspectRatio_MinRect",
+        0.02223
+      ],
+      [
+        "LBP_8",
+        0.02125
+      ],
+      [
+        "LBP_9",
+        0.01696
+      ],
+      [
+        "LBP_5",
+        0.0158
+      ],
+      [
+        "LBP_6",
+        0.01467
+      ],
+      [
+        "ChainDiff_2",
+        0.01048
+      ],
+      [
+        "LBP_3",
+        0.00773
+      ],
+      [
+        "ChainDiff_6",
+        0.0049
+      ],
+      [
+        "ChainDiff_3",
+        0.00335
+      ],
+      [
+        "ChainDiff_4",
+        0.001
+      ],
+      [
+        "ChainDiff_5",
+        0.0
+      ]
+    ]
+  },
+  {
+    "pipeline": "C_antes_256_morf5",
+    "extratores": "forma_inv+lbp_roi",
+    "n_features": 21,
+    "regime": "gt_para_pipeline",
+    "modelo": "SVM",
+    "n_amostras": 128,
+    "iou_medio": 0.8194,
+    "dice_medio": 0.8793,
+    "tempo_ms": 5.52,
+    "acc_mean": 81.26,
+    "acc_std": 4.44,
+    "f1_mean": 80.18,
+    "f1_std": 4.11,
+    "cm_garrafa_ok": 37,
+    "cm_garrafa_err": 19,
+    "cm_banana_err": 5,
+    "cm_banana_ok": 67,
+    "peso_forma_pct": "",
+    "peso_textura_pct": "",
+    "top3_features": "-",
+    "descricao": "Pipeline C (Resize 256px ANTES seg): Pipeline B + Descritores Invariantes (forma_inv + lbp_roi)",
+    "cfg": {
+      "modo_roi": "YOLO + Fallback PDI",
+      "padding_roi": 10,
+      "canal": "GRAY",
+      "gamma": 2.0,
+      "filtro": "Gaussiano",
+      "filtro_ksize": 5,
+      "ordem_preproc": "filtro_gamma",
+      "metodo_seg": "Otsu",
+      "orientacao": "Auto (Bordas)",
+      "morfologia": "Fechamento",
+      "morf_ksize": 5,
+      "region_filling": true,
+      "resize_max_lado": 256,
+      "resize_pos": "antes_seg"
+    },
+    "acc_folds": [
+      73.08,
+      84.62,
+      84.62,
+      84.0,
+      80.0
+    ],
+    "f1_folds": [
+      72.71,
+      83.01,
+      83.75,
+      82.64,
+      78.78
+    ],
+    "matriz_confusao": [
+      [
+        37,
+        19
+      ],
+      [
+        5,
+        67
+      ]
+    ],
+    "importancias": []
+  },
+  {
+    "pipeline": "C_antes_256_morf5",
+    "extratores": "forma_inv+lbp_roi",
+    "n_features": 21,
+    "regime": "gt_para_gt",
+    "modelo": "RF",
+    "n_amostras": 128,
+    "iou_medio": 0.8194,
+    "dice_medio": 0.8793,
+    "tempo_ms": 5.52,
+    "acc_mean": 95.26,
+    "acc_std": 4.62,
+    "f1_mean": 95.18,
+    "f1_std": 4.73,
+    "cm_garrafa_ok": 53,
+    "cm_garrafa_err": 3,
+    "cm_banana_err": 3,
+    "cm_banana_ok": 69,
+    "peso_forma_pct": 69.7,
+    "peso_textura_pct": 30.3,
+    "top3_features": "Compacidade=24.3%; Solidez=22.2%; LBP_1=8.5%",
+    "descricao": "Pipeline C (Resize 256px ANTES seg): Pipeline B + Descritores Invariantes (forma_inv + lbp_roi)",
+    "cfg": {
+      "modo_roi": "YOLO + Fallback PDI",
+      "padding_roi": 10,
+      "canal": "GRAY",
+      "gamma": 2.0,
+      "filtro": "Gaussiano",
+      "filtro_ksize": 5,
+      "ordem_preproc": "filtro_gamma",
+      "metodo_seg": "Otsu",
+      "orientacao": "Auto (Bordas)",
+      "morfologia": "Fechamento",
+      "morf_ksize": 5,
+      "region_filling": true,
+      "resize_max_lado": 256,
+      "resize_pos": "antes_seg"
+    },
+    "acc_folds": [
+      92.31,
+      100.0,
+      100.0,
+      88.0,
+      96.0
+    ],
+    "f1_folds": [
+      92.26,
+      100.0,
+      100.0,
+      87.68,
+      95.97
+    ],
+    "matriz_confusao": [
+      [
+        53,
+        3
+      ],
+      [
+        3,
+        69
+      ]
+    ],
+    "importancias": [
+      [
+        "Compacidade",
+        0.24255
+      ],
+      [
+        "Solidez",
+        0.22224
+      ],
+      [
+        "LBP_1",
+        0.08516
+      ],
+      [
+        "ChainDiff_7",
+        0.0772
+      ],
+      [
+        "ChainDiff_0",
+        0.06883
+      ],
+      [
+        "LBP_7",
+        0.0499
+      ],
+      [
+        "ChainDiff_1",
+        0.04382
+      ],
+      [
+        "LBP_4",
+        0.03971
+      ],
+      [
+        "LBP_2",
+        0.02893
+      ],
+      [
+        "LBP_0",
+        0.02329
+      ],
+      [
+        "AspectRatio_MinRect",
+        0.02223
+      ],
+      [
+        "LBP_8",
+        0.02125
+      ],
+      [
+        "LBP_9",
+        0.01696
+      ],
+      [
+        "LBP_5",
+        0.0158
+      ],
+      [
+        "LBP_6",
+        0.01467
+      ],
+      [
+        "ChainDiff_2",
+        0.01048
+      ],
+      [
+        "LBP_3",
+        0.00773
+      ],
+      [
+        "ChainDiff_6",
+        0.0049
+      ],
+      [
+        "ChainDiff_3",
+        0.00335
+      ],
+      [
+        "ChainDiff_4",
+        0.001
+      ],
+      [
+        "ChainDiff_5",
+        0.0
+      ]
+    ]
+  },
+  {
+    "pipeline": "C_antes_256_morf5",
+    "extratores": "forma_inv+lbp_roi",
+    "n_features": 21,
+    "regime": "gt_para_gt",
+    "modelo": "SVM",
+    "n_amostras": 128,
+    "iou_medio": 0.8194,
+    "dice_medio": 0.8793,
+    "tempo_ms": 5.52,
+    "acc_mean": 91.45,
+    "acc_std": 3.72,
+    "f1_mean": 91.35,
+    "f1_std": 3.73,
+    "cm_garrafa_ok": 54,
+    "cm_garrafa_err": 2,
+    "cm_banana_err": 9,
+    "cm_banana_ok": 63,
+    "peso_forma_pct": "",
+    "peso_textura_pct": "",
+    "top3_features": "-",
+    "descricao": "Pipeline C (Resize 256px ANTES seg): Pipeline B + Descritores Invariantes (forma_inv + lbp_roi)",
+    "cfg": {
+      "modo_roi": "YOLO + Fallback PDI",
+      "padding_roi": 10,
+      "canal": "GRAY",
+      "gamma": 2.0,
+      "filtro": "Gaussiano",
+      "filtro_ksize": 5,
+      "ordem_preproc": "filtro_gamma",
+      "metodo_seg": "Otsu",
+      "orientacao": "Auto (Bordas)",
+      "morfologia": "Fechamento",
+      "morf_ksize": 5,
+      "region_filling": true,
+      "resize_max_lado": 256,
+      "resize_pos": "antes_seg"
+    },
+    "acc_folds": [
+      84.62,
+      92.31,
+      92.31,
+      92.0,
+      96.0
+    ],
+    "f1_folds": [
+      84.52,
+      92.12,
+      92.26,
+      91.88,
+      95.97
+    ],
+    "matriz_confusao": [
+      [
+        54,
+        2
+      ],
+      [
+        9,
+        63
+      ]
+    ],
+    "importancias": []
+  },
+  {
+    "pipeline": "C_depois_256_morf5",
+    "extratores": "forma_inv+lbp_roi",
+    "n_features": 21,
+    "regime": "pipeline_para_pipeline",
+    "modelo": "RF",
+    "n_amostras": 128,
+    "iou_medio": 0.8204,
+    "dice_medio": 0.8792,
+    "tempo_ms": 7.42,
+    "acc_mean": 91.38,
+    "acc_std": 2.97,
+    "f1_mean": 91.25,
+    "f1_std": 3.02,
+    "cm_garrafa_ok": 51,
+    "cm_garrafa_err": 5,
+    "cm_banana_err": 6,
+    "cm_banana_ok": 66,
+    "peso_forma_pct": 63.7,
+    "peso_textura_pct": 36.3,
+    "top3_features": "Solidez=18.6%; LBP_1=14.5%; ChainDiff_1=8.4%",
+    "descricao": "Pipeline C (Resize 256px APÓS morf): Pipeline B + Descritores Invariantes (forma_inv + lbp_roi)",
+    "cfg": {
+      "modo_roi": "YOLO + Fallback PDI",
+      "padding_roi": 10,
+      "canal": "GRAY",
+      "gamma": 2.0,
+      "filtro": "Gaussiano",
+      "filtro_ksize": 5,
+      "ordem_preproc": "filtro_gamma",
+      "metodo_seg": "Otsu",
+      "orientacao": "Auto (Bordas)",
+      "morfologia": "Fechamento",
+      "morf_ksize": 5,
+      "region_filling": true,
+      "resize_max_lado": 256,
+      "resize_pos": "apos_morf"
+    },
+    "acc_folds": [
+      92.31,
+      88.46,
+      96.15,
+      88.0,
+      92.0
+    ],
+    "f1_folds": [
+      92.26,
+      88.31,
+      96.01,
+      87.68,
+      91.99
+    ],
+    "matriz_confusao": [
+      [
+        51,
+        5
+      ],
+      [
+        6,
+        66
+      ]
+    ],
+    "importancias": [
+      [
+        "Solidez",
+        0.18587
+      ],
+      [
+        "LBP_1",
+        0.14458
+      ],
+      [
+        "ChainDiff_1",
+        0.08389
+      ],
+      [
+        "ChainDiff_0",
+        0.08223
+      ],
+      [
+        "ChainDiff_7",
+        0.07703
+      ],
+      [
+        "Compacidade",
+        0.06496
+      ],
+      [
+        "ChainDiff_2",
+        0.04371
+      ],
+      [
+        "LBP_2",
+        0.03972
+      ],
+      [
+        "LBP_4",
+        0.0386
+      ],
+      [
+        "LBP_7",
+        0.03578
+      ],
+      [
+        "ChainDiff_3",
+        0.03531
+      ],
+      [
+        "LBP_0",
+        0.02893
+      ],
+      [
+        "AspectRatio_MinRect",
+        0.02824
+      ],
+      [
+        "ChainDiff_6",
+        0.02476
+      ],
+      [
+        "LBP_5",
+        0.02159
+      ],
+      [
+        "LBP_8",
+        0.01591
+      ],
+      [
+        "LBP_6",
+        0.0132
+      ],
+      [
+        "LBP_3",
+        0.01296
+      ],
+      [
+        "LBP_9",
+        0.01186
+      ],
+      [
+        "ChainDiff_4",
+        0.01085
+      ],
+      [
+        "ChainDiff_5",
+        0.0
+      ]
+    ]
+  },
+  {
+    "pipeline": "C_depois_256_morf5",
+    "extratores": "forma_inv+lbp_roi",
+    "n_features": 21,
+    "regime": "pipeline_para_pipeline",
+    "modelo": "SVM",
+    "n_amostras": 128,
+    "iou_medio": 0.8204,
+    "dice_medio": 0.8792,
+    "tempo_ms": 7.42,
+    "acc_mean": 91.48,
+    "acc_std": 5.6,
+    "f1_mean": 91.39,
+    "f1_std": 5.57,
+    "cm_garrafa_ok": 51,
+    "cm_garrafa_err": 5,
+    "cm_banana_err": 6,
+    "cm_banana_ok": 66,
+    "peso_forma_pct": "",
+    "peso_textura_pct": "",
+    "top3_features": "-",
+    "descricao": "Pipeline C (Resize 256px APÓS morf): Pipeline B + Descritores Invariantes (forma_inv + lbp_roi)",
+    "cfg": {
+      "modo_roi": "YOLO + Fallback PDI",
+      "padding_roi": 10,
+      "canal": "GRAY",
+      "gamma": 2.0,
+      "filtro": "Gaussiano",
+      "filtro_ksize": 5,
+      "ordem_preproc": "filtro_gamma",
+      "metodo_seg": "Otsu",
+      "orientacao": "Auto (Bordas)",
+      "morfologia": "Fechamento",
+      "morf_ksize": 5,
+      "region_filling": true,
+      "resize_max_lado": 256,
+      "resize_pos": "apos_morf"
+    },
+    "acc_folds": [
+      84.62,
+      84.62,
+      96.15,
+      96.0,
+      96.0
+    ],
+    "f1_folds": [
+      84.62,
+      84.52,
+      96.01,
+      95.89,
+      95.89
+    ],
+    "matriz_confusao": [
+      [
+        51,
+        5
+      ],
+      [
+        6,
+        66
+      ]
+    ],
+    "importancias": []
+  },
+  {
+    "pipeline": "C_depois_256_morf5",
+    "extratores": "forma_inv+lbp_roi",
+    "n_features": 21,
+    "regime": "gt_mais_pipeline_para_pipeline",
+    "modelo": "RF",
+    "n_amostras": 128,
+    "iou_medio": 0.8204,
+    "dice_medio": 0.8792,
+    "tempo_ms": 7.42,
+    "acc_mean": 92.95,
+    "acc_std": 3.0,
+    "f1_mean": 92.84,
+    "f1_std": 3.07,
+    "cm_garrafa_ok": 52,
+    "cm_garrafa_err": 4,
+    "cm_banana_err": 5,
+    "cm_banana_ok": 67,
+    "peso_forma_pct": 63.8,
+    "peso_textura_pct": 36.2,
+    "top3_features": "Solidez=20.8%; Compacidade=14.2%; LBP_1=13.7%",
+    "descricao": "Pipeline C (Resize 256px APÓS morf): Pipeline B + Descritores Invariantes (forma_inv + lbp_roi)",
+    "cfg": {
+      "modo_roi": "YOLO + Fallback PDI",
+      "padding_roi": 10,
+      "canal": "GRAY",
+      "gamma": 2.0,
+      "filtro": "Gaussiano",
+      "filtro_ksize": 5,
+      "ordem_preproc": "filtro_gamma",
+      "metodo_seg": "Otsu",
+      "orientacao": "Auto (Bordas)",
+      "morfologia": "Fechamento",
+      "morf_ksize": 5,
+      "region_filling": true,
+      "resize_max_lado": 256,
+      "resize_pos": "apos_morf"
+    },
+    "acc_folds": [
+      92.31,
+      92.31,
+      96.15,
+      88.0,
+      96.0
+    ],
+    "f1_folds": [
+      92.26,
+      92.26,
+      96.01,
+      87.68,
+      95.97
+    ],
+    "matriz_confusao": [
+      [
+        52,
+        4
+      ],
+      [
+        5,
+        67
+      ]
+    ],
+    "importancias": [
+      [
+        "Solidez",
+        0.20792
+      ],
+      [
+        "Compacidade",
+        0.14219
+      ],
+      [
+        "LBP_1",
+        0.13675
+      ],
+      [
+        "ChainDiff_7",
+        0.07179
+      ],
+      [
+        "ChainDiff_0",
+        0.07055
+      ],
+      [
+        "ChainDiff_1",
+        0.05851
+      ],
+      [
+        "LBP_7",
+        0.0388
+      ],
+      [
+        "LBP_4",
+        0.03868
+      ],
+      [
+        "LBP_2",
+        0.03599
+      ],
+      [
+        "LBP_0",
+        0.02931
+      ],
+      [
+        "AspectRatio_MinRect",
+        0.02406
+      ],
+      [
+        "LBP_8",
+        0.02148
+      ],
+      [
+        "ChainDiff_3",
+        0.02012
+      ],
+      [
+        "LBP_5",
+        0.01811
+      ],
+      [
+        "ChainDiff_6",
+        0.01655
+      ],
+      [
+        "ChainDiff_2",
+        0.01595
+      ],
+      [
+        "LBP_9",
+        0.01529
+      ],
+      [
+        "LBP_6",
+        0.01526
+      ],
+      [
+        "LBP_3",
+        0.01251
+      ],
+      [
+        "ChainDiff_4",
+        0.01017
+      ],
+      [
+        "ChainDiff_5",
+        0.0
+      ]
+    ]
+  },
+  {
+    "pipeline": "C_depois_256_morf5",
+    "extratores": "forma_inv+lbp_roi",
+    "n_features": 21,
+    "regime": "gt_mais_pipeline_para_pipeline",
+    "modelo": "SVM",
+    "n_amostras": 128,
+    "iou_medio": 0.8204,
+    "dice_medio": 0.8792,
+    "tempo_ms": 7.42,
+    "acc_mean": 93.05,
+    "acc_std": 5.64,
+    "f1_mean": 92.96,
+    "f1_std": 5.63,
+    "cm_garrafa_ok": 52,
+    "cm_garrafa_err": 4,
+    "cm_banana_err": 5,
+    "cm_banana_ok": 67,
+    "peso_forma_pct": "",
+    "peso_textura_pct": "",
+    "top3_features": "-",
+    "descricao": "Pipeline C (Resize 256px APÓS morf): Pipeline B + Descritores Invariantes (forma_inv + lbp_roi)",
+    "cfg": {
+      "modo_roi": "YOLO + Fallback PDI",
+      "padding_roi": 10,
+      "canal": "GRAY",
+      "gamma": 2.0,
+      "filtro": "Gaussiano",
+      "filtro_ksize": 5,
+      "ordem_preproc": "filtro_gamma",
+      "metodo_seg": "Otsu",
+      "orientacao": "Auto (Bordas)",
+      "morfologia": "Fechamento",
+      "morf_ksize": 5,
+      "region_filling": true,
+      "resize_max_lado": 256,
+      "resize_pos": "apos_morf"
+    },
+    "acc_folds": [
+      84.62,
+      88.46,
+      96.15,
+      96.0,
+      100.0
+    ],
+    "f1_folds": [
+      84.62,
+      88.31,
+      96.01,
+      95.89,
+      100.0
+    ],
+    "matriz_confusao": [
+      [
+        52,
+        4
+      ],
+      [
+        5,
+        67
+      ]
+    ],
+    "importancias": []
+  },
+  {
+    "pipeline": "C_depois_256_morf5",
+    "extratores": "forma_inv+lbp_roi",
+    "n_features": 21,
+    "regime": "gt_para_pipeline",
+    "modelo": "RF",
+    "n_amostras": 128,
+    "iou_medio": 0.8204,
+    "dice_medio": 0.8792,
+    "tempo_ms": 7.42,
+    "acc_mean": 82.68,
+    "acc_std": 8.4,
+    "f1_mean": 80.46,
+    "f1_std": 10.96,
+    "cm_garrafa_ok": 35,
+    "cm_garrafa_err": 21,
+    "cm_banana_err": 1,
+    "cm_banana_ok": 71,
+    "peso_forma_pct": 69.7,
+    "peso_textura_pct": 30.3,
+    "top3_features": "Compacidade=24.3%; Solidez=22.2%; LBP_1=8.5%",
+    "descricao": "Pipeline C (Resize 256px APÓS morf): Pipeline B + Descritores Invariantes (forma_inv + lbp_roi)",
+    "cfg": {
+      "modo_roi": "YOLO + Fallback PDI",
+      "padding_roi": 10,
+      "canal": "GRAY",
+      "gamma": 2.0,
+      "filtro": "Gaussiano",
+      "filtro_ksize": 5,
+      "ordem_preproc": "filtro_gamma",
+      "metodo_seg": "Otsu",
+      "orientacao": "Auto (Bordas)",
+      "morfologia": "Fechamento",
+      "morf_ksize": 5,
+      "region_filling": true,
+      "resize_max_lado": 256,
+      "resize_pos": "apos_morf"
+    },
+    "acc_folds": [
+      84.62,
+      92.31,
+      88.46,
+      68.0,
+      80.0
+    ],
+    "f1_folds": [
+      83.75,
+      91.88,
+      87.56,
+      60.32,
+      78.78
+    ],
+    "matriz_confusao": [
+      [
+        35,
+        21
+      ],
+      [
+        1,
+        71
+      ]
+    ],
+    "importancias": [
+      [
+        "Compacidade",
+        0.24255
+      ],
+      [
+        "Solidez",
+        0.22224
+      ],
+      [
+        "LBP_1",
+        0.08516
+      ],
+      [
+        "ChainDiff_7",
+        0.0772
+      ],
+      [
+        "ChainDiff_0",
+        0.06883
+      ],
+      [
+        "LBP_7",
+        0.0499
+      ],
+      [
+        "ChainDiff_1",
+        0.04382
+      ],
+      [
+        "LBP_4",
+        0.03971
+      ],
+      [
+        "LBP_2",
+        0.02893
+      ],
+      [
+        "LBP_0",
+        0.02329
+      ],
+      [
+        "AspectRatio_MinRect",
+        0.02223
+      ],
+      [
+        "LBP_8",
+        0.02125
+      ],
+      [
+        "LBP_9",
+        0.01696
+      ],
+      [
+        "LBP_5",
+        0.0158
+      ],
+      [
+        "LBP_6",
+        0.01467
+      ],
+      [
+        "ChainDiff_2",
+        0.01048
+      ],
+      [
+        "LBP_3",
+        0.00773
+      ],
+      [
+        "ChainDiff_6",
+        0.0049
+      ],
+      [
+        "ChainDiff_3",
+        0.00335
+      ],
+      [
+        "ChainDiff_4",
+        0.001
+      ],
+      [
+        "ChainDiff_5",
+        0.0
+      ]
+    ]
+  },
+  {
+    "pipeline": "C_depois_256_morf5",
+    "extratores": "forma_inv+lbp_roi",
+    "n_features": 21,
+    "regime": "gt_para_pipeline",
+    "modelo": "SVM",
+    "n_amostras": 128,
+    "iou_medio": 0.8204,
+    "dice_medio": 0.8792,
+    "tempo_ms": 7.42,
+    "acc_mean": 75.82,
+    "acc_std": 2.6,
+    "f1_mean": 73.36,
+    "f1_std": 4.07,
+    "cm_garrafa_ok": 36,
+    "cm_garrafa_err": 20,
+    "cm_banana_err": 11,
+    "cm_banana_ok": 61,
+    "peso_forma_pct": "",
+    "peso_textura_pct": "",
+    "top3_features": "-",
+    "descricao": "Pipeline C (Resize 256px APÓS morf): Pipeline B + Descritores Invariantes (forma_inv + lbp_roi)",
+    "cfg": {
+      "modo_roi": "YOLO + Fallback PDI",
+      "padding_roi": 10,
+      "canal": "GRAY",
+      "gamma": 2.0,
+      "filtro": "Gaussiano",
+      "filtro_ksize": 5,
+      "ordem_preproc": "filtro_gamma",
+      "metodo_seg": "Otsu",
+      "orientacao": "Auto (Bordas)",
+      "morfologia": "Fechamento",
+      "morf_ksize": 5,
+      "region_filling": true,
+      "resize_max_lado": 256,
+      "resize_pos": "apos_morf"
+    },
+    "acc_folds": [
+      73.08,
+      73.08,
+      76.92,
+      80.0,
+      76.0
+    ],
+    "f1_folds": [
+      72.71,
+      67.21,
+      72.92,
+      80.0,
+      73.96
+    ],
+    "matriz_confusao": [
+      [
+        36,
+        20
+      ],
+      [
+        11,
+        61
+      ]
+    ],
+    "importancias": []
+  },
+  {
+    "pipeline": "C_depois_256_morf5",
+    "extratores": "forma_inv+lbp_roi",
+    "n_features": 21,
+    "regime": "gt_para_gt",
+    "modelo": "RF",
+    "n_amostras": 128,
+    "iou_medio": 0.8204,
+    "dice_medio": 0.8792,
+    "tempo_ms": 7.42,
+    "acc_mean": 95.26,
+    "acc_std": 4.62,
+    "f1_mean": 95.18,
+    "f1_std": 4.73,
+    "cm_garrafa_ok": 53,
+    "cm_garrafa_err": 3,
+    "cm_banana_err": 3,
+    "cm_banana_ok": 69,
+    "peso_forma_pct": 69.7,
+    "peso_textura_pct": 30.3,
+    "top3_features": "Compacidade=24.3%; Solidez=22.2%; LBP_1=8.5%",
+    "descricao": "Pipeline C (Resize 256px APÓS morf): Pipeline B + Descritores Invariantes (forma_inv + lbp_roi)",
+    "cfg": {
+      "modo_roi": "YOLO + Fallback PDI",
+      "padding_roi": 10,
+      "canal": "GRAY",
+      "gamma": 2.0,
+      "filtro": "Gaussiano",
+      "filtro_ksize": 5,
+      "ordem_preproc": "filtro_gamma",
+      "metodo_seg": "Otsu",
+      "orientacao": "Auto (Bordas)",
+      "morfologia": "Fechamento",
+      "morf_ksize": 5,
+      "region_filling": true,
+      "resize_max_lado": 256,
+      "resize_pos": "apos_morf"
+    },
+    "acc_folds": [
+      92.31,
+      100.0,
+      100.0,
+      88.0,
+      96.0
+    ],
+    "f1_folds": [
+      92.26,
+      100.0,
+      100.0,
+      87.68,
+      95.97
+    ],
+    "matriz_confusao": [
+      [
+        53,
+        3
+      ],
+      [
+        3,
+        69
+      ]
+    ],
+    "importancias": [
+      [
+        "Compacidade",
+        0.24255
+      ],
+      [
+        "Solidez",
+        0.22224
+      ],
+      [
+        "LBP_1",
+        0.08516
+      ],
+      [
+        "ChainDiff_7",
+        0.0772
+      ],
+      [
+        "ChainDiff_0",
+        0.06883
+      ],
+      [
+        "LBP_7",
+        0.0499
+      ],
+      [
+        "ChainDiff_1",
+        0.04382
+      ],
+      [
+        "LBP_4",
+        0.03971
+      ],
+      [
+        "LBP_2",
+        0.02893
+      ],
+      [
+        "LBP_0",
+        0.02329
+      ],
+      [
+        "AspectRatio_MinRect",
+        0.02223
+      ],
+      [
+        "LBP_8",
+        0.02125
+      ],
+      [
+        "LBP_9",
+        0.01696
+      ],
+      [
+        "LBP_5",
+        0.0158
+      ],
+      [
+        "LBP_6",
+        0.01467
+      ],
+      [
+        "ChainDiff_2",
+        0.01048
+      ],
+      [
+        "LBP_3",
+        0.00773
+      ],
+      [
+        "ChainDiff_6",
+        0.0049
+      ],
+      [
+        "ChainDiff_3",
+        0.00335
+      ],
+      [
+        "ChainDiff_4",
+        0.001
+      ],
+      [
+        "ChainDiff_5",
+        0.0
+      ]
+    ]
+  },
+  {
+    "pipeline": "C_depois_256_morf5",
+    "extratores": "forma_inv+lbp_roi",
+    "n_features": 21,
+    "regime": "gt_para_gt",
+    "modelo": "SVM",
+    "n_amostras": 128,
+    "iou_medio": 0.8204,
+    "dice_medio": 0.8792,
+    "tempo_ms": 7.42,
+    "acc_mean": 91.45,
+    "acc_std": 3.72,
+    "f1_mean": 91.35,
+    "f1_std": 3.73,
+    "cm_garrafa_ok": 54,
+    "cm_garrafa_err": 2,
+    "cm_banana_err": 9,
+    "cm_banana_ok": 63,
+    "peso_forma_pct": "",
+    "peso_textura_pct": "",
+    "top3_features": "-",
+    "descricao": "Pipeline C (Resize 256px APÓS morf): Pipeline B + Descritores Invariantes (forma_inv + lbp_roi)",
+    "cfg": {
+      "modo_roi": "YOLO + Fallback PDI",
+      "padding_roi": 10,
+      "canal": "GRAY",
+      "gamma": 2.0,
+      "filtro": "Gaussiano",
+      "filtro_ksize": 5,
+      "ordem_preproc": "filtro_gamma",
+      "metodo_seg": "Otsu",
+      "orientacao": "Auto (Bordas)",
+      "morfologia": "Fechamento",
+      "morf_ksize": 5,
+      "region_filling": true,
+      "resize_max_lado": 256,
+      "resize_pos": "apos_morf"
+    },
+    "acc_folds": [
+      84.62,
+      92.31,
+      92.31,
+      92.0,
+      96.0
+    ],
+    "f1_folds": [
+      84.52,
+      92.12,
+      92.26,
+      91.88,
+      95.97
+    ],
+    "matriz_confusao": [
+      [
+        54,
+        2
+      ],
+      [
+        9,
+        63
+      ]
+    ],
+    "importancias": []
+  }
+]

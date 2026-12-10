@@ -25,6 +25,32 @@ def _extrair_canal(img_bgr, canal):
     return cv2.cvtColor(img_bgr, cv2.COLOR_BGR2GRAY)
 
 
+def redimensionar_proporcional(img, max_lado=256, eh_mascara=False):
+    """
+    Redimensiona imagem ou máscara mantendo a proporção (aspect ratio), fixando o maior lado em max_lado.
+    - Para imagem (eh_mascara=False): usa INTER_AREA ao reduzir e INTER_LINEAR ao ampliar.
+    - Para máscara binária (eh_mascara=True): usa obrigatoriamente INTER_NEAREST e garante valores 0/255.
+    """
+    if img is None or max_lado is None or int(max_lado) <= 0:
+        return img
+    h, w = img.shape[:2]
+    maior = max(h, w)
+    if maior <= 0:
+        return img
+    escala = float(max_lado) / float(maior)
+    if abs(escala - 1.0) < 1e-6:
+        return np.where(img > 0, 255, 0).astype(np.uint8) if eh_mascara else img.copy()
+
+    nw = max(1, int(round(w * escala)))
+    nh = max(1, int(round(h * escala)))
+    if eh_mascara:
+        interp = cv2.INTER_NEAREST
+        out = cv2.resize(img, (nw, nh), interpolation=interp)
+        return np.where(out > 0, 255, 0).astype(np.uint8)
+    interp = cv2.INTER_AREA if escala < 1.0 else cv2.INTER_LINEAR
+    return cv2.resize(img, (nw, nh), interpolation=interp)
+
+
 def aplicar_watershed(img_bgr, mask_otsu):
     """Aplica Watershed usando Distance Transform sobre a máscara de Otsu."""
     if img_bgr is None or mask_otsu is None:
@@ -243,12 +269,20 @@ def executar_pipeline_unificado(
     morfologia="Fechamento",
     morf_ksize=7,
     region_filling=False,
+    resize_max_lado=None,
+    resize_pos="nenhum",  # "nenhum", "antes_seg", "apos_morf"
+    ordem_preproc="gamma_filtro",  # "gamma_filtro" ou "filtro_gamma"
+    rect_roi_forcado=None,
+    label_roi_forcado=None,
 ):
     """
     Motor unificado do Estúdio PDI:
       1. Entrada -> 2. ROI (Sem ROI / YOLO + Fallback / PDI Clássico)
+      -> [Resize proporcional opcional 'antes_seg']
       -> 3. Canal + Gama + Filtro -> 4. Segmentação (Otsu / Adaptativa / Watershed / GrabCut) + Orientação
-      -> 5. Morfologia Matemática -> 6. Entrada do Classificador (objeto recortado).
+      -> 5. Morfologia Matemática (+ Region Filling)
+      -> [Resize proporcional opcional 'apos_morf']
+      -> 6. Entrada do Classificador (roi_bgr_feat, mask_feat + visualização full-res).
     Retorna imagens de todas as 6 etapas + métricas matemáticas detalhadas.
     """
     if img_bgr is None:
@@ -257,7 +291,10 @@ def executar_pipeline_unificado(
     h_img, w_img = img_bgr.shape[:2]
 
     # --- Etapa 2: ROI ---
-    if modo_roi == "YOLO + Fallback PDI":
+    if rect_roi_forcado is not None:
+        rect = rect_roi_forcado
+        label_roi = label_roi_forcado or "ROI Cache"
+    elif modo_roi == "YOLO + Fallback PDI":
         rect, label_roi = detectar_roi_yolo(img_bgr, padding_pct=padding_roi, espaco_yolo="BGR")
     elif modo_roi == "PDI Clássico":
         rect, label_roi = detectar_roi_pdi(img_bgr, padding_pct=padding_roi)
@@ -275,27 +312,41 @@ def executar_pipeline_unificado(
     if modo_roi != "Sem ROI":
         cv2.rectangle(roi_vis, (x, y), (x + rw, y + rh), (40, 220, 80), max(2, min(w_img, h_img) // 180))
 
-    roi_bgr = img_bgr[y : y + rh, x : x + rw]
+    roi_bgr_raw = img_bgr[y : y + rh, x : x + rw]
+    usar_resize = resize_max_lado is not None and int(resize_max_lado) > 0 and resize_pos in ("antes_seg", "apos_morf")
+
+    if usar_resize and resize_pos == "antes_seg":
+        roi_bgr = redimensionar_proporcional(roi_bgr_raw, max_lado=resize_max_lado, eh_mascara=False)
+    else:
+        roi_bgr = roi_bgr_raw
 
     # --- Etapa 3: Canal + Gama + Filtro ---
     canal_raw = _extrair_canal(roi_bgr, canal)
     media_antes = float(canal_raw.mean())
     std_antes = float(canal_raw.std())
 
-    apos_gama = aplicar_correcao_gama(canal_raw, gamma=gamma)
-    media_depois = float(apos_gama.mean())
-    std_depois = float(apos_gama.std())
-
-    apos_filtro = _aplicar_prefiltro(apos_gama, tipo=filtro, ksize=filtro_ksize)
+    if ordem_preproc == "filtro_gamma":
+        apos_filt_tmp = _aplicar_prefiltro(canal_raw, tipo=filtro, ksize=filtro_ksize)
+        apos_filtro = aplicar_correcao_gama(apos_filt_tmp, gamma=gamma)
+        media_depois = float(apos_filtro.mean())
+        std_depois = float(apos_filtro.std())
+    else:
+        apos_gama = aplicar_correcao_gama(canal_raw, gamma=gamma)
+        media_depois = float(apos_gama.mean())
+        std_depois = float(apos_gama.std())
+        apos_filtro = _aplicar_prefiltro(apos_gama, tipo=filtro, ksize=filtro_ksize)
 
     # Prepara visualização do pré-processamento na resolução original (para os cards ficarem consistentes)
     preproc_full = np.zeros((h_img, w_img), dtype=np.uint8)
-    preproc_full[y : y + rh, x : x + rw] = apos_filtro
+    if apos_filtro.shape[:2] != (rh, rw):
+        preproc_full[y : y + rh, x : x + rw] = cv2.resize(apos_filtro, (rw, rh), interpolation=cv2.INTER_LINEAR)
+    else:
+        preproc_full[y : y + rh, x : x + rw] = apos_filtro
 
     # --- Etapa 4: Segmentação + Orientação (Auto-Bordas) ---
     limiar_otsu = None
     if metodo_seg == "GrabCut":
-        if modo_roi != "Sem ROI":
+        if modo_roi != "Sem ROI" and not (usar_resize and resize_pos == "antes_seg"):
             mask_gc_full = aplicar_grabcut(img_bgr, rect_xywh=(x, y, rw, rh), iter_count=3)
             mask_roi_bruta = mask_gc_full[y : y + rh, x : x + rw]
         else:
@@ -324,14 +375,41 @@ def executar_pipeline_unificado(
             mask_roi_bruta, modo="Inverter" if orientacao == "Inverter" else "Normal"
         )
 
-    mask_seg_full = np.zeros((h_img, w_img), dtype=np.uint8)
-    mask_seg_full[y : y + rh, x : x + rw] = mask_roi_orient
-    px_antes_morf = int((mask_seg_full > 0).sum())
+    # --- Etapa 5: Morfologia Matemática (+ Resize proporcional para extração) ---
+    if usar_resize and resize_pos == "antes_seg":
+        mask_roi_morf = aplicar_morfologia(
+            mask_roi_orient, operacao=morfologia, ksize=morf_ksize, region_filling=region_filling
+        )
+        # Reprojeta com INTER_NEAREST para resolução original (visualização e IoU/Dice justo contra GT)
+        mask_seg_full = np.zeros((h_img, w_img), dtype=np.uint8)
+        mask_seg_full[y : y + rh, x : x + rw] = np.where(
+            cv2.resize(mask_roi_orient, (rw, rh), interpolation=cv2.INTER_NEAREST) > 0, 255, 0
+        ).astype(np.uint8)
 
-    # --- Etapa 5: Morfologia Matemática ---
-    mask_final = aplicar_morfologia(
-        mask_seg_full, operacao=morfologia, ksize=morf_ksize, region_filling=region_filling
-    )
+        mask_final = np.zeros((h_img, w_img), dtype=np.uint8)
+        mask_final[y : y + rh, x : x + rw] = np.where(
+            cv2.resize(mask_roi_morf, (rw, rh), interpolation=cv2.INTER_NEAREST) > 0, 255, 0
+        ).astype(np.uint8)
+
+        roi_bgr_feat = roi_bgr
+        mask_feat = np.where(mask_roi_morf > 0, 255, 0).astype(np.uint8)
+    else:
+        mask_seg_full = np.zeros((h_img, w_img), dtype=np.uint8)
+        mask_seg_full[y : y + rh, x : x + rw] = mask_roi_orient
+
+        mask_final = aplicar_morfologia(
+            mask_seg_full, operacao=morfologia, ksize=morf_ksize, region_filling=region_filling
+        )
+
+        if usar_resize and resize_pos == "apos_morf":
+            mask_roi_morf = mask_final[y : y + rh, x : x + rw]
+            roi_bgr_feat = redimensionar_proporcional(roi_bgr_raw, max_lado=resize_max_lado, eh_mascara=False)
+            mask_feat = redimensionar_proporcional(mask_roi_morf, max_lado=resize_max_lado, eh_mascara=True)
+        else:
+            roi_bgr_feat = img_bgr
+            mask_feat = mask_final
+
+    px_antes_morf = int((mask_seg_full > 0).sum())
     px_depois_morf = int((mask_final > 0).sum())
 
     # --- Etapa 6: Entrada do Classificador ---
@@ -345,6 +423,8 @@ def executar_pipeline_unificado(
         "mask_seg": mask_seg_full,
         "mask_final": mask_final,
         "entrada_rf": entrada_rf,
+        "roi_bgr_feat": roi_bgr_feat,
+        "mask_feat": mask_feat,
         "rect_roi": (x, y, rw, rh),
         "label_roi": label_roi,
         "limiar_otsu": limiar_otsu,
@@ -360,13 +440,16 @@ def executar_pipeline_unificado(
     }
 
 
-def detectar_roi_yolo(img_bgr, padding_pct=10, espaco_yolo="BGR"):
+def detectar_roi_yolo(img_bgr, padding_pct=10, espaco_yolo="BGR", conf_min=0.45, area_min_rel=0.03):
     """
-    Detecta a ROI principal via YOLO (prioriza garrafa=39 e banana=46; fallback para qualquer classe ou centro 70%).
+    Detecta a ROI principal via YOLO aceitando apenas classes-alvo (garrafa=39, banana=46)
+    com confiança >= conf_min e área relativa >= area_min_rel.
+    Caso contrário (ex.: garrafa muito amassada, casca ou classe estranha), aciona o Fallback PDI Clássico.
     espaco_yolo: 'BGR' (padrão), 'HSV' ou 'GRAY'.
     Retorna ((x, y, w, h), texto_deteccao).
     """
     h_img, w_img = img_bgr.shape[:2]
+    area_img = float(max(h_img * w_img, 1))
     if espaco_yolo == "HSV":
         img_yolo = cv2.cvtColor(img_bgr, cv2.COLOR_BGR2HSV)
     elif espaco_yolo == "GRAY":
@@ -381,8 +464,18 @@ def detectar_roi_yolo(img_bgr, padding_pct=10, espaco_yolo="BGR"):
     melhor = None
     origem = "YOLO"
     if boxes is not None and len(boxes) > 0:
-        alvo = [b for b in boxes if int(b.cls[0]) in (39, 46)]
-        melhor = max(alvo or list(boxes), key=lambda b: float(b.conf[0]))
+        candidatos = []
+        for b in boxes:
+            cls_id = int(b.cls[0])
+            conf = float(b.conf[0])
+            if cls_id not in (39, 46) or conf < float(conf_min):
+                continue
+            bx1, by1, bx2, by2 = map(float, b.xyxy[0])
+            area_rel = max(0.0, bx2 - bx1) * max(0.0, by2 - by1) / area_img
+            if area_rel >= float(area_min_rel):
+                candidatos.append(b)
+        if candidatos:
+            melhor = max(candidatos, key=lambda b: float(b.conf[0]))
 
     if melhor is not None:
         x1, y1, x2, y2 = map(int, melhor.xyxy[0])
@@ -392,7 +485,7 @@ def detectar_roi_yolo(img_bgr, padding_pct=10, espaco_yolo="BGR"):
         texto = f"{origem}: {nome_cls} ({conf:.0%})"
     else:
         x1, y1, x2, y2 = _fallback_roi_pdi(img_bgr)
-        texto = "FALLBACK_PDI (Otsu+Contorno)"
+        texto = "FALLBACK_PDI (CIELAB)"
 
     pad_frac = max(0.0, float(padding_pct)) / 100.0
     pad_x = int((x2 - x1) * pad_frac)

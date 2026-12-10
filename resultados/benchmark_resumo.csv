@@ -1,0 +1,49 @@
+pipeline,extratores,n_features,regime,modelo,n_amostras,iou_medio,dice_medio,tempo_ms,acc_mean,acc_std,f1_mean,f1_std,cm_garrafa_ok,cm_garrafa_err,cm_banana_err,cm_banana_ok,peso_forma_pct,peso_textura_pct,top3_features
+A1_controle_S_morf21,chain+lbp,29,pipeline_para_pipeline,RF,128,0.5728,0.677,138.96,86.8,7.18,86.6,7.25,48,8,9,63,46.1,53.9,LBP_1=19.5%; Compacidade=8.8%; LBP_5=6.4%
+A1_controle_S_morf21,chain+lbp,29,pipeline_para_pipeline,SVM,128,0.5728,0.677,138.96,82.86,5.18,82.54,5.28,47,9,13,59,,,-
+A1_controle_S_morf21,chain+lbp,29,gt_mais_pipeline_para_pipeline,RF,128,0.5728,0.677,138.96,85.2,8.75,84.97,8.84,47,9,10,62,57.3,42.7,Compacidade=16.2%; LBP_1=14.1%; ChainDir_6=7.0%
+A1_controle_S_morf21,chain+lbp,29,gt_mais_pipeline_para_pipeline,SVM,128,0.5728,0.677,138.96,85.2,4.42,85.05,4.38,50,6,13,59,,,-
+A1_controle_S_morf21,chain+lbp,29,gt_para_pipeline,RF,128,0.5728,0.677,138.96,79.82,10.09,79.67,10.09,48,8,18,54,68.3,31.7,Compacidade=21.8%; LBP_1=8.0%; ChainDir_1=7.8%
+A1_controle_S_morf21,chain+lbp,29,gt_para_pipeline,SVM,128,0.5728,0.677,138.96,70.46,11.64,69.41,12.72,51,5,33,39,,,-
+A1_controle_S_morf21,chain+lbp,29,gt_para_gt,RF,128,0.5728,0.677,138.96,92.12,5.62,92.02,5.67,51,5,5,67,68.3,31.7,Compacidade=21.8%; LBP_1=8.0%; ChainDir_1=7.8%
+A1_controle_S_morf21,chain+lbp,29,gt_para_gt,SVM,128,0.5728,0.677,138.96,88.25,5.53,88.14,5.53,51,5,10,62,,,-
+A2_controle_GRAY_morf7,chain+lbp,29,pipeline_para_pipeline,RF,128,0.7784,0.8522,4.12,89.05,3.02,88.85,3.22,50,6,8,64,63.7,36.3,LBP_1=12.7%; ChainDiff_2=9.2%; LBP_6=8.2%
+A2_controle_GRAY_morf7,chain+lbp,29,pipeline_para_pipeline,SVM,128,0.7784,0.8522,4.12,91.35,6.4,91.16,6.56,49,7,4,68,,,-
+A2_controle_GRAY_morf7,chain+lbp,29,gt_mais_pipeline_para_pipeline,RF,128,0.7784,0.8522,4.12,88.25,6.73,88.11,6.81,50,6,9,63,59.8,40.2,LBP_1=12.3%; ChainDiff_1=9.6%; LBP_6=8.1%
+A2_controle_GRAY_morf7,chain+lbp,29,gt_mais_pipeline_para_pipeline,SVM,128,0.7784,0.8522,4.12,89.82,3.25,89.7,3.29,51,5,8,64,,,-
+A2_controle_GRAY_morf7,chain+lbp,29,gt_para_pipeline,RF,128,0.7784,0.8522,4.12,80.34,9.88,77.76,12.09,32,24,1,71,68.3,31.7,Compacidade=21.8%; LBP_1=8.0%; ChainDir_1=7.8%
+A2_controle_GRAY_morf7,chain+lbp,29,gt_para_pipeline,SVM,128,0.7784,0.8522,4.12,75.02,5.84,74.95,5.83,50,6,26,46,,,-
+A2_controle_GRAY_morf7,chain+lbp,29,gt_para_gt,RF,128,0.7784,0.8522,4.12,92.12,5.62,92.02,5.67,51,5,5,67,68.3,31.7,Compacidade=21.8%; LBP_1=8.0%; ChainDir_1=7.8%
+A2_controle_GRAY_morf7,chain+lbp,29,gt_para_gt,SVM,128,0.7784,0.8522,4.12,88.25,5.53,88.14,5.53,51,5,10,62,,,-
+B_antes_256_morf5,chain+lbp,29,pipeline_para_pipeline,RF,128,0.8194,0.8793,4.2,91.32,6.86,91.15,7.04,50,6,5,67,68.7,31.3,LBP_1=16.2%; ChainDir_6=8.4%; ChainDiff_1=6.9%
+B_antes_256_morf5,chain+lbp,29,pipeline_para_pipeline,SVM,128,0.8194,0.8793,4.2,89.75,7.36,89.68,7.37,51,5,8,64,,,-
+B_antes_256_morf5,chain+lbp,29,gt_mais_pipeline_para_pipeline,RF,128,0.8194,0.8793,4.2,90.58,4.1,90.33,4.26,48,8,4,68,68.3,31.7,LBP_1=15.2%; Compacidade=12.2%; Razao_PA=7.7%
+B_antes_256_morf5,chain+lbp,29,gt_mais_pipeline_para_pipeline,SVM,128,0.8194,0.8793,4.2,90.58,3.22,90.44,3.22,50,6,6,66,,,-
+B_antes_256_morf5,chain+lbp,29,gt_para_pipeline,RF,128,0.8194,0.8793,4.2,81.94,7.45,79.88,9.03,34,22,1,71,72.8,27.2,Compacidade=22.0%; LBP_1=11.3%; Razao_PA=8.7%
+B_antes_256_morf5,chain+lbp,29,gt_para_pipeline,SVM,128,0.8194,0.8793,4.2,78.03,7.06,75.77,8.34,32,24,4,68,,,-
+B_antes_256_morf5,chain+lbp,29,gt_para_gt,RF,128,0.8194,0.8793,4.2,92.95,1.61,92.85,1.63,52,4,5,67,72.8,27.2,Compacidade=22.0%; LBP_1=11.3%; Razao_PA=8.7%
+B_antes_256_morf5,chain+lbp,29,gt_para_gt,SVM,128,0.8194,0.8793,4.2,92.92,3.04,92.84,3.03,53,3,6,66,,,-
+B_depois_256_morf5,chain+lbp,29,pipeline_para_pipeline,RF,128,0.8204,0.8792,7.59,89.78,5.46,89.61,5.64,51,5,8,64,65.2,34.8,LBP_1=17.5%; ChainDiff_1=8.6%; ChainDiff_7=7.4%
+B_depois_256_morf5,chain+lbp,29,pipeline_para_pipeline,SVM,128,0.8204,0.8792,7.59,90.58,5.35,90.42,5.44,51,5,7,65,,,-
+B_depois_256_morf5,chain+lbp,29,gt_mais_pipeline_para_pipeline,RF,128,0.8204,0.8792,7.59,91.32,5.94,91.16,6.12,51,5,6,66,65.8,34.2,LBP_1=16.7%; Compacidade=8.2%; ChainDir_6=7.1%
+B_depois_256_morf5,chain+lbp,29,gt_mais_pipeline_para_pipeline,SVM,128,0.8204,0.8792,7.59,90.62,3.12,90.48,3.17,52,4,8,64,,,-
+B_depois_256_morf5,chain+lbp,29,gt_para_pipeline,RF,128,0.8204,0.8792,7.59,78.89,6.37,76.16,7.88,30,26,1,71,72.8,27.2,Compacidade=22.0%; LBP_1=11.3%; Razao_PA=8.7%
+B_depois_256_morf5,chain+lbp,29,gt_para_pipeline,SVM,128,0.8204,0.8792,7.59,72.62,4.58,67.56,7.46,23,33,2,70,,,-
+B_depois_256_morf5,chain+lbp,29,gt_para_gt,RF,128,0.8204,0.8792,7.59,92.95,1.61,92.85,1.63,52,4,5,67,72.8,27.2,Compacidade=22.0%; LBP_1=11.3%; Razao_PA=8.7%
+B_depois_256_morf5,chain+lbp,29,gt_para_gt,SVM,128,0.8204,0.8792,7.59,92.92,3.04,92.84,3.03,53,3,6,66,,,-
+C_antes_256_morf5,forma_inv+lbp_roi,21,pipeline_para_pipeline,RF,128,0.8194,0.8793,5.52,93.75,3.09,93.7,3.06,54,2,6,66,68.5,31.5,Solidez=17.3%; LBP_1=12.6%; ChainDiff_2=12.4%
+C_antes_256_morf5,forma_inv+lbp_roi,21,pipeline_para_pipeline,SVM,128,0.8194,0.8793,5.52,91.38,6.66,91.31,6.65,51,5,6,66,,,-
+C_antes_256_morf5,forma_inv+lbp_roi,21,gt_mais_pipeline_para_pipeline,RF,128,0.8194,0.8793,5.52,92.18,2.44,92.05,2.44,51,5,5,67,64.8,35.2,Solidez=20.7%; Compacidade=17.7%; LBP_1=12.8%
+C_antes_256_morf5,forma_inv+lbp_roi,21,gt_mais_pipeline_para_pipeline,SVM,128,0.8194,0.8793,5.52,93.02,8.57,92.93,8.62,51,5,4,68,,,-
+C_antes_256_morf5,forma_inv+lbp_roi,21,gt_para_pipeline,RF,128,0.8194,0.8793,5.52,85.85,6.05,84.9,6.52,40,16,2,70,69.7,30.3,Compacidade=24.3%; Solidez=22.2%; LBP_1=8.5%
+C_antes_256_morf5,forma_inv+lbp_roi,21,gt_para_pipeline,SVM,128,0.8194,0.8793,5.52,81.26,4.44,80.18,4.11,37,19,5,67,,,-
+C_antes_256_morf5,forma_inv+lbp_roi,21,gt_para_gt,RF,128,0.8194,0.8793,5.52,95.26,4.62,95.18,4.73,53,3,3,69,69.7,30.3,Compacidade=24.3%; Solidez=22.2%; LBP_1=8.5%
+C_antes_256_morf5,forma_inv+lbp_roi,21,gt_para_gt,SVM,128,0.8194,0.8793,5.52,91.45,3.72,91.35,3.73,54,2,9,63,,,-
+C_depois_256_morf5,forma_inv+lbp_roi,21,pipeline_para_pipeline,RF,128,0.8204,0.8792,7.42,91.38,2.97,91.25,3.02,51,5,6,66,63.7,36.3,Solidez=18.6%; LBP_1=14.5%; ChainDiff_1=8.4%
+C_depois_256_morf5,forma_inv+lbp_roi,21,pipeline_para_pipeline,SVM,128,0.8204,0.8792,7.42,91.48,5.6,91.39,5.57,51,5,6,66,,,-
+C_depois_256_morf5,forma_inv+lbp_roi,21,gt_mais_pipeline_para_pipeline,RF,128,0.8204,0.8792,7.42,92.95,3.0,92.84,3.07,52,4,5,67,63.8,36.2,Solidez=20.8%; Compacidade=14.2%; LBP_1=13.7%
+C_depois_256_morf5,forma_inv+lbp_roi,21,gt_mais_pipeline_para_pipeline,SVM,128,0.8204,0.8792,7.42,93.05,5.64,92.96,5.63,52,4,5,67,,,-
+C_depois_256_morf5,forma_inv+lbp_roi,21,gt_para_pipeline,RF,128,0.8204,0.8792,7.42,82.68,8.4,80.46,10.96,35,21,1,71,69.7,30.3,Compacidade=24.3%; Solidez=22.2%; LBP_1=8.5%
+C_depois_256_morf5,forma_inv+lbp_roi,21,gt_para_pipeline,SVM,128,0.8204,0.8792,7.42,75.82,2.6,73.36,4.07,36,20,11,61,,,-
+C_depois_256_morf5,forma_inv+lbp_roi,21,gt_para_gt,RF,128,0.8204,0.8792,7.42,95.26,4.62,95.18,4.73,53,3,3,69,69.7,30.3,Compacidade=24.3%; Solidez=22.2%; LBP_1=8.5%
+C_depois_256_morf5,forma_inv+lbp_roi,21,gt_para_gt,SVM,128,0.8204,0.8792,7.42,91.45,3.72,91.35,3.73,54,2,9,63,,,-

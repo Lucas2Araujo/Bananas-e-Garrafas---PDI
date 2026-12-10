@@ -276,18 +276,173 @@ def _lbp_uniforme_10bins(img_gray_mascarada, mask_binaria):
     return hist / soma if soma > 0 else hist
 
 
+def extrair_forma_invariante(mask_binaria):
+    """
+    Descritores de forma invariantes à escala e rotação (Pipeline C):
+      - ChainDiff_0..7: histograma normalizado da 1ª diferença do Código de Cadeia (8 bins, soma = 1)
+      - Compacidade: P^2 / A (usando perímetro e área do maior contorno)
+      - Solidez: Area / Area_ConvexHull (via cv2.convexHull)
+      - AspectRatio_MinRect: min(w, h) / max(w, h) do retângulo mínimo rotacionado (cv2.minAreaRect)
+    Retorna vetor float32 de 11 dimensões e dicionário detalhado.
+    """
+    mask_u8 = np.where(mask_binaria > 0, 255, 0).astype(np.uint8)
+    contornos, _ = cv2.findContours(mask_u8, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
+    if not contornos:
+        zeros = np.zeros(11, dtype=np.float32)
+        return {
+            "vetor": zeros,
+            "hist_diff": np.zeros(8, dtype=np.float32),
+            "compacidade": 0.0,
+            "solidez": 0.0,
+            "aspect_ratio": 0.0,
+        }
+
+    maior = max(contornos, key=cv2.contourArea)
+    pts = maior.reshape(-1, 2)
+
+    seq = []
+    for i in range(len(pts)):
+        p1 = pts[i]
+        p2 = pts[(i + 1) % len(pts)]
+        dx = int(np.clip(p2[0] - p1[0], -1, 1))
+        dy = int(np.clip(p2[1] - p1[1], -1, 1))
+        codigo = _FREEMAN_DIRS.get((dx, dy))
+        if codigo is not None:
+            seq.append(codigo)
+
+    if len(seq) > 1:
+        seq_arr = np.asarray(seq, dtype=np.int32)
+        diff1 = (np.roll(seq_arr, -1) - seq_arr) % 8
+        hist_diff, _ = np.histogram(diff1, bins=8, range=(0, 8))
+        hist_diff = hist_diff.astype(np.float32)
+        soma = hist_diff.sum()
+        if soma > 0:
+            hist_diff /= soma
+    else:
+        hist_diff = np.zeros(8, dtype=np.float32)
+
+    area = float(cv2.contourArea(maior))
+    perimetro = float(cv2.arcLength(maior, True))
+    compacidade = (perimetro ** 2) / area if area > 0 else 0.0
+
+    hull = cv2.convexHull(maior)
+    area_hull = float(cv2.contourArea(hull))
+    solidez = area / area_hull if area_hull > 0 else 0.0
+
+    _, (rw, rh), _ = cv2.minAreaRect(maior)
+    maior_lado = max(float(rw), float(rh))
+    menor_lado = min(float(rw), float(rh))
+    aspect_ratio = menor_lado / maior_lado if maior_lado > 0 else 0.0
+
+    vetor = np.concatenate([
+        hist_diff,
+        np.array([compacidade, solidez, aspect_ratio], dtype=np.float32),
+    ]).astype(np.float32)
+
+    return {
+        "vetor": vetor,
+        "hist_diff": hist_diff,
+        "compacidade": compacidade,
+        "solidez": solidez,
+        "aspect_ratio": aspect_ratio,
+        "perimetro": perimetro,
+        "area": area,
+        "area_hull": area_hull,
+        "contorno": maior,
+        "hull": hull,
+        "min_rect": cv2.minAreaRect(maior),
+    }
+
+
+def gerar_visualizacao_forma_invariante(mask_binaria):
+    """
+    Gera imagem didática (BGR) sobre a máscara binária destacando:
+      - Máscara preenchida (cinza claro)
+      - Região vazia do Casco Convexo (vermelho translúcido) -> explica Solidez
+      - Contorno externo (verde) -> explica Perímetro / Compacidade / ChainDiff
+      - Casco Convexo / convexHull (vermelho)
+      - Retângulo mínimo rotacionado / minAreaRect (azul) -> explica Aspect Ratio
+    Retorna (img_bgr, dict_metricas, img_hist_diff_rgb).
+    """
+    info = extrair_forma_invariante(mask_binaria)
+    mask_u8 = np.where(mask_binaria > 0, 255, 0).astype(np.uint8)
+    h, w = mask_u8.shape
+
+    # Garante canvas legível (min ~360px no maior lado) para desenho limpo de linhas e legenda
+    escala = max(1.0, 360.0 / max(h, w, 1))
+    nh, nw = int(round(h * escala)), int(round(w * escala))
+    mask_vis = cv2.resize(mask_u8, (nw, nh), interpolation=cv2.INTER_NEAREST)
+
+    canvas = np.full((nh, nw, 3), 24, dtype=np.uint8)
+    canvas[mask_vis > 0] = (210, 218, 226)
+
+    if "contorno" in info and info["contorno"] is not None:
+        cont_s = np.round(info["contorno"].astype(np.float32) * escala).astype(np.int32)
+        hull_s = np.round(info["hull"].astype(np.float32) * escala).astype(np.int32)
+
+        # Destaca a concavidade (área do hull que NÃO é objeto) em vermelho translúcido
+        hull_mask = np.zeros((nh, nw), dtype=np.uint8)
+        cv2.drawContours(hull_mask, [hull_s], -1, 255, thickness=cv2.FILLED)
+        concav = (hull_mask > 0) & (mask_vis == 0)
+        overlay = canvas.copy()
+        overlay[concav] = (60, 60, 235)  # BGR vermelho
+        cv2.addWeighted(overlay, 0.45, canvas, 0.55, 0, canvas)
+
+        # Retângulo mínimo rotacionado (azul)
+        (cx, cy), (rw, rh), ang = info["min_rect"]
+        rect_s = ((cx * escala, cy * escala), (rw * escala, rh * escala), ang)
+        box = np.int32(np.round(cv2.boxPoints(rect_s)))
+        cv2.drawContours(canvas, [box], 0, (235, 130, 30), 2, cv2.LINE_AA)
+
+        # Casco Convexo (vermelho) e Contorno Externo (verde)
+        cv2.drawContours(canvas, [hull_s], -1, (50, 65, 240), 2, cv2.LINE_AA)
+        cv2.drawContours(canvas, [cont_s], -1, (60, 210, 80), 2, cv2.LINE_AA)
+
+    # Barra superior de legenda
+    barra = np.full((34, nw, 3), 15, dtype=np.uint8)
+    cv2.putText(barra, "Verde: Contorno  |  Vermelho: ConvexHull (Solidez)  |  Azul: minAreaRect (Aspect)",
+                (8, 22), cv2.FONT_HERSHEY_SIMPLEX, 0.40, (230, 235, 240), 1, cv2.LINE_AA)
+    canvas_final = np.vstack([barra, canvas])
+
+    img_hist_diff = _desenhar_histograma_barras(
+        info["hist_diff"].tolist(),
+        [f"d{i}" for i in range(8)],
+        "ChainDiff (1a Diferenca Invariante - 8 bins)",
+        cor=(37, 99, 235),
+    )
+    return canvas_final, info, img_hist_diff
+
+
+def gerar_histograma_lbp_10bins(img_bgr, mask_binaria, sem_bitwise_previo=True):
+    """Gera gráfico de barras (RGB) do LBP uniforme invariante à rotação (10 bins)."""
+    img_gray = cv2.cvtColor(img_bgr, cv2.COLOR_BGR2GRAY)
+    mask_u8 = np.where(mask_binaria > 0, 255, 0).astype(np.uint8)
+    src = img_gray if sem_bitwise_previo else cv2.bitwise_and(img_gray, img_gray, mask=mask_u8)
+    hist10 = _lbp_uniforme_10bins(src, mask_u8)
+    titulo = "LBP Uniforme 10 bins (ROI intacta, mask > 0)" if sem_bitwise_previo else "LBP Uniforme 10 bins (legado bitwise_and)"
+    img_hist = _desenhar_histograma_barras(
+        hist10.tolist(),
+        [f"B{i}" for i in range(10)],
+        titulo,
+        cor=(147, 51, 234),
+    )
+    return hist10, img_hist
+
+
 def extrair_vetor_caracteristicas(img_bgr, mask_binaria, extratores=("chain", "lbp")):
     """
     Retorna vetor fixo concatenando os extratores selecionados:
-      - "chain": 8 dirs + 8 diff1 + 3 escalares (19 dims)
-      - "lbp": LBP uniforme 10 bins (10 dims)
+      - "chain": 8 dirs + 8 diff1 + 3 escalares (19 dims) — legado/controle
+      - "forma_inv": 8 diff1 + Compacidade (P²/A) + Solidez + AspectRatio minAreaRect (11 dims) — Pipeline C
+      - "lbp": LBP uniforme 10 bins sobre imagem já mascarada com bitwise_and (10 dims) — legado/controle
+      - "lbp_roi": LBP uniforme 10 bins sobre ROI cinza intacta filtrando mask > 0 no histograma (10 dims) — Pipeline C
       - "hu": 7 Momentos de Hu em escala log (7 dims)
       - "haralick": 4 propriedades GLCM (4 dims)
     """
     bif = aplicar_bifurcacao(img_bgr, mask_binaria)
     partes = []
     if bif is None:
-        dims = {"chain": 19, "lbp": 10, "hu": 7, "haralick": 4}
+        dims = {"chain": 19, "forma_inv": 11, "lbp": 10, "lbp_roi": 10, "hu": 7, "haralick": 4}
         return np.zeros(sum(dims[e] for e in extratores), dtype=np.float32)
 
     if "chain" in extratores:
@@ -314,8 +469,14 @@ def extrair_vetor_caracteristicas(img_bgr, mask_binaria, extratores=("chain", "l
         compacidade = (comprimento ** 2) / (4.0 * np.pi * area) if area > 0 else 0.0
         partes.extend([hist_dir, hist_diff, np.array([comprimento, razao_pa, compacidade], dtype=np.float32)])
 
+    if "forma_inv" in extratores:
+        partes.append(extrair_forma_invariante(bif["entrada_forma"])["vetor"])
+
     if "lbp" in extratores:
         partes.append(_lbp_uniforme_10bins(bif["entrada_textura"], bif["entrada_forma"]))
+
+    if "lbp_roi" in extratores:
+        partes.append(_lbp_uniforme_10bins(bif["img_gray"], bif["entrada_forma"]))
 
     if "hu" in extratores:
         hu_log = extrair_momentos_hu(bif["entrada_forma"])["log"]

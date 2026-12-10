@@ -33,12 +33,29 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from caracteristicas import extrair_codigo_cadeia, extrair_lbp, extrair_vetor_caracteristicas
-from gerar_dataset_features import gerar_xy
+from sklearn.calibration import CalibratedClassifierCV
+from sklearn.pipeline import Pipeline
+from sklearn.preprocessing import StandardScaler
+from sklearn.svm import SVC
+
+from benchmark_pipelines import PRESETS_PIPELINES
+from caracteristicas import (
+    extrair_codigo_cadeia,
+    extrair_lbp,
+    extrair_vetor_caracteristicas,
+    gerar_histograma_lbp_10bins,
+    gerar_visualizacao_forma_invariante,
+)
 from processamento import gerar_histograma_canal
 from segmentacao import executar_pipeline_unificado
-from treinar_rf import DATASET_DIR, treinar
-from validacao_metricas import executar_validacao_pipeline, nomes_features
+from treinar_rf import DATASET_DIR
+from validacao_metricas import (
+    _criar_classificador,
+    avaliar_modelo_cv,
+    executar_validacao_pipeline,
+    extrair_dataset_pipeline,
+    nomes_features,
+)
 from validar_segmentacao import calcular_iou_dice
 
 IMG_EXTS = {".jpg", ".jpeg", ".png", ".bmp", ".webp"}
@@ -234,17 +251,19 @@ class BenchmarkWorker(QThread):
 
     concluido = Signal(dict)
 
-    def __init__(self, cfg_pipeline: dict, extratores: tuple[str, ...], modo_experimento: str):
+    def __init__(self, cfg_pipeline: dict, extratores: tuple[str, ...], modo_experimento: str, tipo_modelo: str):
         super().__init__()
         self.cfg_pipeline = cfg_pipeline
         self.extratores = extratores
         self.modo_experimento = modo_experimento
+        self.tipo_modelo = tipo_modelo
 
     def run(self):
         res = executar_validacao_pipeline(
             cfg_pipeline=self.cfg_pipeline,
             extratores=self.extratores,
             modo_experimento=self.modo_experimento,
+            tipo_modelo=self.tipo_modelo,
         )
         self.concluido.emit(res)
 
@@ -266,9 +285,11 @@ class EstudioPDIWindow(QMainWindow):
         self.etapa_selecionada: str = "entrada_rf"
         self.modo_inspetor: str = "visual"  # "visual", "hist", "features"
 
-        # Modelo Random Forest
+        # Modelo Classificador (RF ou SVM)
         self.rf_modelo = None
+        self.modelo_meta: dict = {}
         self._carregar_modelo_salvo()
+        self._carregando_preset = False
 
         # Webcam Live
         self.cap: cv2.VideoCapture | None = None
@@ -287,13 +308,22 @@ class EstudioPDIWindow(QMainWindow):
         self._carregar_dataset_inicial()
 
     def _carregar_modelo_salvo(self):
-        caminho = DATASET_DIR / "modelo_rf.pkl"
-        if caminho.exists():
-            try:
-                with open(caminho, "rb") as f:
-                    self.rf_modelo = pickle.load(f)
-            except Exception:
-                self.rf_modelo = None
+        for nome_arq in ("modelo_pdi.pkl", "modelo_rf.pkl"):
+            caminho = DATASET_DIR / nome_arq
+            if caminho.exists():
+                try:
+                    with open(caminho, "rb") as f:
+                        obj = pickle.load(f)
+                    if isinstance(obj, dict) and "modelo" in obj:
+                        self.rf_modelo = obj["modelo"]
+                        self.modelo_meta = obj
+                    else:
+                        self.rf_modelo = obj
+                        self.modelo_meta = {"tipo_modelo": "rf", "extratores": None}
+                    return
+                except Exception:
+                    self.rf_modelo = None
+                    self.modelo_meta = {}
 
     def _construir_ui(self):
         root = QWidget()
@@ -335,7 +365,12 @@ class EstudioPDIWindow(QMainWindow):
         self.btn_webcam.clicked.connect(self._alternar_webcam)
         topbar.addWidget(self.btn_webcam)
 
-        self.btn_treinar = QPushButton("🧠 Treinar Random Forest")
+        self.cmb_modelo_topo = QComboBox()
+        self.cmb_modelo_topo.addItems(["Random Forest", "SVM (RBF)"])
+        self.cmb_modelo_topo.setToolTip("Classificador usado no treino ao vivo e sincronizado com o benchmark")
+        topbar.addWidget(self.cmb_modelo_topo)
+
+        self.btn_treinar = QPushButton("🧠 Treinar Modelo Atual")
         self.btn_treinar.clicked.connect(self._treinar_rf_ui)
         topbar.addWidget(self.btn_treinar)
 
@@ -374,11 +409,28 @@ class EstudioPDIWindow(QMainWindow):
         ctrl_lay.setContentsMargins(2, 2, 6, 2)
         ctrl_lay.setSpacing(6)
 
-        # Bloco 1: ROI
-        grp_roi = QGroupBox("1. Detecção de ROI")
+        # Bloco 0: Presets de Pipeline
+        grp_preset = QGroupBox("0. Presets de Pipeline")
+        lay_preset = QVBoxLayout(grp_preset)
+        self.cmb_preset = QComboBox()
+        self._preset_keys = [
+            ("C (Antes 256px — Padrão)", "C_antes_256_morf5"),
+            ("C (Após Morf 256px)", "C_depois_256_morf5"),
+            ("B (Antes 256px — Legado)", "B_antes_256_morf5"),
+            ("A2 (Controle GRAY + Morf 7x7)", "A2_controle_GRAY_morf7"),
+            ("A1 (Controle Canal S + Morf 21x21)", "A1_controle_S_morf21"),
+            ("Personalizado", None),
+        ]
+        self.cmb_preset.addItems([lbl for lbl, _ in self._preset_keys])
+        self.cmb_preset.currentIndexChanged.connect(self._ao_selecionar_preset)
+        lay_preset.addWidget(self.cmb_preset)
+        ctrl_lay.addWidget(grp_preset)
+
+        # Bloco 1: ROI + Escala
+        grp_roi = QGroupBox("1. Detecção de ROI && Escala")
         lay_roi = QVBoxLayout(grp_roi)
         self.cmb_roi = QComboBox()
-        self.cmb_roi.addItems(["Sem ROI", "YOLO + Fallback PDI", "PDI Clássico"])
+        self.cmb_roi.addItems(["YOLO + Fallback PDI", "PDI Clássico", "Sem ROI"])
         self.cmb_roi.currentTextChanged.connect(self._agendar_recalculo)
         lay_roi.addWidget(QLabel("Método de ROI:"))
         lay_roi.addWidget(self.cmb_roi)
@@ -390,6 +442,12 @@ class EstudioPDIWindow(QMainWindow):
         self.sld_pad.valueChanged.connect(lambda v: (self.lbl_pad.setText(f"Padding da ROI: {v}%"), self._agendar_recalculo()))
         lay_roi.addWidget(self.lbl_pad)
         lay_roi.addWidget(self.sld_pad)
+
+        self.cmb_resize = QComboBox()
+        self.cmb_resize.addItems(["Antes Seg (256px)", "Após Morf (256px)", "Sem Resize (Bruto)"])
+        self.cmb_resize.currentTextChanged.connect(self._agendar_recalculo)
+        lay_roi.addWidget(QLabel("Normalização de Escala (Proporcional):"))
+        lay_roi.addWidget(self.cmb_resize)
         ctrl_lay.addWidget(grp_roi)
 
         # Bloco 2: Pré-processamento
@@ -401,10 +459,10 @@ class EstudioPDIWindow(QMainWindow):
         lay_pre.addWidget(QLabel("Canal de Intensidade:"))
         lay_pre.addWidget(self.cmb_canal)
 
-        self.lbl_gamma = QLabel("Correção Gama (γ): 1.0")
+        self.lbl_gamma = QLabel("Correção Gama (γ): 2.0")
         self.sld_gamma = QSlider(Qt.Orientation.Horizontal)
         self.sld_gamma.setRange(2, 30)  # 0.2 a 3.0
-        self.sld_gamma.setValue(10)
+        self.sld_gamma.setValue(20)
         self.sld_gamma.valueChanged.connect(lambda v: (self.lbl_gamma.setText(f"Correção Gama (γ): {v/10:.1f}"), self._agendar_recalculo()))
         lay_pre.addWidget(self.lbl_gamma)
         lay_pre.addWidget(self.sld_gamma)
@@ -423,6 +481,12 @@ class EstudioPDIWindow(QMainWindow):
         self.sld_fk.valueChanged.connect(self._ao_mudar_fk)
         lay_pre.addWidget(self.lbl_fk)
         lay_pre.addWidget(self.sld_fk)
+
+        self.cmb_ordem_pre = QComboBox()
+        self.cmb_ordem_pre.addItems(["Filtro → Gama", "Gama → Filtro"])
+        self.cmb_ordem_pre.currentTextChanged.connect(self._agendar_recalculo)
+        lay_pre.addWidget(QLabel("Ordem Pré-processamento:"))
+        lay_pre.addWidget(self.cmb_ordem_pre)
         ctrl_lay.addWidget(grp_pre)
 
         # Bloco 3: Segmentação
@@ -450,17 +514,17 @@ class EstudioPDIWindow(QMainWindow):
         lay_morf.addWidget(QLabel("Operação:"))
         lay_morf.addWidget(self.cmb_morf)
 
-        self.lbl_mk = QLabel("Kernel Morfológico: 7x7")
+        self.lbl_mk = QLabel("Kernel Morfológico: 5x5")
         self.sld_mk = QSlider(Qt.Orientation.Horizontal)
         self.sld_mk.setRange(3, 21)
         self.sld_mk.setSingleStep(2)
-        self.sld_mk.setValue(7)
+        self.sld_mk.setValue(5)
         self.sld_mk.valueChanged.connect(self._ao_mudar_mk)
         lay_morf.addWidget(self.lbl_mk)
         lay_morf.addWidget(self.sld_mk)
 
         self.chk_region_filling = QCheckBox("Preencher Buracos (Region Filling)")
-        self.chk_region_filling.setChecked(False)
+        self.chk_region_filling.setChecked(True)
         self.chk_region_filling.stateChanged.connect(self._agendar_recalculo)
         lay_morf.addWidget(self.chk_region_filling)
         ctrl_lay.addWidget(grp_morf)
@@ -469,13 +533,17 @@ class EstudioPDIWindow(QMainWindow):
         grp_feat = QGroupBox("5. Extratores (Classificador)")
         lay_feat = QVBoxLayout(grp_feat)
         lay_feat.setSpacing(4)
-        self.chk_chain = QCheckBox("Chain Code — Forma (19)")
-        self.chk_chain.setChecked(True)
-        self.chk_lbp = QCheckBox("LBP — Textura (10)")
-        self.chk_lbp.setChecked(True)
+        self.chk_forma_inv = QCheckBox("Forma Invariante (11): Diff+Comp+Sol+AR")
+        self.chk_forma_inv.setChecked(True)
+        self.chk_lbp_roi = QCheckBox("LBP ROI Intacta — Textura (10)")
+        self.chk_lbp_roi.setChecked(True)
+        self.chk_chain = QCheckBox("Chain Legado — c/ Perímetro (19)")
+        self.chk_chain.setChecked(False)
+        self.chk_lbp = QCheckBox("LBP Legado — c/ bitwise_and (10)")
+        self.chk_lbp.setChecked(False)
         self.chk_hu = QCheckBox("Momentos de Hu — Forma (7)")
         self.chk_har = QCheckBox("Haralick GLCM — Textura (4)")
-        for chk in (self.chk_chain, self.chk_lbp, self.chk_hu, self.chk_har):
+        for chk in (self.chk_forma_inv, self.chk_lbp_roi, self.chk_chain, self.chk_lbp, self.chk_hu, self.chk_har):
             chk.stateChanged.connect(self._agendar_recalculo)
             lay_feat.addWidget(chk)
         ctrl_lay.addWidget(grp_feat)
@@ -536,8 +604,14 @@ class EstudioPDIWindow(QMainWindow):
         modo_row = QHBoxLayout()
         self.btn_m_vis = QPushButton("🔍 Visual (Zoom)")
         self.btn_m_hist = QPushButton("📊 Histograma + Otsu")
+        self.btn_m_geom = QPushButton("📐 Geometria (Solidez/Rect)")
         self.btn_m_feat = QPushButton("🧬 Gráficos Chain / LBP")
-        for b, m in [(self.btn_m_vis, "visual"), (self.btn_m_hist, "hist"), (self.btn_m_feat, "features")]:
+        for b, m in [
+            (self.btn_m_vis, "visual"),
+            (self.btn_m_hist, "hist"),
+            (self.btn_m_geom, "geom"),
+            (self.btn_m_feat, "features"),
+        ]:
             b.setProperty("variant", "secondary")
             b.clicked.connect(lambda _=False, modo=m: self._mudar_modo_inspetor(modo))
             modo_row.addWidget(b)
@@ -617,12 +691,19 @@ class EstudioPDIWindow(QMainWindow):
         self.lbl_cfg_herdado.setStyleSheet("font-weight: 600; color: #334155;")
         topo_lay.addWidget(self.lbl_cfg_herdado, stretch=1)
 
-        topo_lay.addWidget(QLabel("Experimento:"))
+        topo_lay.addWidget(QLabel("Modelo:"))
+        self.cmb_modelo_bench = QComboBox()
+        self.cmb_modelo_bench.addItems(["Random Forest", "SVM (RBF + Scaler)"])
+        topo_lay.addWidget(self.cmb_modelo_bench)
+
+        topo_lay.addWidget(QLabel("Regime:"))
         self.cmb_exp = QComboBox()
         self.cmb_exp.addItems([
-            "GT → Pipeline Atual (Cenário Real)",
-            "GT → GT (Teto Teórico do Classificador)",
-            "GrabCut → Pipeline Atual (Treino Automático)",
+            "Pipeline → Pipeline (Sem Domain Shift)",
+            "GT + Pipeline → Pipeline (Aumentação Treino)",
+            "GT → Pipeline (Medir Domain Shift)",
+            "GT → GT (Teto Teórico)",
+            "GrabCut → Pipeline (Treino Automático)",
         ])
         topo_lay.addWidget(self.cmb_exp)
 
@@ -719,14 +800,34 @@ class EstudioPDIWindow(QMainWindow):
         cm_lay.addWidget(self.lst_erros, stretch=1)
         bottom_row.addWidget(cm_box, stretch=1)
 
-        # Ranking de Features
-        feat_box = QGroupBox("Top 10 Features Mais Importantes (O que mais pesou na decisão do RF)")
-        self.feat_bars_lay = QVBoxLayout(feat_box)
-        self.feat_bars_lay.setSpacing(6)
+        # Ranking de Features + Peso Forma vs. Textura
+        feat_box = QGroupBox("Peso Forma vs. Textura && Top 10 Features (Random Forest)")
+        feat_outer = QVBoxLayout(feat_box)
+        feat_outer.setSpacing(6)
+
+        self.lbl_forma_tex = QLabel("Forma vs. Textura: execute o benchmark com Random Forest.")
+        self.lbl_forma_tex.setStyleSheet(
+            "background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 6px; padding: 6px 8px; font-weight: 700; color: #1e293b;"
+        )
+        feat_outer.addWidget(self.lbl_forma_tex)
+
+        self.bar_forma_tex = QProgressBar()
+        self.bar_forma_tex.setRange(0, 100)
+        self.bar_forma_tex.setValue(0)
+        self.bar_forma_tex.setFormat("—")
+        self.bar_forma_tex.setStyleSheet(
+            "QProgressBar { background-color: #c084fc; border-radius: 6px; color: white; font-weight: 800; }"
+            "QProgressBar::chunk { background-color: #2563eb; border-radius: 6px; }"
+        )
+        feat_outer.addWidget(self.bar_forma_tex)
+
+        self.feat_bars_lay = QVBoxLayout()
+        self.feat_bars_lay.setSpacing(5)
         self.lbl_feat_placeholder = QLabel("Execute o benchmark para ver o ranking das características.")
         self.lbl_feat_placeholder.setStyleSheet("color: #64748b;")
         self.feat_bars_lay.addWidget(self.lbl_feat_placeholder)
         self.feat_bars_lay.addStretch()
+        feat_outer.addLayout(self.feat_bars_lay, stretch=1)
         bottom_row.addWidget(feat_box, stretch=1)
 
         lay.addLayout(bottom_row, stretch=1)
@@ -744,8 +845,56 @@ class EstudioPDIWindow(QMainWindow):
         self.lbl_mk.setText(f"Kernel Morfológico: {k}x{k}")
         self._agendar_recalculo()
 
+    def _ao_selecionar_preset(self, idx: int):
+        if idx < 0 or idx >= len(self._preset_keys):
+            return
+        _, chave = self._preset_keys[idx]
+        if chave is None or chave not in PRESETS_PIPELINES:
+            return
+        spec = PRESETS_PIPELINES[chave]
+        cfg = spec["cfg"]
+        exts = set(spec["extratores"])
+
+        self._carregando_preset = True
+        try:
+            self.cmb_roi.setCurrentText(cfg["modo_roi"])
+            self.sld_pad.setValue(int(cfg["padding_roi"]))
+            rpos = cfg.get("resize_pos", "nenhum")
+            if rpos == "antes_seg":
+                self.cmb_resize.setCurrentText("Antes Seg (256px)")
+            elif rpos == "apos_morf":
+                self.cmb_resize.setCurrentText("Após Morf (256px)")
+            else:
+                self.cmb_resize.setCurrentText("Sem Resize (Bruto)")
+            self.cmb_canal.setCurrentText(cfg["canal"])
+            self.sld_gamma.setValue(int(round(cfg["gamma"] * 10)))
+            self.cmb_filtro.setCurrentText(cfg["filtro"])
+            self.sld_fk.setValue(int(cfg["filtro_ksize"]))
+            self.cmb_ordem_pre.setCurrentText(
+                "Filtro → Gama" if cfg.get("ordem_preproc") == "filtro_gamma" else "Gama → Filtro"
+            )
+            self.cmb_seg.setCurrentText(cfg["metodo_seg"])
+            self.cmb_orient.setCurrentText(cfg["orientacao"])
+            self.cmb_morf.setCurrentText(cfg["morfologia"])
+            self.sld_mk.setValue(int(cfg["morf_ksize"]))
+            self.chk_region_filling.setChecked(bool(cfg.get("region_filling", False)))
+
+            self.chk_forma_inv.setChecked("forma_inv" in exts)
+            self.chk_lbp_roi.setChecked("lbp_roi" in exts)
+            self.chk_chain.setChecked("chain" in exts)
+            self.chk_lbp.setChecked("lbp" in exts)
+            self.chk_hu.setChecked("hu" in exts)
+            self.chk_har.setChecked("haralick" in exts)
+        finally:
+            self._carregando_preset = False
+        self._agendar_recalculo()
+
     def _extratores_ativos(self) -> tuple[str, ...]:
         ativos = []
+        if self.chk_forma_inv.isChecked():
+            ativos.append("forma_inv")
+        if self.chk_lbp_roi.isChecked():
+            ativos.append("lbp_roi")
         if self.chk_chain.isChecked():
             ativos.append("chain")
         if self.chk_lbp.isChecked():
@@ -754,13 +903,21 @@ class EstudioPDIWindow(QMainWindow):
             ativos.append("hu")
         if self.chk_har.isChecked():
             ativos.append("haralick")
-        return tuple(ativos) if ativos else ("chain", "lbp")
+        return tuple(ativos) if ativos else ("forma_inv", "lbp_roi")
 
     def _cfg_pipeline_atual(self) -> dict:
         fk = self.sld_fk.value()
         fk = fk if fk % 2 == 1 else fk + 1
         mk = self.sld_mk.value()
         mk = mk if mk % 2 == 1 else mk + 1
+        r_txt = self.cmb_resize.currentText()
+        if r_txt.startswith("Antes"):
+            resize_pos, resize_max = "antes_seg", 256
+        elif r_txt.startswith("Após"):
+            resize_pos, resize_max = "apos_morf", 256
+        else:
+            resize_pos, resize_max = "nenhum", None
+        ordem = "filtro_gamma" if self.cmb_ordem_pre.currentText().startswith("Filtro") else "gamma_filtro"
         return {
             "modo_roi": self.cmb_roi.currentText(),
             "padding_roi": self.sld_pad.value(),
@@ -768,19 +925,25 @@ class EstudioPDIWindow(QMainWindow):
             "gamma": self.sld_gamma.value() / 10.0,
             "filtro": self.cmb_filtro.currentText(),
             "filtro_ksize": fk,
+            "ordem_preproc": ordem,
             "metodo_seg": self.cmb_seg.currentText(),
             "orientacao": self.cmb_orient.currentText(),
             "morfologia": self.cmb_morf.currentText(),
             "morf_ksize": mk,
             "region_filling": self.chk_region_filling.isChecked(),
+            "resize_max_lado": resize_max,
+            "resize_pos": resize_pos,
         }
 
     def _agendar_recalculo(self):
+        if self._carregando_preset:
+            return
         cfg = self._cfg_pipeline_atual()
         fill_txt = "+Fill" if cfg["region_filling"] else ""
+        res_txt = f"Resize=256({cfg['resize_pos']})" if cfg["resize_max_lado"] else "Sem Resize"
         self.lbl_cfg_herdado.setText(
-            f"ROI={cfg['modo_roi']} | Canal={cfg['canal']} | γ={cfg['gamma']:.1f} | "
-            f"Filtro={cfg['filtro']}({cfg['filtro_ksize']}) | Seg={cfg['metodo_seg']} ({cfg['orientacao']}) | "
+            f"ROI={cfg['modo_roi']} | {res_txt} | Canal={cfg['canal']} | γ={cfg['gamma']:.1f} | "
+            f"Filtro={cfg['filtro']}({cfg['filtro_ksize']}) | Seg={cfg['metodo_seg']} | "
             f"Morf={cfg['morfologia']}({cfg['morf_ksize']}){fill_txt} | Features={', '.join(self._extratores_ativos())}"
         )
         if not self.timer_webcam.isActive():
@@ -889,13 +1052,34 @@ class EstudioPDIWindow(QMainWindow):
             )
             hist_bgr = cv2.cvtColor(hist_img, cv2.COLOR_RGB2BGR)
             self.lbl_insp_img.setPixmap(cv2_to_qpixmap(hist_bgr, 600, 320))
+        elif self.modo_inspetor == "geom":
+            geom_bgr, g_info, _ = gerar_visualizacao_forma_invariante(res["mask_feat"])
+            self.lbl_insp_img.setPixmap(cv2_to_qpixmap(geom_bgr, 620, 320))
+            self.lbl_math.setText(
+                f"<b>📐 Explicabilidade Geométrica (Pipeline C — Invariante à Escala e Rotação):</b><br>"
+                f"• <b>Solidez</b> = Área / Área(ConvexHull) = <b>{g_info['solidez']:.4f}</b> "
+                f"(região vermelha = concavidade; banana curva tem Solidez menor, garrafa reta tende a ~1.0).<br>"
+                f"• <b>Compacidade</b> = P² / A = <b>{g_info['compacidade']:.2f}</b> "
+                f"(círculo perfeito ≈ 12.57; quanto maior, mais alongado ou irregular é o contorno).<br>"
+                f"• <b>Aspect Ratio (minAreaRect azul)</b> = min(w,h)/max(w,h) = <b>{g_info['aspect_ratio']:.4f}</b> "
+                f"(independe do ângulo do objeto; 1.0 = quadrado, valores baixos = alongado)."
+            )
+            return
         elif self.modo_inspetor == "features":
-            mask = res["mask_final"]
-            cadeia = extrair_codigo_cadeia(mask)
-            gray_m = cv2.cvtColor(res["entrada_rf"], cv2.COLOR_BGR2GRAY)
-            lbp = extrair_lbp(gray_m, mask)
-            h_img = cv2.resize(cv2.cvtColor(cadeia["img_histograma"], cv2.COLOR_RGB2BGR), (310, 220))
-            l_img = cv2.resize(cv2.cvtColor(lbp["img_histograma"], cv2.COLOR_RGB2BGR), (310, 220))
+            ativos = self._extratores_ativos()
+            roi_f = res["roi_bgr_feat"]
+            mask_f = res["mask_feat"]
+            if "forma_inv" in ativos or "lbp_roi" in ativos:
+                _, _, h_diff_rgb = gerar_visualizacao_forma_invariante(mask_f)
+                _, lbp10_rgb = gerar_histograma_lbp_10bins(roi_f, mask_f, sem_bitwise_previo=("lbp_roi" in ativos))
+                h_img = cv2.resize(cv2.cvtColor(h_diff_rgb, cv2.COLOR_RGB2BGR), (310, 220))
+                l_img = cv2.resize(cv2.cvtColor(lbp10_rgb, cv2.COLOR_RGB2BGR), (310, 220))
+            else:
+                cadeia = extrair_codigo_cadeia(mask_f)
+                gray_m = cv2.cvtColor(cv2.bitwise_and(roi_f, roi_f, mask=mask_f), cv2.COLOR_BGR2GRAY)
+                lbp = extrair_lbp(gray_m, mask_f)
+                h_img = cv2.resize(cv2.cvtColor(cadeia["img_histograma"], cv2.COLOR_RGB2BGR), (310, 220))
+                l_img = cv2.resize(cv2.cvtColor(lbp["img_histograma"], cv2.COLOR_RGB2BGR), (310, 220))
             combo = np.hstack([h_img, l_img])
             self.lbl_insp_img.setPixmap(cv2_to_qpixmap(combo, 640, 300))
         else:
@@ -958,15 +1142,16 @@ class EstudioPDIWindow(QMainWindow):
             return
 
         ativos = self._extratores_ativos()
-        x = extrair_vetor_caracteristicas(self.img_bgr_atual, mask, extratores=ativos).reshape(1, -1)
-        if x.shape[1] != self.rf_modelo.n_features_in_:
+        x = extrair_vetor_caracteristicas(res["roi_bgr_feat"], res["mask_feat"], extratores=ativos).reshape(1, -1)
+        n_esperado = getattr(self.rf_modelo, "n_features_in_", None)
+        if n_esperado is not None and x.shape[1] != n_esperado:
             self.lbl_pred_titulo.setText("⚠️ Re-treine para estes extratores")
             self.bar_garrafa.setValue(0)
             self.bar_banana.setValue(0)
             self.txt_rastreio.setPlainText(
                 f"Os extratores marcados ({', '.join(ativos)}) geram {x.shape[1]} features,\n"
-                f"mas o modelo salvo espera {self.rf_modelo.n_features_in_}.\n"
-                "Clique em '🧠 Treinar Random Forest' na barra superior."
+                f"mas o modelo salvo espera {n_esperado}.\n"
+                "Clique em '🧠 Treinar Modelo Atual' na barra superior."
             )
             return
 
@@ -1011,39 +1196,79 @@ class EstudioPDIWindow(QMainWindow):
     # =========================================================================
     def _treinar_rf_ui(self):
         ativos = self._extratores_ativos()
-        npz = DATASET_DIR / "features_xy.npz"
+        cfg = self._cfg_pipeline_atual()
+        tipo_modelo = "svm" if self.cmb_modelo_topo.currentIndex() == 1 else "rf"
+        nome_mod = "SVM (RBF)" if tipo_modelo == "svm" else "Random Forest"
+
         self.btn_treinar.setEnabled(False)
-        self.btn_treinar.setText("⏳ Treinando...")
+        self.btn_treinar.setText(f"⏳ Treinando {nome_mod}...")
         QApplication.processEvents()
         try:
-            gerar_xy(npz, extratores=ativos)
-            self.rf_modelo, y_true, y_pred = treinar(npz)
-            acc = float((y_true == y_pred).mean()) * 100.0
+            dados = extrair_dataset_pipeline(cfg_pipeline=cfg, extratores=ativos)
+            if "erro" in dados:
+                raise RuntimeError(dados["erro"])
+
+            X_pipe, y_arr = dados["X_pipe"], dados["y"]
+            res_cv = avaliar_modelo_cv(
+                X_gt_arr=dados["X_gt"],
+                X_pipe_arr=X_pipe,
+                y_arr=y_arr,
+                extratores=ativos,
+                modo_experimento="pipeline_para_pipeline",
+                tipo_modelo=tipo_modelo,
+            )
+
+            if tipo_modelo == "svm":
+                clf_final = Pipeline([
+                    ("scaler", StandardScaler()),
+                    ("svm", CalibratedClassifierCV(SVC(kernel="rbf", class_weight="balanced", random_state=42), cv=3)),
+                ])
+            else:
+                clf_final = _criar_classificador("rf")
+            clf_final.fit(X_pipe, y_arr)
+
+            pacote = {
+                "modelo": clf_final,
+                "tipo_modelo": tipo_modelo,
+                "extratores": ativos,
+                "cfg": cfg,
+            }
+            with open(DATASET_DIR / "modelo_pdi.pkl", "wb") as f:
+                pickle.dump(pacote, f)
+
+            self.rf_modelo = clf_final
+            self.modelo_meta = pacote
             QMessageBox.information(
                 self,
                 "Treino Concluído",
-                f"Random Forest treinado com ({', '.join(ativos)}) em {len(y_true)} amostras!\nAcurácia K-Fold (GT): {acc:.2f}%",
+                f"{nome_mod} treinado no pipeline atual ({', '.join(ativos)}) em {len(y_arr)} amostras!\n"
+                f"Regime: Pipeline → Pipeline (5-Fold)\n"
+                f"Acurácia: {res_cv['acc_mean']*100:.2f} ± {res_cv['acc_std']*100:.2f}%\n"
+                f"F1-Macro: {res_cv['f1_mean']*100:.2f} ± {res_cv['f1_std']*100:.2f}%",
             )
             self._executar_e_renderizar()
         except Exception as exc:
             QMessageBox.critical(self, "Erro no Treino", str(exc))
         finally:
             self.btn_treinar.setEnabled(True)
-            self.btn_treinar.setText("🧠 Treinar Random Forest")
+            self.btn_treinar.setText("🧠 Treinar Modelo Atual")
 
     def _rodar_benchmark(self):
         mapa_exp = {
-            0: "gt_para_pipeline",
-            1: "gt_para_gt",
-            2: "grabcut_para_pipeline",
+            0: "pipeline_para_pipeline",
+            1: "gt_mais_pipeline_para_pipeline",
+            2: "gt_para_pipeline",
+            3: "gt_para_gt",
+            4: "grabcut_para_pipeline",
         }
-        modo = mapa_exp.get(self.cmb_exp.currentIndex(), "gt_para_pipeline")
+        modo = mapa_exp.get(self.cmb_exp.currentIndex(), "pipeline_para_pipeline")
+        tipo_modelo = "svm" if self.cmb_modelo_bench.currentIndex() == 1 else "rf"
         cfg = self._cfg_pipeline_atual()
         ativos = self._extratores_ativos()
 
         self.btn_bench.setEnabled(False)
         self.btn_bench.setText("⏳ Avaliando dataset...")
-        self._worker_bench = BenchmarkWorker(cfg, ativos, modo)
+        self._worker_bench = BenchmarkWorker(cfg, ativos, modo, tipo_modelo)
         self._worker_bench.concluido.connect(self._exibir_resultado_benchmark)
         self._worker_bench.start()
 
@@ -1057,8 +1282,8 @@ class EstudioPDIWindow(QMainWindow):
 
         self.kpi_widgets["iou"].setText(f"{res['iou_medio']:.4f}")
         self.kpi_widgets["dice"].setText(f"{res['dice_medio']:.4f}")
-        self.kpi_widgets["acc"].setText(f"{res['acuracia']*100:.2f}%")
-        self.kpi_widgets["f1"].setText(f"{res['f1_macro']*100:.2f}%")
+        self.kpi_widgets["acc"].setText(f"{res['acc_mean']*100:.2f} ± {res['acc_std']*100:.2f}%")
+        self.kpi_widgets["f1"].setText(f"{res['f1_mean']*100:.2f} ± {res['f1_std']*100:.2f}%")
 
         cm = res["matriz_confusao"]
         for (ri, ci), (lbl, legenda) in self.cm_cells.items():
@@ -1066,9 +1291,10 @@ class EstudioPDIWindow(QMainWindow):
 
         acertos = int(cm[0, 0] + cm[1, 1])
         erros = int(cm[0, 1] + cm[1, 0])
+        nome_mod = "SVM RBF" if res.get("tipo_modelo") == "svm" else "Random Forest"
         self.lbl_cm_resumo.setText(
-            f"Total: {res['n_amostras']} imagens ({res['n_garrafas']} Garrafas, {res['n_bananas']} Bananas) — "
-            f"{acertos} acertos na diagonal principal e {erros} erros fora dela."
+            f"{nome_mod} | {res['n_amostras']} imgs ({res['n_garrafas']} Garrafas, {res['n_bananas']} Bananas) | "
+            f"{acertos} acertos, {erros} erros | {res.get('tempo_medio_ms', 0.0):.1f} ms/img"
         )
 
         # Preenche lista clicável de erros (ordenados do pior IoU para o maior)
@@ -1084,21 +1310,38 @@ class EstudioPDIWindow(QMainWindow):
                 item.setData(Qt.ItemDataRole.UserRole, e["caminho"])
                 self.lst_erros.addItem(item)
 
-        # Limpa barras antigas e renderiza Top 10 Features
+        # Limpa barras antigas e renderiza Peso Forma vs Textura + Top 10 Features
         while self.feat_bars_lay.count():
             item = self.feat_bars_lay.takeAt(0)
             w = item.widget()
             if w is not None:
                 w.deleteLater()
 
-        top10 = res["importancias"][:10]
+        top10 = res.get("importancias", [])[:10]
+        if not top10:
+            self.lbl_forma_tex.setText("SVM RBF (kernel não-linear) não possui feature_importances_ nativo.")
+            self.bar_forma_tex.setValue(0)
+            self.bar_forma_tex.setFormat("N/A (use Random Forest para ver pesos)")
+            lbl_info = QLabel("Selecione 'Random Forest' para visualizar o ranking de importância e Forma vs. Textura.")
+            lbl_info.setWordWrap(True)
+            lbl_info.setStyleSheet("color: #64748b;")
+            self.feat_bars_lay.addWidget(lbl_info)
+            self.feat_bars_lay.addStretch()
+            return
+
+        pf = res.get("peso_forma", 0.0) * 100.0
+        pt = res.get("peso_textura", 0.0) * 100.0
+        self.lbl_forma_tex.setText(f"📐 Forma: {pf:.1f}%   |   🧵 Textura: {pt:.1f}%")
+        self.bar_forma_tex.setValue(int(round(pf)))
+        self.bar_forma_tex.setFormat(f"Forma {pf:.1f}%  /  Textura {pt:.1f}%")
+
         max_imp = max((v for _, v in top10), default=1.0) or 1.0
         for nome, val in top10:
             row = QWidget()
             rl = QHBoxLayout(row)
             rl.setContentsMargins(0, 2, 0, 2)
             lbl_n = QLabel(nome)
-            lbl_n.setFixedWidth(120)
+            lbl_n.setFixedWidth(135)
             lbl_n.setStyleSheet("font-weight: 700; color: #334155;")
             bar = QProgressBar()
             bar.setRange(0, 1000)
