@@ -1,16 +1,40 @@
 import json
 import logging
 import shutil
-import threading
-import tkinter as tk
-from tkinter import ttk, messagebox
+import subprocess
+import sys
 from pathlib import Path
 
 import cv2
 import numpy as np
-from PIL import Image, ImageTk
+from PySide6.QtCore import QPoint, QThread, Qt, Signal
+from PySide6.QtGui import QColor, QFont, QImage, QKeySequence, QPainter, QPixmap, QShortcut
+from PySide6.QtWidgets import (
+    QApplication,
+    QComboBox,
+    QFrame,
+    QHBoxLayout,
+    QLabel,
+    QLineEdit,
+    QMainWindow,
+    QMessageBox,
+    QProgressBar,
+    QPushButton,
+    QSlider,
+    QSizePolicy,
+    QVBoxLayout,
+    QWidget,
+)
 
-from download_datasets import VALID_EXTS, compute_dhash, download_batch, generate_catalog
+from download_datasets import (
+    VALID_EXTS,
+    compute_dhash,
+    compute_md5,
+    deduplicate_all,
+    download_batch,
+    generate_catalog,
+    record_rejected_hash,
+)
 
 
 STAGING_DIR = Path("dataset_staging")
@@ -26,8 +50,67 @@ CLASS_TO_LABEL = {
 TARGET_MAP = {
     "Ambas": "ambas",
     "Só Bananas": "organico",
+    "Só Cascas (Banana)": "cascas",
     "Só Garrafas": "reciclavel",
 }
+
+
+UNLABELED_LIST_FILE = DATASET_DIR / "nao_rotuladas.txt"
+
+
+def export_unlabeled_list() -> tuple[Path, dict[str, list[str]]]:
+    """Gera dataset/nao_rotuladas.txt com todas as imagens sem máscara para rotulação manual."""
+    unlabeled: dict[str, list[str]] = {"organico": [], "reciclavel": []}
+    for cls_name in ("organico", "reciclavel"):
+        img_dir = DATASET_DIR / cls_name
+        mask_dir = MASKS_DIR / cls_name
+        if not img_dir.exists():
+            continue
+        for p in sorted(img_dir.iterdir()):
+            if p.is_file() and p.suffix.lower() in VALID_EXTS:
+                if not (mask_dir / f"{p.stem}.png").exists():
+                    unlabeled[cls_name].append(f"{cls_name}/{p.name}")
+
+    lines = [
+        "# Fotos aprovadas sem máscara (rotular manualmente depois)",
+        f"# Total: {len(unlabeled['organico']) + len(unlabeled['reciclavel'])} "
+        f"(organico={len(unlabeled['organico'])}, reciclavel={len(unlabeled['reciclavel'])})",
+        "",
+    ]
+    for cls_name in ("organico", "reciclavel"):
+        if unlabeled[cls_name]:
+            lines.append(f"## {cls_name} ({len(unlabeled[cls_name])})")
+            lines.extend(unlabeled[cls_name])
+            lines.append("")
+
+    UNLABELED_LIST_FILE.write_text("\n".join(lines), encoding="utf-8")
+    return UNLABELED_LIST_FILE, unlabeled
+
+
+def get_dataset_balance() -> dict[str, tuple[int, int, int]]:
+    """Retorna {classe: (com_mascara, total_imagens, na_fila_staging)}."""
+    stats: dict[str, tuple[int, int, int]] = {}
+    for cls_name in ("organico", "reciclavel"):
+        img_dir = DATASET_DIR / cls_name
+        mask_dir = MASKS_DIR / cls_name
+        stg_dir = STAGING_DIR / cls_name
+        total_imgs = (
+            sum(1 for p in img_dir.iterdir() if p.is_file() and p.suffix.lower() in VALID_EXTS)
+            if img_dir.exists()
+            else 0
+        )
+        total_masks = (
+            sum(1 for p in mask_dir.iterdir() if p.is_file() and p.suffix.lower() == ".png")
+            if mask_dir.exists()
+            else 0
+        )
+        total_stg = (
+            sum(1 for p in stg_dir.iterdir() if p.is_file() and p.suffix.lower() in VALID_EXTS)
+            if stg_dir.exists()
+            else 0
+        )
+        stats[cls_name] = (total_masks, total_imgs, total_stg)
+    return stats
 
 
 def get_next_index(cls_dir: Path) -> int:
@@ -99,42 +182,177 @@ def save_labelme_json(
     json_path.write_text(json.dumps(data, indent=2), encoding="utf-8")
 
 
-class TinderRotuladorApp:
-    def __init__(self, root: tk.Tk):
-        self.root = root
-        self.root.title("Dataset Studio: Download + Tinder + Auto-Rotulação")
-        self.root.geometry("960x780")
-        self.root.configure(bg="#1e1e1e")
+class DownloadWorker(QThread):
+    progress = Signal(str)
+    finished_ok = Signal(int, int)
+    failed = Signal(str)
+
+    def __init__(self, target: str, custom_query: str, samples_per_query: int):
+        super().__init__()
+        self.target = target
+        self.custom_query = custom_query
+        self.samples_per_query = samples_per_query
+
+    def run(self):
+        class QtLogHandler(logging.Handler):
+            def __init__(self, emit_fn):
+                super().__init__()
+                self.emit_fn = emit_fn
+
+            def emit(self, record):
+                msg = self.format(record)
+                if "Response status code" in msg or "timed out" in msg or "ERROR" in msg:
+                    short = msg.split(" - ")[-1][:100]
+                    self.emit_fn(f"[!] {short}")
+
+        handler = QtLogHandler(self.progress.emit)
+        dl_logger = logging.getLogger("downloader")
+        dl_logger.addHandler(handler)
+        try:
+            org_kept, rec_kept = download_batch(
+                target=self.target,
+                custom_query=self.custom_query,
+                samples_per_query=self.samples_per_query,
+                progress_cb=self.progress.emit,
+            )
+            self.finished_ok.emit(org_kept, rec_kept)
+        except Exception as exc:
+            self.failed.emit(str(exc))
+        finally:
+            dl_logger.removeHandler(handler)
+
+
+class SwipeImageCard(QWidget):
+    """Área de imagem grande com gesto de arrastar (touch/mouse) para aprovar ou rejeitar."""
+
+    swiped_right = Signal()
+    swiped_left = Signal()
+
+    SWIPE_THRESHOLD = 110
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
+        self.setMinimumHeight(320)
+        self._pixmap: QPixmap | None = None
+        self._empty_text = "Nenhuma imagem na fila.\nToque em '⬇ Baixar' acima para buscar novas imagens!"
+        self._dragging = False
+        self._start_pos = QPoint()
+        self._drag_dx = 0
+
+    def set_image_bgr(self, img_bgr: np.ndarray | None):
+        self._drag_dx = 0
+        if img_bgr is None:
+            self._pixmap = None
+        else:
+            rgb = cv2.cvtColor(img_bgr, cv2.COLOR_BGR2RGB)
+            h, w, ch = rgb.shape
+            qimg = QImage(rgb.data, w, h, ch * w, QImage.Format_RGB888).copy()
+            self._pixmap = QPixmap.fromImage(qimg)
+        self.update()
+
+    def mousePressEvent(self, event):
+        if event.button() == Qt.LeftButton and self._pixmap is not None:
+            self._dragging = True
+            self._start_pos = event.position().toPoint()
+            self._drag_dx = 0
+
+    def mouseMoveEvent(self, event):
+        if self._dragging:
+            self._drag_dx = event.position().toPoint().x() - self._start_pos.x()
+            self.update()
+
+    def mouseReleaseEvent(self, event):
+        if not self._dragging:
+            return
+        self._dragging = False
+        dx = self._drag_dx
+        self._drag_dx = 0
+        self.update()
+        if dx >= self.SWIPE_THRESHOLD:
+            self.swiped_right.emit()
+        elif dx <= -self.SWIPE_THRESHOLD:
+            self.swiped_left.emit()
+
+    def paintEvent(self, event):
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.Antialiasing)
+        painter.setRenderHint(QPainter.SmoothPixmapTransform)
+
+        rect = self.rect().adjusted(6, 6, -6, -6)
+        painter.setBrush(QColor("#141414"))
+        painter.setPen(QColor("#2c2c2c"))
+        painter.drawRoundedRect(rect, 18, 18)
+
+        if self._pixmap is None:
+            painter.setPen(QColor("#81c784"))
+            painter.setFont(QFont("Segoe UI", 16, QFont.Bold))
+            painter.drawText(rect, Qt.AlignCenter | Qt.TextWordWrap, self._empty_text)
+            return
+
+        inner = rect.adjusted(14, 14, -14, -14)
+        scaled = self._pixmap.scaled(inner.size(), Qt.KeepAspectRatio, Qt.SmoothTransformation)
+        x = inner.x() + (inner.width() - scaled.width()) // 2 + int(self._drag_dx * 0.45)
+        y = inner.y() + (inner.height() - scaled.height()) // 2
+        painter.drawPixmap(x, y, scaled)
+
+        # Indicador visual de swipe
+        if abs(self._drag_dx) > 25:
+            alpha = min(220, int(abs(self._drag_dx) * 1.6))
+            if self._drag_dx > 0:
+                badge_color = QColor(46, 125, 50, alpha)
+                label = "✓ APROVAR"
+            else:
+                badge_color = QColor(198, 40, 40, alpha)
+                label = "✕ REJEITAR"
+            painter.setBrush(badge_color)
+            painter.setPen(Qt.NoPen)
+            badge_w, badge_h = 260, 74
+            bx = rect.center().x() - badge_w // 2
+            by = rect.center().y() - badge_h // 2
+            painter.drawRoundedRect(bx, by, badge_w, badge_h, 16, 16)
+            painter.setPen(QColor("#ffffff"))
+            painter.setFont(QFont("Segoe UI", 18, QFont.Bold))
+            painter.drawText(bx, by, badge_w, badge_h, Qt.AlignCenter, label)
+
+
+class TinderRotuladorWindow(QMainWindow):
+    def __init__(self):
+        super().__init__()
+        self.setWindowTitle("Dataset Studio Touch — Bananas & Garrafas")
+        self.resize(1280, 820)
 
         self.queue: list[tuple[Path, str]] = []
         self.history: list[dict] = []
         self.current_img_bgr: np.ndarray | None = None
         self.current_points: list[list[float]] = []
         self.current_mask: np.ndarray | None = None
-        self.photo_ref = None
-        self.is_downloading = False
+        self.download_worker: DownloadWorker | None = None
+        self.qty_value = 10
 
         self._cleanup_undo_files()
         self._load_queue()
         self._build_ui()
-        self._bind_keys()
-        self.root.protocol("WM_DELETE_WINDOW", self._on_close)
+        self._apply_touch_styles()
+        self._bind_shortcuts()
+        self._update_balance_bar()
 
         if self.queue:
             self._show_current()
         else:
             self._show_empty()
+            self.drawer.setVisible(True)
 
     def _cleanup_undo_files(self):
-        """Remove arquivos temporários .undo_* deixados em dataset_staging."""
         if STAGING_DIR.exists():
             for p in STAGING_DIR.glob(".undo_*"):
                 if p.is_file():
                     p.unlink(missing_ok=True)
 
-    def _on_close(self):
+    def closeEvent(self, event):
         self._cleanup_undo_files()
-        self.root.destroy()
+        export_unlabeled_list()
+        super().closeEvent(event)
 
     def _load_queue(self):
         existing_paths = {p for p, _ in self.queue}
@@ -146,290 +364,392 @@ class TinderRotuladorApp:
                         self.queue.append((p, cls_name))
 
     def _build_ui(self):
-        # Barra de Download Integrada
-        dl_frame = tk.Frame(self.root, bg="#252526", bd=1, relief=tk.SOLID)
-        dl_frame.pack(fill=tk.X, padx=16, pady=(12, 6))
+        central = QWidget()
+        self.setCentralWidget(central)
+        root_layout = QVBoxLayout(central)
+        root_layout.setContentsMargins(16, 12, 16, 14)
+        root_layout.setSpacing(10)
 
-        tk.Label(dl_frame, text="Baixar:", fg="#cccccc", bg="#252526", font=("Segoe UI", 10, "bold")).pack(
-            side=tk.LEFT, padx=(10, 4), pady=8
+        # 1. Barra Superior (Equilíbrio + Ações de Download)
+        top_bar = QHBoxLayout()
+        top_bar.setSpacing(10)
+
+        self.lbl_balance = QLabel("")
+        self.lbl_balance.setObjectName("balancePill")
+        self.lbl_balance.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Preferred)
+        top_bar.addWidget(self.lbl_balance)
+
+        self.btn_labelme = QPushButton("🏷 Labelme")
+        self.btn_labelme.setObjectName("btnPurple")
+        self.btn_labelme.setMinimumHeight(52)
+        self.btn_labelme.clicked.connect(self.open_labelme)
+        top_bar.addWidget(self.btn_labelme)
+
+        self.btn_dedup = QPushButton("🧹 Limpar Repetidas")
+        self.btn_dedup.setObjectName("btnNeutral")
+        self.btn_dedup.setMinimumHeight(52)
+        self.btn_dedup.clicked.connect(self.deduplicate_now)
+        top_bar.addWidget(self.btn_dedup)
+
+        self.btn_balance = QPushButton("⚖ Equilibrar")
+        self.btn_balance.setObjectName("btnBalance")
+        self.btn_balance.setMinimumHeight(52)
+        self.btn_balance.clicked.connect(self.start_balance_download)
+        top_bar.addWidget(self.btn_balance)
+
+        self.btn_toggle_dl = QPushButton("⬇ Baixar")
+        self.btn_toggle_dl.setObjectName("btnPrimary")
+        self.btn_toggle_dl.setMinimumHeight(52)
+        self.btn_toggle_dl.setCheckable(True)
+        self.btn_toggle_dl.clicked.connect(lambda checked: self.drawer.setVisible(checked))
+        top_bar.addWidget(self.btn_toggle_dl)
+
+        root_layout.addLayout(top_bar)
+
+        # 2. Gaveta Retrátil de Download (touch-friendly)
+        self.drawer = QFrame()
+        self.drawer.setObjectName("drawerFrame")
+        self.drawer.setVisible(False)
+        drawer_layout = QVBoxLayout(self.drawer)
+        drawer_layout.setContentsMargins(14, 12, 14, 12)
+        drawer_layout.setSpacing(10)
+
+        row_dl = QHBoxLayout()
+        row_dl.setSpacing(10)
+
+        self.combo_target = QComboBox()
+        self.combo_target.addItems(list(TARGET_MAP.keys()))
+        self.combo_target.setMinimumHeight(50)
+        self.combo_target.setMinimumWidth(220)
+        row_dl.addWidget(self.combo_target)
+
+        self.entry_query = QLineEdit()
+        self.entry_query.setPlaceholderText("Busca opcional (ex: banana peel)...")
+        self.entry_query.setMinimumHeight(50)
+        row_dl.addWidget(self.entry_query, 1)
+
+        btn_qty_minus = QPushButton("−")
+        btn_qty_minus.setObjectName("btnStep")
+        btn_qty_minus.setFixedSize(50, 50)
+        btn_qty_minus.clicked.connect(lambda: self._step_qty(-5))
+        row_dl.addWidget(btn_qty_minus)
+
+        self.lbl_qty = QLabel(f"{self.qty_value}/busca")
+        self.lbl_qty.setAlignment(Qt.AlignCenter)
+        self.lbl_qty.setMinimumWidth(90)
+        self.lbl_qty.setStyleSheet("font-size: 15px; font-weight: bold; color: #ffffff;")
+        row_dl.addWidget(self.lbl_qty)
+
+        btn_qty_plus = QPushButton("+")
+        btn_qty_plus.setObjectName("btnStep")
+        btn_qty_plus.setFixedSize(50, 50)
+        btn_qty_plus.clicked.connect(lambda: self._step_qty(5))
+        row_dl.addWidget(btn_qty_plus)
+
+        self.btn_start_dl = QPushButton("Iniciar Download")
+        self.btn_start_dl.setObjectName("btnPrimary")
+        self.btn_start_dl.setMinimumHeight(50)
+        self.btn_start_dl.clicked.connect(self.start_download)
+        row_dl.addWidget(self.btn_start_dl)
+
+        drawer_layout.addLayout(row_dl)
+
+        row_prog = QHBoxLayout()
+        self.lbl_dl_status = QLabel("Pronto para baixar.")
+        self.lbl_dl_status.setStyleSheet("color: #90caf9; font-size: 13px;")
+        row_prog.addWidget(self.lbl_dl_status, 1)
+
+        self.progress = QProgressBar()
+        self.progress.setRange(0, 0)
+        self.progress.setVisible(False)
+        self.progress.setFixedWidth(220)
+        self.progress.setFixedHeight(14)
+        row_prog.addWidget(self.progress)
+        drawer_layout.addLayout(row_prog)
+
+        root_layout.addWidget(self.drawer)
+
+        # 3. Barra de Status da Imagem Atual + Botão de Classe Tappable
+        info_bar = QHBoxLayout()
+        info_bar.setSpacing(10)
+
+        self.lbl_status = QLabel("")
+        self.lbl_status.setStyleSheet("font-size: 15px; font-weight: bold; color: #e0e0e0;")
+        info_bar.addWidget(self.lbl_status)
+
+        info_bar.addStretch()
+
+        self.btn_class_pill = QPushButton("")
+        self.btn_class_pill.setObjectName("classPill")
+        self.btn_class_pill.setMinimumHeight(44)
+        self.btn_class_pill.clicked.connect(self.toggle_class)
+        info_bar.addWidget(self.btn_class_pill)
+
+        root_layout.addLayout(info_bar)
+
+        # 4. Card Principal com Swipe
+        self.card = SwipeImageCard()
+        self.card.swiped_right.connect(lambda: self.approve_current(with_label=True))
+        self.card.swiped_left.connect(self.reject_current)
+        root_layout.addWidget(self.card, 1)
+
+        # 5. Controles Inferiores 100% Touch
+        controls = QFrame()
+        controls.setObjectName("controlsFrame")
+        ctrl_layout = QVBoxLayout(controls)
+        ctrl_layout.setContentsMargins(14, 12, 14, 12)
+        ctrl_layout.setSpacing(12)
+
+        # Linha do Threshold com botões -/+ grandes
+        thresh_row = QHBoxLayout()
+        thresh_row.setSpacing(10)
+
+        lbl_th_title = QLabel("Contorno:")
+        lbl_th_title.setStyleSheet("font-size: 15px; font-weight: bold; color: #cccccc;")
+        thresh_row.addWidget(lbl_th_title)
+
+        btn_th_minus = QPushButton("−")
+        btn_th_minus.setObjectName("btnStep")
+        btn_th_minus.setFixedSize(52, 52)
+        btn_th_minus.clicked.connect(lambda: self.slider_thresh.setValue(max(5, self.slider_thresh.value() - 3)))
+        thresh_row.addWidget(btn_th_minus)
+
+        self.slider_thresh = QSlider(Qt.Horizontal)
+        self.slider_thresh.setRange(5, 100)
+        self.slider_thresh.setValue(25)
+        self.slider_thresh.setMinimumHeight(46)
+        self.slider_thresh.valueChanged.connect(self._on_thresh_change)
+        thresh_row.addWidget(self.slider_thresh, 1)
+
+        btn_th_plus = QPushButton("+")
+        btn_th_plus.setObjectName("btnStep")
+        btn_th_plus.setFixedSize(52, 52)
+        btn_th_plus.clicked.connect(lambda: self.slider_thresh.setValue(min(100, self.slider_thresh.value() + 3)))
+        thresh_row.addWidget(btn_th_plus)
+
+        self.lbl_thresh = QLabel("25")
+        self.lbl_thresh.setAlignment(Qt.AlignCenter)
+        self.lbl_thresh.setFixedWidth(48)
+        self.lbl_thresh.setStyleSheet("font-size: 18px; font-weight: bold; color: #ffffff;")
+        thresh_row.addWidget(self.lbl_thresh)
+
+        ctrl_layout.addLayout(thresh_row)
+
+        # Linha dos Botões Principais (grandes, fáceis de tocar)
+        btn_row = QHBoxLayout()
+        btn_row.setSpacing(10)
+
+        self.btn_reject = QPushButton("✕  Rejeitar")
+        self.btn_reject.setObjectName("btnReject")
+        self.btn_reject.setMinimumHeight(68)
+        self.btn_reject.clicked.connect(self.reject_current)
+        btn_row.addWidget(self.btn_reject, 2)
+
+        self.btn_undo = QPushButton("↩  Desfazer")
+        self.btn_undo.setObjectName("btnNeutral")
+        self.btn_undo.setMinimumHeight(68)
+        self.btn_undo.clicked.connect(self.undo_last)
+        btn_row.addWidget(self.btn_undo, 1)
+
+        self.btn_swap = QPushButton("⇄  Trocar Classe")
+        self.btn_swap.setObjectName("btnPurple")
+        self.btn_swap.setMinimumHeight(68)
+        self.btn_swap.clicked.connect(self.toggle_class)
+        btn_row.addWidget(self.btn_swap, 1)
+
+        self.btn_no_label = QPushButton("Sem Rótulo")
+        self.btn_no_label.setObjectName("btnOrange")
+        self.btn_no_label.setMinimumHeight(68)
+        self.btn_no_label.clicked.connect(lambda: self.approve_current(with_label=False))
+        btn_row.addWidget(self.btn_no_label, 1)
+
+        self.btn_approve = QPushButton("✓  Aprovar + Rotular")
+        self.btn_approve.setObjectName("btnApprove")
+        self.btn_approve.setMinimumHeight(68)
+        self.btn_approve.clicked.connect(lambda: self.approve_current(with_label=True))
+        btn_row.addWidget(self.btn_approve, 2)
+
+        ctrl_layout.addLayout(btn_row)
+        root_layout.addWidget(controls)
+
+    def _apply_touch_styles(self):
+        self.setStyleSheet("""
+            QMainWindow, QWidget {
+                background-color: #121212;
+                color: #f5f5f5;
+                font-family: "Segoe UI", sans-serif;
+            }
+            #balancePill {
+                background-color: #1e2228;
+                border: 1px solid #30363d;
+                border-radius: 12px;
+                padding: 10px 14px;
+                font-size: 14px;
+                font-weight: bold;
+            }
+            #drawerFrame, #controlsFrame {
+                background-color: #1e1e1e;
+                border: 1px solid #2e2e2e;
+                border-radius: 14px;
+            }
+            QComboBox, QLineEdit {
+                background-color: #2b2b2b;
+                border: 1px solid #444444;
+                border-radius: 10px;
+                padding: 6px 12px;
+                font-size: 15px;
+                color: #ffffff;
+            }
+            QPushButton {
+                border: none;
+                border-radius: 12px;
+                font-size: 16px;
+                font-weight: bold;
+                padding: 8px 14px;
+                color: #ffffff;
+            }
+            QPushButton:disabled {
+                opacity: 0.45;
+            }
+            #btnPrimary { background-color: #1565c0; }
+            #btnPrimary:pressed { background-color: #0d47a1; }
+            #btnBalance { background-color: #00695c; }
+            #btnBalance:pressed { background-color: #004d40; }
+            #btnStep { background-color: #37474f; font-size: 22px; }
+            #btnStep:pressed { background-color: #263238; }
+            #classPill {
+                background-color: #3a2b00;
+                border: 2px solid #ffd54f;
+                color: #ffd54f;
+                border-radius: 12px;
+                padding: 6px 16px;
+                font-size: 15px;
+            }
+            #btnReject { background-color: #c62828; font-size: 17px; }
+            #btnReject:pressed { background-color: #8e0000; }
+            #btnNeutral { background-color: #455a64; }
+            #btnNeutral:pressed { background-color: #263238; }
+            #btnPurple { background-color: #6a1b9a; }
+            #btnPurple:pressed { background-color: #4a148c; }
+            #btnOrange { background-color: #ef6c00; }
+            #btnOrange:pressed { background-color: #e65100; }
+            #btnApprove { background-color: #2e7d32; font-size: 17px; }
+            #btnApprove:pressed { background-color: #1b5e20; }
+
+            QSlider::groove:horizontal {
+                height: 12px;
+                background: #333333;
+                border-radius: 6px;
+            }
+            QSlider::sub-page:horizontal {
+                background: #42a5f5;
+                border-radius: 6px;
+            }
+            QSlider::handle:horizontal {
+                background: #ffffff;
+                border: 3px solid #42a5f5;
+                width: 34px;
+                height: 34px;
+                margin: -13px 0;
+                border-radius: 19px;
+            }
+        """)
+
+    def _bind_shortcuts(self):
+        QShortcut(QKeySequence(Qt.Key_Left), self, self.reject_current)
+        QShortcut(QKeySequence(Qt.Key_Right), self, lambda: self.approve_current(with_label=True))
+        QShortcut(QKeySequence("z"), self, self.undo_last)
+        QShortcut(QKeySequence("c"), self, self.toggle_class)
+        QShortcut(QKeySequence("s"), self, lambda: self.approve_current(with_label=False))
+
+    def _step_qty(self, delta: int):
+        self.qty_value = max(5, min(50, self.qty_value + delta))
+        self.lbl_qty.setText(f"{self.qty_value}/busca")
+
+    def _update_balance_bar(self):
+        stats = get_dataset_balance()
+        org_m, org_t, org_s = stats["organico"]
+        rec_m, rec_t, rec_s = stats["reciclavel"]
+        org_sem = max(0, org_t - org_m)
+        rec_sem = max(0, rec_t - rec_m)
+        diff = org_m - rec_m
+        if diff > 0:
+            bal_txt = f"P/ igualar: +{diff} Garrafas"
+            color = "#ffb74d"
+        elif diff < 0:
+            bal_txt = f"P/ igualar: +{-diff} Bananas"
+            color = "#ffb74d"
+        else:
+            bal_txt = "Dataset equilibrado!"
+            color = "#81c784"
+        self.lbl_balance.setText(
+            f"Bananas: {org_m} rot. ({org_sem} sem másc. | {org_s} na fila)   •   "
+            f"Garrafas: {rec_m} rot. ({rec_sem} sem másc. | {rec_s} na fila)   •   {bal_txt}"
         )
+        self.lbl_balance.setStyleSheet(f"color: {color};")
 
-        self.target_var = tk.StringVar(value="Ambas")
-        self.combo_target = ttk.Combobox(
-            dl_frame,
-            textvariable=self.target_var,
-            values=list(TARGET_MAP.keys()),
-            state="readonly",
-            width=13,
-        )
-        self.combo_target.pack(side=tk.LEFT, padx=4, pady=8)
-
-        tk.Label(dl_frame, text="Busca (opcional):", fg="#cccccc", bg="#252526", font=("Segoe UI", 10)).pack(
-            side=tk.LEFT, padx=(10, 4), pady=8
-        )
-
-        self.entry_query = tk.Entry(dl_frame, bg="#3c3c3c", fg="#ffffff", insertbackground="#ffffff", width=28)
-        self.entry_query.pack(side=tk.LEFT, padx=4, pady=8, fill=tk.X, expand=True)
-
-        self.btn_download = tk.Button(
-            dl_frame,
-            text="⬇ Baixar mais",
-            command=self.start_download,
-            bg="#1565c0",
-            fg="white",
-            font=("Segoe UI", 10, "bold"),
-            padx=12,
-            pady=4,
-            relief=tk.FLAT,
-        )
-        self.btn_download.pack(side=tk.LEFT, padx=(6, 6), pady=8)
-
-        tk.Label(dl_frame, text="Qtd/busca:", fg="#cccccc", bg="#252526", font=("Segoe UI", 9)).pack(
-            side=tk.LEFT, padx=(4, 2), pady=8
-        )
-        self.qty_var = tk.IntVar(value=10)
-        self.spin_qty = tk.Spinbox(
-            dl_frame,
-            from_=1,
-            to=50,
-            textvariable=self.qty_var,
-            width=4,
-            bg="#3c3c3c",
-            fg="#ffffff",
-            buttonbackground="#555555",
-        )
-        self.spin_qty.pack(side=tk.LEFT, padx=(0, 8), pady=8)
-
-        self.progress = ttk.Progressbar(dl_frame, mode="indeterminate", length=110)
-        self.progress.pack(side=tk.RIGHT, padx=(4, 10), pady=8)
-
-        self.lbl_dl_status = tk.Label(dl_frame, text="", fg="#64b5f6", bg="#252526", font=("Segoe UI", 9))
-        self.lbl_dl_status.pack(side=tk.RIGHT, padx=6)
-
-        # Painel compacto de log de download
-        self.log_text = tk.Text(
-            self.root,
-            height=4,
-            bg="#141414",
-            fg="#90caf9",
-            font=("Consolas", 9),
-            bd=0,
-            padx=8,
-            pady=4,
-            state=tk.DISABLED,
-        )
-        self.log_text.pack(fill=tk.X, padx=16, pady=(0, 4))
-
-        # Barra de Status da Imagem Atual
-        top_frame = tk.Frame(self.root, bg="#1e1e1e")
-        top_frame.pack(fill=tk.X, padx=16, pady=(4, 4))
-
-        self.lbl_status = tk.Label(
-            top_frame, text="", fg="#ffffff", bg="#1e1e1e", font=("Segoe UI", 11, "bold")
-        )
-        self.lbl_status.pack(side=tk.LEFT)
-
-        self.lbl_class = tk.Label(
-            top_frame, text="", fg="#ffd54f", bg="#1e1e1e", font=("Segoe UI", 12, "bold")
-        )
-        self.lbl_class.pack(side=tk.RIGHT)
-
-        # Área da Imagem
-        self.canvas = tk.Label(self.root, bg="#111111")
-        self.canvas.pack(expand=True, fill=tk.BOTH, padx=16, pady=6)
-
-        # Controles Inferiores
-        ctrl_frame = tk.Frame(self.root, bg="#2b2b2b")
-        ctrl_frame.pack(fill=tk.X, padx=16, pady=(6, 12))
-
-        slider_frame = tk.Frame(ctrl_frame, bg="#2b2b2b")
-        slider_frame.pack(fill=tk.X, padx=12, pady=(8, 4))
-
-        tk.Label(
-            slider_frame,
-            text="Sensibilidade do Contorno (Threshold Fundo Preto):",
-            fg="#cccccc",
-            bg="#2b2b2b",
-            font=("Segoe UI", 10),
-        ).pack(side=tk.LEFT)
-
-        self.thresh_var = tk.IntVar(value=25)
-        self.slider = ttk.Scale(
-            slider_frame,
-            from_=5,
-            to=100,
-            variable=self.thresh_var,
-            command=self._on_thresh_change,
-        )
-        self.slider.pack(side=tk.LEFT, fill=tk.X, expand=True, padx=12)
-
-        self.lbl_thresh = tk.Label(
-            slider_frame, text="25", fg="#ffffff", bg="#2b2b2b", width=4, font=("Segoe UI", 10, "bold")
-        )
-        self.lbl_thresh.pack(side=tk.RIGHT)
-
-        btn_frame = tk.Frame(ctrl_frame, bg="#2b2b2b")
-        btn_frame.pack(fill=tk.X, padx=12, pady=(4, 10))
-
-        tk.Button(
-            btn_frame,
-            text="✕ Rejeitar (← / A)",
-            command=self.reject_current,
-            bg="#c62828",
-            fg="white",
-            font=("Segoe UI", 10, "bold"),
-            padx=12,
-            pady=8,
-            relief=tk.FLAT,
-        ).pack(side=tk.LEFT, padx=3)
-
-        tk.Button(
-            btn_frame,
-            text="↩ Desfazer (Z)",
-            command=self.undo_last,
-            bg="#546e7a",
-            fg="white",
-            font=("Segoe UI", 10),
-            padx=10,
-            pady=8,
-            relief=tk.FLAT,
-        ).pack(side=tk.LEFT, padx=3)
-
-        tk.Button(
-            btn_frame,
-            text="⇄ Trocar Classe (C)",
-            command=self.toggle_class,
-            bg="#6a1b9a",
-            fg="white",
-            font=("Segoe UI", 10),
-            padx=10,
-            pady=8,
-            relief=tk.FLAT,
-        ).pack(side=tk.LEFT, padx=3)
-
-        tk.Button(
-            btn_frame,
-            text="✓ Aprovar + Rotular (→ / D / Enter)",
-            command=lambda: self.approve_current(with_label=True),
-            bg="#2e7d32",
-            fg="white",
-            font=("Segoe UI", 10, "bold"),
-            padx=12,
-            pady=8,
-            relief=tk.FLAT,
-        ).pack(side=tk.RIGHT, padx=3)
-
-        tk.Button(
-            btn_frame,
-            text="Aprovar sem rótulo (S)",
-            command=lambda: self.approve_current(with_label=False),
-            bg="#ef6c00",
-            fg="white",
-            font=("Segoe UI", 10),
-            padx=10,
-            pady=8,
-            relief=tk.FLAT,
-        ).pack(side=tk.RIGHT, padx=3)
-
-    def _bind_keys(self):
-        def _ignore_if_typing(fn):
-            def wrapper(event):
-                if self.root.focus_get() == self.entry_query:
-                    return
-                fn()
-            return wrapper
-
-        self.root.bind("<Left>", _ignore_if_typing(self.reject_current))
-        self.root.bind("a", _ignore_if_typing(self.reject_current))
-        self.root.bind("<BackSpace>", _ignore_if_typing(self.reject_current))
-
-        self.root.bind("<Right>", _ignore_if_typing(lambda: self.approve_current(with_label=True)))
-        self.root.bind("d", _ignore_if_typing(lambda: self.approve_current(with_label=True)))
-        self.root.bind("<Return>", _ignore_if_typing(lambda: self.approve_current(with_label=True)))
-
-        self.root.bind("s", _ignore_if_typing(lambda: self.approve_current(with_label=False)))
-        self.root.bind("z", _ignore_if_typing(self.undo_last))
-        self.root.bind("c", _ignore_if_typing(self.toggle_class))
-
-    def _append_log(self, msg: str):
-        self.log_text.config(state=tk.NORMAL)
-        self.log_text.insert(tk.END, msg + "\n")
-        self.log_text.see(tk.END)
-        self.log_text.config(state=tk.DISABLED)
+    def start_balance_download(self):
+        if self.download_worker and self.download_worker.isRunning():
+            return
+        stats = get_dataset_balance()
+        org_m, _, _ = stats["organico"]
+        rec_m, _, _ = stats["reciclavel"]
+        diff = org_m - rec_m
+        if diff == 0:
+            QMessageBox.information(self, "Equilibrado", f"O dataset já está equilibrado ({org_m} vs {rec_m} máscaras).")
+            return
+        if diff > 0:
+            self.combo_target.setCurrentText("Só Garrafas")
+            faltam = diff
+        else:
+            self.combo_target.setCurrentText("Só Bananas")
+            faltam = -diff
+        self.entry_query.clear()
+        self.qty_value = max(5, min(25, (faltam // 4) + 4))
+        self.lbl_qty.setText(f"{self.qty_value}/busca")
+        self.drawer.setVisible(True)
+        self.btn_toggle_dl.setChecked(True)
+        self.start_download()
 
     def start_download(self):
-        if self.is_downloading:
+        if self.download_worker and self.download_worker.isRunning():
             return
-        self.is_downloading = True
-        self.btn_download.config(state=tk.DISABLED, text="Baixando...")
-        self.progress.start(12)
-        target = TARGET_MAP[self.target_var.get()]
-        custom_q = self.entry_query.get().strip()
-        try:
-            qty = max(1, int(self.qty_var.get()))
-        except ValueError:
-            qty = 10
+        target = TARGET_MAP[self.combo_target.currentText()]
+        custom_q = self.entry_query.text().strip()
 
-        self._append_log(f"--- Iniciando download ({self.target_var.get()}, {qty}/busca) ---")
+        self.btn_start_dl.setEnabled(False)
+        self.btn_balance.setEnabled(False)
+        self.progress.setVisible(True)
+        self.lbl_dl_status.setText(f"Iniciando download ({self.combo_target.currentText()})...")
 
-        class UILogHandler(logging.Handler):
-            def __init__(self, emit_fn):
-                super().__init__()
-                self.emit_fn = emit_fn
-
-            def emit(self, record):
-                msg = self.format(record)
-                if "Response status code" in msg or "timed out" in msg or "ERROR" in msg:
-                    short = msg.split(" - ")[-1][:120]
-                    self.emit_fn(f"[!] {short}")
-
-        handler = UILogHandler(lambda m: self.root.after(0, lambda msg=m: self._append_log(msg)))
-        dl_logger = logging.getLogger("downloader")
-        dl_logger.addHandler(handler)
-
-        def on_progress(msg: str):
-            self.root.after(0, lambda m=msg: (self.lbl_dl_status.config(text=m), self._append_log(f"[*] {m}")))
-
-        def worker():
-            try:
-                org_kept, rec_kept = download_batch(
-                    target=target,
-                    custom_query=custom_q,
-                    samples_per_query=qty,
-                    progress_cb=on_progress,
-                )
-                self.root.after(0, lambda: self._on_download_done(org_kept, rec_kept))
-            except Exception as exc:
-                self.root.after(0, lambda e=exc: self._on_download_error(str(e)))
-            finally:
-                dl_logger.removeHandler(handler)
-
-        threading.Thread(target=worker, daemon=True).start()
+        self.download_worker = DownloadWorker(target, custom_q, self.qty_value)
+        self.download_worker.progress.connect(self.lbl_dl_status.setText)
+        self.download_worker.finished_ok.connect(self._on_download_done)
+        self.download_worker.failed.connect(self._on_download_error)
+        self.download_worker.start()
 
     def _on_download_done(self, org_kept: int, rec_kept: int):
-        self.is_downloading = False
-        self.progress.stop()
-        self.btn_download.config(state=tk.NORMAL, text="⬇ Baixar mais")
-        self.lbl_dl_status.config(text=f"+{org_kept} Bananas, +{rec_kept} Garrafas")
-        self._append_log(f"✓ Concluído: +{org_kept} Bananas, +{rec_kept} Garrafas prontas.")
+        self.progress.setVisible(False)
+        self.btn_start_dl.setEnabled(True)
+        self.btn_balance.setEnabled(True)
+        self.lbl_dl_status.setText(f"✓ +{org_kept} Bananas, +{rec_kept} Garrafas prontas para triagem.")
         self._load_queue()
+        self._update_balance_bar()
         if self.current_img_bgr is None and self.queue:
             self._show_current()
         elif self.queue:
             img_path, _ = self.queue[0]
-            self.lbl_status.config(text=f"Restantes: {len(self.queue)} | Arquivo: {img_path.name}")
+            self.lbl_status.setText(f"Restantes: {len(self.queue)}   •   {img_path.name}")
 
     def _on_download_error(self, err: str):
-        self.is_downloading = False
-        self.progress.stop()
-        self.btn_download.config(state=tk.NORMAL, text="⬇ Baixar mais")
-        self.lbl_dl_status.config(text="Erro no download")
-        self._append_log(f"✕ Erro: {err}")
-        messagebox.showerror("Erro ao baixar", err)
+        self.progress.setVisible(False)
+        self.btn_start_dl.setEnabled(True)
+        self.btn_balance.setEnabled(True)
+        self.lbl_dl_status.setText("✕ Erro no download.")
+        QMessageBox.critical(self, "Erro ao baixar", err)
 
-    def _on_thresh_change(self, _val=None):
-        val = int(self.thresh_var.get())
-        self.lbl_thresh.config(text=str(val))
+    def _on_thresh_change(self, val: int):
+        self.lbl_thresh.setText(str(val))
         if self.current_img_bgr is not None:
             self._update_preview()
 
@@ -446,40 +766,68 @@ class TinderRotuladorApp:
             return
 
         label = CLASS_TO_LABEL[cls_name]
-        self.lbl_status.config(text=f"Restantes: {len(self.queue)} | Arquivo: {img_path.name}")
-        self.lbl_class.config(text=f"Classe: {cls_name.upper()} ({label})")
+        self.lbl_status.setText(f"Restantes: {len(self.queue)}   •   {img_path.name}")
+        self.btn_class_pill.setText(f"{cls_name.upper()} ({label})  ⇄")
         self._update_preview()
 
     def _update_preview(self):
         if self.current_img_bgr is None:
             return
-
-        thresh = int(self.thresh_var.get())
+        thresh = self.slider_thresh.value()
         self.current_points, self.current_mask = extract_auto_polygon(self.current_img_bgr, thresh)
 
         vis = self.current_img_bgr.copy()
         if self.current_points:
             pts_np = np.array(self.current_points, dtype=np.int32).reshape((-1, 1, 2))
-            cv2.polylines(vis, [pts_np], isClosed=True, color=(0, 255, 0), thickness=2)
+            cv2.polylines(vis, [pts_np], isClosed=True, color=(0, 255, 0), thickness=3)
 
-        vis_rgb = cv2.cvtColor(vis, cv2.COLOR_BGR2RGB)
-        pil_img = Image.fromarray(vis_rgb)
-        pil_img.thumbnail((900, 500), Image.Resampling.LANCZOS)
-
-        self.photo_ref = ImageTk.PhotoImage(pil_img)
-        self.canvas.config(image=self.photo_ref, text="")
+        self.card.set_image_bgr(vis)
 
     def _show_empty(self):
         self.current_img_bgr = None
-        self.canvas.config(
-            image="",
-            text="Nenhuma imagem na fila.\nClique em '⬇ Baixar mais' acima para buscar novas imagens!",
-            fg="#81c784",
-            font=("Segoe UI", 14, "bold"),
+        _, unlabeled = export_unlabeled_list()
+        total_unlabeled = len(unlabeled["organico"]) + len(unlabeled["reciclavel"])
+        self.card._empty_text = (
+            "Nenhuma imagem na fila!\n\n"
+            f"Lista de não rotuladas salva em:\n{UNLABELED_LIST_FILE} ({total_unlabeled} fotos)\n\n"
+            "Toque em '⬇ Baixar' ou '⚖ Equilibrar' acima para buscar mais."
         )
-        self.lbl_status.config(text="Restantes: 0")
-        self.lbl_class.config(text="")
+        self.card.set_image_bgr(None)
+        self.lbl_status.setText("Restantes: 0")
+        self.btn_class_pill.setText("Sem classe")
         generate_catalog(DATASET_DIR)
+
+    def open_labelme(self):
+        export_unlabeled_list()
+        venv_labelme = Path(sys.executable).parent / "labelme"
+        labelme_bin = str(venv_labelme) if venv_labelme.exists() else shutil.which("labelme")
+        if not labelme_bin:
+            QMessageBox.warning(
+                self,
+                "Labelme não encontrado",
+                "Não encontrei o executável 'labelme' no .venv nem no PATH.\n"
+                f"Você pode abrir manualmente a pasta {DATASET_DIR} usando {UNLABELED_LIST_FILE}.",
+            )
+            return
+        try:
+            subprocess.Popen([labelme_bin, str(DATASET_DIR)], start_new_session=True)
+        except Exception as exc:
+            QMessageBox.critical(self, "Erro ao abrir Labelme", str(exc))
+
+    def deduplicate_now(self):
+        removed = deduplicate_all(DATASET_DIR, STAGING_DIR)
+        self.queue.clear()
+        self._load_queue()
+        self._update_balance_bar()
+        if self.queue:
+            self._show_current()
+        else:
+            self._show_empty()
+        QMessageBox.information(
+            self,
+            "Limpeza concluída",
+            f"{removed} foto(s) repetida(s) removida(s) e bloqueada(s) contra novos downloads.",
+        )
 
     def toggle_class(self):
         if not self.queue:
@@ -488,7 +836,7 @@ class TinderRotuladorApp:
         new_cls = "reciclavel" if cls_name == "organico" else "organico"
         self.queue[0] = (img_path, new_cls)
         label = CLASS_TO_LABEL[new_cls]
-        self.lbl_class.config(text=f"Classe: {new_cls.upper()} ({label})")
+        self.btn_class_pill.setText(f"{new_cls.upper()} ({label})  ⇄")
 
     def approve_current(self, with_label: bool = True):
         if not self.queue or self.current_img_bgr is None:
@@ -530,6 +878,9 @@ class TinderRotuladorApp:
             "cls": cls_name,
             "created": created_files,
         })
+        if not with_label:
+            export_unlabeled_list()
+        self._update_balance_bar()
         self._show_current()
 
     def reject_current(self):
@@ -538,9 +889,8 @@ class TinderRotuladorApp:
 
         img_path, cls_name = self.queue.pop(0)
         h = compute_dhash(self.current_img_bgr)
-        REJECTED_FILE.parent.mkdir(parents=True, exist_ok=True)
-        with open(REJECTED_FILE, "a", encoding="utf-8") as f:
-            f.write(f"{h}\n")
+        md5 = compute_md5(img_path)
+        record_rejected_hash(STAGING_DIR, h, md5)
 
         backup_path = STAGING_DIR / f".undo_{img_path.name}"
         shutil.move(str(img_path), str(backup_path))
@@ -551,11 +901,12 @@ class TinderRotuladorApp:
             "backup": backup_path,
             "cls": cls_name,
         })
+        self._update_balance_bar()
         self._show_current()
 
     def undo_last(self):
         if not self.history:
-            messagebox.showinfo("Desfazer", "Nenhuma ação para desfazer.")
+            QMessageBox.information(self, "Desfazer", "Nenhuma ação para desfazer.")
             return
 
         last = self.history.pop()
@@ -566,13 +917,15 @@ class TinderRotuladorApp:
                 f.unlink(missing_ok=True)
 
         self.queue.insert(0, (last["src"], last["cls"]))
+        self._update_balance_bar()
         self._show_current()
 
 
 def main():
-    root = tk.Tk()
-    app = TinderRotuladorApp(root)
-    root.mainloop()
+    app = QApplication(sys.argv)
+    win = TinderRotuladorWindow()
+    win.show()
+    sys.exit(app.exec())
 
 
 if __name__ == "__main__":
