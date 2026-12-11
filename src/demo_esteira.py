@@ -325,6 +325,137 @@ def _roi_caixa_fixa(frame_bgr: np.ndarray, margem_frac: float = 0.15) -> tuple[i
     return (x, y, rw, rh)
 
 
+def validar_objeto_esteira(
+    res: dict,
+    modo_roi: str,
+    std_min: float = 18.0,
+    area_min_rel: float = 0.03,
+    area_max_rel: float = 0.80,
+    borda_frac_min: float = 0.15,
+    max_bordas_tocadas: int = 2,
+) -> tuple[bool, str]:
+    """
+    Gate pré-classificação para diferenciar objeto real de esteira vazia / ruído de fundo.
+    Retorna (eh_valido, motivo_rejeicao).
+    """
+    # 1) No modo YOLO, se caiu no fallback (sem detecção real bottle/banana), mantém WAIT
+    if modo_roi == "yolo" and not str(res.get("label_roi", "")).startswith("YOLO:"):
+        return False, "SEM DETECCAO YOLO"
+
+    mask_f = res["mask_feat"]
+    roi_f = res["roi_bgr_feat"]
+    if mask_f is None or mask_f.size == 0 or roi_f is None or roi_f.size == 0:
+        return False, "ESTEIRA VAZIA"
+
+    # 2) Contraste mínimo da ROI em tons de cinza (rejeita bancada lisa/uniforme)
+    gray_roi = cv2.cvtColor(roi_f, cv2.COLOR_BGR2GRAY) if roi_f.ndim == 3 else roi_f
+    if float(gray_roi.std()) < std_min:
+        return False, "SEM CONTRASTE"
+
+    # 3) Área relativa do maior contorno conectado
+    mask_u8 = np.where(mask_f > 0, 255, 0).astype(np.uint8)
+    contornos, _ = cv2.findContours(mask_u8, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+    if not contornos:
+        return False, "ESTEIRA VAZIA"
+    maior = max(contornos, key=cv2.contourArea)
+    area_rel = float(cv2.contourArea(maior)) / float(max(mask_u8.size, 1))
+    if area_rel < area_min_rel:
+        return False, "OBJETO PEQUENO"
+    if area_rel > area_max_rel:
+        return False, "FUNDO/AREA EXCESSIVA"
+
+    # 4) Rejeição de máscaras coladas nas bordas da câmera (típico de fundo/mesa segmentada)
+    if modo_roi != "yolo":
+        mask_cam = res.get("mask_final", mask_u8)
+        bordas = [
+            float((mask_cam[0, :] > 0).mean()),
+            float((mask_cam[-1, :] > 0).mean()),
+            float((mask_cam[:, 0] > 0).mean()),
+            float((mask_cam[:, -1] > 0).mean()),
+        ]
+        tocadas = sum(1 for frac in bordas if frac >= borda_frac_min)
+        if tocadas > max_bordas_tocadas:
+            return False, "FUNDO/BORDAS"
+
+    return True, "OK"
+
+
+class ControladorEstabilidadeEsteira:
+    """
+    Controlador temporal compartilhado entre demo_esteira.py (Plano B) e estudio_pdi.py (Aba 3):
+      - Gate de movimento entre frames consecutivos (evita falsos positivos ao mexer câmera/mão)
+      - Gate espacial (validar_objeto_esteira)
+      - Votação temporal (mínimo 4 de 5 frames na mesma classe) + confiança >= 70% + margem >= 25%
+    """
+
+    def __init__(
+        self,
+        janela: int = 5,
+        votos_min: int = 4,
+        conf_min: float = 0.70,
+        margem_min: float = 0.25,
+        limiar_movimento: float = 10.0,
+    ):
+        self.janela = max(1, int(janela))
+        self.votos_min = min(self.janela, max(1, int(votos_min)))
+        self.conf_min = float(conf_min)
+        self.margem_min = float(margem_min)
+        self.limiar_movimento = float(limiar_movimento)
+        self.historico: deque[np.ndarray] = deque(maxlen=self.janela)
+        self._frame_gray_ant: np.ndarray | None = None
+
+    def reset(self):
+        self.historico.clear()
+        self._frame_gray_ant = None
+
+    def _detectar_movimento(self, frame_bgr: np.ndarray) -> bool:
+        peq = cv2.resize(frame_bgr, (160, 120), interpolation=cv2.INTER_AREA)
+        gray = cv2.cvtColor(peq, cv2.COLOR_BGR2GRAY).astype(np.float32)
+        if self._frame_gray_ant is None:
+            self._frame_gray_ant = gray
+            return False
+        diff = float(np.mean(np.abs(gray - self._frame_gray_ant)))
+        self._frame_gray_ant = gray
+        return diff > self.limiar_movimento
+
+    def atualizar(
+        self,
+        frame_bgr: np.ndarray,
+        modelo,
+        extratores: tuple[str, ...],
+        cfg_base: dict,
+        modo_roi: str,
+    ) -> tuple[dict, str, str, tuple[int, int, int]]:
+        em_movimento = self._detectar_movimento(frame_bgr)
+        res, probs, motivo = processar_frame(frame_bgr, modelo, extratores, cfg_base, modo_roi)
+
+        if em_movimento:
+            self.historico.clear()
+            return res, "WAIT", "AGUARDANDO - MOVIMENTO DETECTADO", (60, 70, 85)
+
+        if probs is None:
+            self.historico.clear()
+            return res, "WAIT", f"ESTEIRA PRONTA - {motivo}", (60, 70, 85)
+
+        self.historico.append(probs)
+        if len(self.historico) < self.votos_min:
+            return res, "WAIT", f"ESTABILIZANDO ({len(self.historico)}/{self.votos_min})...", (90, 90, 90)
+
+        p_med = np.mean(self.historico, axis=0)
+        pred = int(np.argmax(p_med))
+        conf_val = float(p_med[pred])
+        conf_pct = int(round(conf_val * 100.0))
+        margem = float(abs(p_med[1] - p_med[0]))
+        votos = sum(1 for p in self.historico if int(np.argmax(p)) == pred)
+
+        if votos < self.votos_min or conf_val < self.conf_min or margem < self.margem_min:
+            return res, "WAIT", f"BAIXA CONFIANCA ({conf_pct}% | margem {int(margem*100)}%)", (90, 90, 90)
+
+        if pred == 1:
+            return res, f"B:{conf_pct}", f"BANANA (ORGANICO) - {conf_pct}%  |  PROXIMA ->", (20, 130, 210)
+        return res, f"G:{conf_pct}", f"GARRAFA (RECICLAVEL) - {conf_pct}%  |  PROXIMA ->", (185, 95, 25)
+
+
 def processar_frame(
     frame_bgr: np.ndarray,
     modelo,
@@ -362,20 +493,17 @@ def processar_frame(
         cfg["modo_roi"] = "PDI Clássico"
 
     res = executar_pipeline_unificado(frame_bgr, **cfg)
-    mask_f = res["mask_feat"]
-    cobertura_roi = float((mask_f > 0).sum()) / float(max(mask_f.size, 1))
+    valido, motivo = validar_objeto_esteira(res, modo_roi)
+    if not valido:
+        return res, None, motivo
 
-    # Detecção de esteira vazia (muito poucos pixels ativos ou frame inteiro estourado)
-    if cobertura_roi < 0.02 or cobertura_roi > 0.88:
-        return res, None, cobertura_roi
-
-    x = extrair_vetor_caracteristicas(res["roi_bgr_feat"], mask_f, extratores=extratores).reshape(1, -1)
+    x = extrair_vetor_caracteristicas(res["roi_bgr_feat"], res["mask_feat"], extratores=extratores).reshape(1, -1)
     if hasattr(modelo, "predict_proba"):
         probs = modelo.predict_proba(x)[0]
     else:
         pred = int(modelo.predict(x)[0])
         probs = np.array([1.0, 0.0]) if pred == 0 else np.array([0.0, 1.0])
-    return res, probs, cobertura_roi
+    return res, probs, "OK"
 
 
 def desenhar_painel(
@@ -446,7 +574,7 @@ def main():
         help="Modo de ROI ('pdi' e 'caixa_fixa' não usam PyTorch — recomendados no Atom 2GB).",
     )
     parser.add_argument("--janela-media", type=int, default=5, help="Frames para média móvel da confiança (padrão 5).")
-    parser.add_argument("--conf-min", type=float, default=0.60, help="Confiança mínima para acionar LED da classe.")
+    parser.add_argument("--conf-min", type=float, default=0.70, help="Confiança mínima para acionar LED da classe (padrão 0.70).")
     parser.add_argument("--teste-imagem", type=Path, default=None, help="Testa 1 imagem offline sem abrir webcam.")
     args = parser.parse_args()
 
@@ -474,11 +602,11 @@ def main():
         if img is None:
             raise FileNotFoundError(f"Não foi possível ler {args.teste_imagem}")
         t0 = time.perf_counter()
-        res, probs, cob = processar_frame(img, modelo, extratores, cfg_base, args.roi)
+        res, probs, motivo = processar_frame(img, modelo, extratores, cfg_base, args.roi)
         dt_ms = (time.perf_counter() - t0) * 1000.0
         if probs is None:
             cmd = "WAIT"
-            print(f"Resultado: ESTEIRA VAZIA (cobertura={cob:.2%}) | {dt_ms:.1f} ms")
+            print(f"Resultado: WAIT ({motivo}) | {dt_ms:.1f} ms | ROI={res['label_roi']}")
         else:
             pred = int(np.argmax(probs))
             conf = int(round(float(probs[pred]) * 100.0))
@@ -503,7 +631,12 @@ def main():
     cap.set(cv2.CAP_PROP_FRAME_WIDTH, 640)
     cap.set(cv2.CAP_PROP_FRAME_HEIGHT, 480)
 
-    historico_probs: deque[np.ndarray] = deque(maxlen=max(1, args.janela_media))
+    controlador = ControladorEstabilidadeEsteira(
+        janela=args.janela_media,
+        votos_min=max(1, args.janela_media - 1),
+        conf_min=args.conf_min,
+        margem_min=0.25,
+    )
     modos_ciclo = ["pdi", "caixa_fixa", "sem_roi", "yolo"]
     modo_atual = args.roi
     presets_disp = [k for k in PRESETS_DEMO if (MODELOS_DEMO_DIR / f"{k}.pkl").exists()]
@@ -536,35 +669,10 @@ def main():
             if not ok or frame is None:
                 continue
 
-            res, probs, _ = processar_frame(frame, modelo, extratores, cfg_base, modo_atual)
+            res, cmd, status, cor = controlador.atualizar(frame, modelo, extratores, cfg_base, modo_atual)
             agora = time.perf_counter()
             fps = 1.0 / max(agora - t_prev, 1e-4)
             t_prev = agora
-
-            if probs is None:
-                historico_probs.clear()
-                cmd = "WAIT"
-                status = "ESTEIRA PRONTA - AGUARDANDO ITEM..."
-                cor = (60, 70, 85)
-            else:
-                historico_probs.append(probs)
-                p_media = np.mean(historico_probs, axis=0)
-                pred = int(np.argmax(p_media))
-                conf_val = float(p_media[pred])
-                conf_pct = int(round(conf_val * 100.0))
-
-                if conf_val < args.conf_min:
-                    cmd = "WAIT"
-                    status = f"ANALISANDO... (conf={conf_pct}%)"
-                    cor = (90, 90, 90)
-                elif pred == 1:
-                    cmd = f"B:{conf_pct}"
-                    status = f"BANANA (ORGANICO) - {conf_pct}%  |  PROXIMA ->"
-                    cor = (20, 130, 210)
-                else:
-                    cmd = f"G:{conf_pct}"
-                    status = f"GARRAFA (RECICLAVEL) - {conf_pct}%  |  PROXIMA ->"
-                    cor = (185, 95, 25)
 
             esp.enviar(cmd)
             cam_lbl = f"[C] Cam:{cam_idx_atual}"
@@ -587,7 +695,6 @@ def main():
             if tecla in (ord("q"), 27) or acao == "sair":
                 break
             elif tecla == ord("c") or acao == "cam":
-                # Re-escaneia câmeras ativas para pegar Telescope/celular ligado depois
                 cap.release()
                 novas = detectar_cameras_ativas()
                 if novas:
@@ -598,24 +705,24 @@ def main():
                 cap = cv2.VideoCapture(cam_idx_atual)
                 cap.set(cv2.CAP_PROP_FRAME_WIDTH, 640)
                 cap.set(cv2.CAP_PROP_FRAME_HEIGHT, 480)
-                historico_probs.clear()
+                controlador.reset()
                 print(f"📷 Câmera ativa: [{cam_idx_atual}] {cam_nomes.get(cam_idx_atual, '')}")
             elif tecla == ord("r") or acao == "roi":
                 idx = (modos_ciclo.index(modo_atual) + 1) % len(modos_ciclo) if modo_atual in modos_ciclo else 0
                 modo_atual = modos_ciclo[idx]
-                historico_probs.clear()
+                controlador.reset()
             elif (tecla == ord("m") or acao == "modelo") and presets_disp:
                 pos = (presets_disp.index(preset_atual) + 1) % len(presets_disp) if preset_atual in presets_disp else 0
                 preset_atual = presets_disp[pos]
                 modelo, extratores, cfg_base = carregar_modelo(MODELOS_DEMO_DIR / f"{preset_atual}.pkl")
-                historico_probs.clear()
+                controlador.reset()
                 print(f"🧠 Preset trocado para: {preset_atual} ({extratores})")
             elif tecla == ord("p") or acao == "esp":
                 esp.fechar()
                 portas = listar_portas_seriais()
                 esp = PonteSerialESP(portas[0] if portas else None, baud=args.baud)
             elif tecla == ord("w"):
-                historico_probs.clear()
+                controlador.reset()
                 esp.enviar("WAIT", forcar=True)
     finally:
         cap.release()

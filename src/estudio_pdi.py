@@ -51,12 +51,12 @@ from caracteristicas import (
 from demo_esteira import (
     MODELOS_DEMO_DIR,
     PRESETS_DEMO,
+    ControladorEstabilidadeEsteira,
     PonteSerialESP,
     carregar_modelo as carregar_modelo_demo,
     desenhar_painel as desenhar_painel_esteira,
     detectar_cameras_ativas,
     listar_portas_seriais,
-    processar_frame as processar_frame_esteira,
     treinar_presets_demo,
 )
 from processamento import gerar_histograma_canal
@@ -337,7 +337,7 @@ class EstudioPDIWindow(QMainWindow):
         self.timer_esteira = QTimer(self)
         self.timer_esteira.timeout.connect(self._tick_esteira)
         self._ultimo_t_esteira = time.perf_counter()
-        self._hist_probs_esteira: deque[np.ndarray] = deque(maxlen=5)
+        self._ctrl_esteira = ControladorEstabilidadeEsteira(janela=5, votos_min=4, conf_min=0.70, margem_min=0.25)
         self.esp_ponte: PonteSerialESP | None = None
         self.esteira_modelo = None
         self.esteira_extratores: tuple[str, ...] = ("forma_inv", "haralick")
@@ -1660,7 +1660,7 @@ class EstudioPDIWindow(QMainWindow):
         if self.cap_esteira.isOpened():
             self.cap_esteira.set(cv2.CAP_PROP_FRAME_WIDTH, 640)
             self.cap_esteira.set(cv2.CAP_PROP_FRAME_HEIGHT, 480)
-            self._hist_probs_esteira.clear()
+            self._ctrl_esteira.reset()
             self._log_esp(f"Câmera trocada ao vivo para índice {cam_idx}.")
         else:
             self._alternar_esteira()
@@ -1783,7 +1783,7 @@ class EstudioPDIWindow(QMainWindow):
             return
         self.cap_esteira.set(cv2.CAP_PROP_FRAME_WIDTH, 640)
         self.cap_esteira.set(cv2.CAP_PROP_FRAME_HEIGHT, 480)
-        self._hist_probs_esteira.clear()
+        self._ctrl_esteira.reset()
         self._ultimo_t_esteira = time.perf_counter()
         self.btn_esteira_toggle.setText("⏹ Parar Esteira")
         self.btn_esteira_toggle.setProperty("variant", "danger")
@@ -1800,45 +1800,30 @@ class EstudioPDIWindow(QMainWindow):
 
         mapa_roi = {0: "pdi", 1: "yolo", 2: "caixa_fixa", 3: "sem_roi"}
         modo_roi = mapa_roi.get(self.cmb_esteira_roi.currentIndex(), "pdi")
-        res, probs, _ = processar_frame_esteira(frame, self.esteira_modelo, self.esteira_extratores, self.esteira_cfg, modo_roi)
+        res, cmd, status, cor = self._ctrl_esteira.atualizar(
+            frame, self.esteira_modelo, self.esteira_extratores, self.esteira_cfg, modo_roi
+        )
 
         agora = time.perf_counter()
         fps = 1.0 / max(agora - self._ultimo_t_esteira, 1e-4)
         self._ultimo_t_esteira = agora
 
-        if probs is None:
-            self._hist_probs_esteira.clear()
-            cmd = "WAIT"
-            status = "ESTEIRA PRONTA — AGUARDANDO ITEM..."
-            cor = (60, 70, 85)
+        if cmd.startswith("B:"):
             self.lbl_esteira_decisao.setStyleSheet(
-                "background: #f8fafc; border: 2px solid #cbd5e1; border-radius: 12px; padding: 14px; font-size: 22px; font-weight: 800; color: #334155;"
+                "background: #fef3c7; border: 3px solid #d97706; border-radius: 12px; padding: 14px; font-size: 22px; font-weight: 800; color: #92400e;"
             )
+            self.lbl_esteira_decisao.setText(f"🍌 {status}")
+        elif cmd.startswith("G:"):
+            self.lbl_esteira_decisao.setStyleSheet(
+                "background: #dbeafe; border: 3px solid #2563eb; border-radius: 12px; padding: 14px; font-size: 22px; font-weight: 800; color: #1e3a8a;"
+            )
+            self.lbl_esteira_decisao.setText(f"🍾 {status}")
         else:
-            self._hist_probs_esteira.append(probs)
-            p_med = np.mean(self._hist_probs_esteira, axis=0)
-            pred = int(np.argmax(p_med))
-            conf_pct = int(round(float(p_med[pred]) * 100.0))
-            if float(p_med[pred]) < 0.60:
-                cmd = "WAIT"
-                status = f"ANALISANDO... ({conf_pct}%)"
-                cor = (90, 90, 90)
-            elif pred == 1:
-                cmd = f"B:{conf_pct}"
-                status = f"🍌 BANANA (ORGÂNICO) — {conf_pct}%  |  PRÓXIMA ➜"
-                cor = (20, 130, 210)
-                self.lbl_esteira_decisao.setStyleSheet(
-                    "background: #fef3c7; border: 3px solid #d97706; border-radius: 12px; padding: 14px; font-size: 22px; font-weight: 800; color: #92400e;"
-                )
-            else:
-                cmd = f"G:{conf_pct}"
-                status = f"🍾 GARRAFA (RECICLÁVEL) — {conf_pct}%  |  PRÓXIMA ➜"
-                cor = (185, 95, 25)
-                self.lbl_esteira_decisao.setStyleSheet(
-                    "background: #dbeafe; border: 3px solid #2563eb; border-radius: 12px; padding: 14px; font-size: 22px; font-weight: 800; color: #1e3a8a;"
-                )
+            self.lbl_esteira_decisao.setStyleSheet(
+                "background: #f8fafc; border: 2px solid #cbd5e1; border-radius: 12px; padding: 14px; font-size: 20px; font-weight: 800; color: #334155;"
+            )
+            self.lbl_esteira_decisao.setText(status)
 
-        self.lbl_esteira_decisao.setText(status)
         self._enviar_cmd_esp(cmd, forcar=False)
         esp_ok = self.esp_ponte is not None and self.esp_ponte.conectado
         painel, _ = desenhar_painel_esteira(frame, res, cmd, status, cor, fps, esp_ok)
