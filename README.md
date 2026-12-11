@@ -4,7 +4,7 @@ Classificação binária de resíduos (`0 = Reciclável / Garrafa PET`, `1 = Org
 
 ```mermaid
 flowchart LR
-    A["1. Entrada (BGR)"] --> B["2. Detecção de ROI<br/>(YOLO + Fallback CIELAB)"]
+    A["1. Entrada (BGR)"] --> B["2. Detecção de ROI<br/>(YOLO + Fallback GRAY)"]
     B --> C["3. Resize Proporcional<br/>(Maior lado = 256 px)"]
     C --> D["4. Pré-processamento<br/>(GRAY → Gauss 5×5 → Gama)"]
     D --> E["5. Segmentação<br/>(Otsu + Auto-Bordas)"]
@@ -25,7 +25,7 @@ flowchart LR
 
 ### 2. Detecção e Recorte da ROI (Região de Interesse)
 - **Primário (`YOLO + Fallback PDI`)**: executa `yolo26n.pt` aceitando exclusivamente caixas das classes-alvo (`39 = bottle`, `46 = banana`) com confiança `≥ 45%` e área relativa `≥ 3%` da imagem.
-- **Fallback Clássico (`CIELAB`)**: quando o YOLO não encontra nenhuma classe-alvo com confiança suficiente (caso frequente em garrafas muito amassadas ou cascas de banana) — ou no modo leve sem PyTorch — estima a ROI por saliência de cor em espaço **CIELAB** (distância ponderada `[0.8·L, 1.6·a, 1.6·b]` em relação à mediana das bordas, seguida de Gaussiano `5×5`, Otsu relaxado a `65%`, morfologia e maior contorno externo).
+- **Fallback Clássico (`GRAY`)**: quando o YOLO não encontra nenhuma classe-alvo com confiança suficiente (caso frequente em garrafas muito amassadas ou cascas de banana) — ou no modo leve sem PyTorch — estima a ROI por contraste de intensidade em **tons de cinza (`GRAY`)** (distância absoluta em relação à mediana das bordas, seguida de Gaussiano `5×5`, Otsu relaxado a `65%`, morfologia e maior contorno externo).
 - Aplica **padding de 10%** ao redor da caixa delimitadora antes do recorte da ROI.
 
 ### 3. Normalização de Escala (Resize Proporcional)

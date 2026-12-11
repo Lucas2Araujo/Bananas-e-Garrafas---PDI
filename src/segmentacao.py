@@ -148,8 +148,8 @@ def _obter_yolo():
 
 def _fallback_roi_pdi(img_bgr):
     """
-    Fallback clássico de baixo custo via Saliência CIELAB (contraste em relação à cor mediana das bordas):
-    resize (320px) -> CIELAB ponderado (0.8*L, 1.6*a, 1.6*b) -> distância ao fundo -> Gaussiano
+    Fallback clássico de baixo custo em Escala de Cinza (GRAY — 100% independente de cor):
+    resize (320px) -> GRAY -> distância absoluta em relação à mediana das bordas -> Gaussiano
     -> Otsu relaxado (65% do limiar para preservar sombras/cabinhos) -> Morfologia -> maior contorno.
     """
     h_img, w_img = img_bgr.shape[:2]
@@ -157,12 +157,10 @@ def _fallback_roi_pdi(img_bgr):
     nw, nh = max(1, int(w_img * escala)), max(1, int(h_img * escala))
     peq = cv2.resize(img_bgr, (nw, nh), interpolation=cv2.INTER_AREA)
 
-    lab = cv2.cvtColor(peq, cv2.COLOR_BGR2LAB).astype(np.float32)
-    bordas = np.vstack([lab[0, :, :], lab[-1, :, :], lab[:, 0, :], lab[:, -1, :]])
-    bg_med = np.median(bordas, axis=0)
-    # Maior peso para cromaticidade (a, b) preserva regiões coloridas sob sombra
-    diff = (lab - bg_med) * np.array([0.8, 1.6, 1.6], dtype=np.float32)
-    dist = np.linalg.norm(diff, axis=2)
+    gray = cv2.cvtColor(peq, cv2.COLOR_BGR2GRAY).astype(np.float32)
+    bordas = np.concatenate([gray[0, :], gray[-1, :], gray[:, 0], gray[:, -1]])
+    bg_med = float(np.median(bordas))
+    dist = np.abs(gray - bg_med)
     dist_u8 = cv2.normalize(dist, None, 0, 255, cv2.NORM_MINMAX).astype(np.uint8)
 
     blur = cv2.GaussianBlur(dist_u8, (5, 5), 0)
@@ -485,7 +483,7 @@ def detectar_roi_yolo(img_bgr, padding_pct=10, espaco_yolo="BGR", conf_min=0.45,
         texto = f"{origem}: {nome_cls} ({conf:.0%})"
     else:
         x1, y1, x2, y2 = _fallback_roi_pdi(img_bgr)
-        texto = "FALLBACK_PDI (CIELAB)"
+        texto = "FALLBACK_PDI (GRAY)"
 
     pad_frac = max(0.0, float(padding_pct)) / 100.0
     pad_x = int((x2 - x1) * pad_frac)

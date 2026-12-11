@@ -2,6 +2,7 @@ import os
 import pickle
 import sys
 import time
+from collections import deque
 from pathlib import Path
 
 import cv2
@@ -46,6 +47,17 @@ from caracteristicas import (
     extrair_vetor_caracteristicas,
     gerar_histograma_lbp_10bins,
     gerar_visualizacao_forma_invariante,
+)
+from demo_esteira import (
+    MODELOS_DEMO_DIR,
+    PRESETS_DEMO,
+    PonteSerialESP,
+    carregar_modelo as carregar_modelo_demo,
+    desenhar_painel as desenhar_painel_esteira,
+    detectar_cameras_ativas,
+    listar_portas_seriais,
+    processar_frame as processar_frame_esteira,
+    treinar_presets_demo,
 )
 from processamento import gerar_histograma_canal
 from segmentacao import executar_pipeline_unificado
@@ -269,6 +281,21 @@ class BenchmarkWorker(QThread):
         self.concluido.emit(res)
 
 
+class TreinoPresetsWorker(QThread):
+    """Treina os 4 presets de demonstração em segundo plano."""
+
+    progresso = Signal(str)
+    concluido = Signal(dict)
+    erro = Signal(str)
+
+    def run(self):
+        try:
+            res = treinar_presets_demo(progresso_cb=lambda msg: self.progresso.emit(msg))
+            self.concluido.emit(res)
+        except Exception as exc:
+            self.erro.emit(str(exc))
+
+
 class EstudioPDIWindow(QMainWindow):
     def __init__(self):
         super().__init__()
@@ -305,8 +332,21 @@ class EstudioPDIWindow(QMainWindow):
 
         self._worker_bench: BenchmarkWorker | None = None
 
+        # Esteira Ao Vivo + ESP32 (Aba 3)
+        self.cap_esteira: cv2.VideoCapture | None = None
+        self.timer_esteira = QTimer(self)
+        self.timer_esteira.timeout.connect(self._tick_esteira)
+        self._ultimo_t_esteira = time.perf_counter()
+        self._hist_probs_esteira: deque[np.ndarray] = deque(maxlen=5)
+        self.esp_ponte: PonteSerialESP | None = None
+        self.esteira_modelo = None
+        self.esteira_extratores: tuple[str, ...] = ("forma_inv", "haralick")
+        self.esteira_cfg: dict = {}
+        self._worker_presets: TreinoPresetsWorker | None = None
+
         self._construir_ui()
         self._carregar_dataset_inicial()
+        self._carregar_preset_esteira(0)
 
     def _carregar_modelo_salvo(self):
         for nome_arq in ("modelo_pdi.pkl", "modelo_rf.pkl"):
@@ -383,11 +423,14 @@ class EstudioPDIWindow(QMainWindow):
 
         self.tab_estudio = QWidget()
         self.tab_benchmark = QWidget()
-        self.tabs.addTab(self.tab_estudio, "1. Estúdio Visual (Pipeline + Tempo Real)")
+        self.tab_esteira = QWidget()
+        self.tabs.addTab(self.tab_estudio, "1. Estúdio Visual (Pipeline + Etapas)")
         self.tabs.addTab(self.tab_benchmark, "2. Benchmark && Métricas do Dataset")
+        self.tabs.addTab(self.tab_esteira, "3. Esteira Ao Vivo + ESP32")
 
         self._construir_aba_estudio()
         self._construir_aba_benchmark()
+        self._construir_aba_esteira()
 
     # =========================================================================
     # ABA 1: ESTÚDIO VISUAL
@@ -415,8 +458,11 @@ class EstudioPDIWindow(QMainWindow):
         lay_preset = QVBoxLayout(grp_preset)
         self.cmb_preset = QComboBox()
         self._preset_keys = [
-            ("C (Antes 256px — Padrão)", "C_antes_256_morf5"),
-            ("C (Após Morf 256px)", "C_depois_256_morf5"),
+            ("🏆 Campeão 1 — Forma_Inv + GLCM (SVM)", "demo:forma_glcm_svm"),
+            ("🥈 Campeão 2 — Forma_Inv + GLCM (RF)", "demo:forma_glcm_rf"),
+            ("🔬 Escolha Inicial — Forma_Inv + LBP (SVM)", "demo:forma_lbp_svm"),
+            ("🔬 Escolha Inicial — Forma_Inv + LBP (RF)", "demo:forma_lbp_rf"),
+            ("C (Antes 256px — LBP)", "C_antes_256_morf5"),
             ("B (Antes 256px — Legado)", "B_antes_256_morf5"),
             ("A2 (Controle GRAY + Morf 7x7)", "A2_controle_GRAY_morf7"),
             ("A1 (Controle Canal S + Morf 21x21)", "A1_controle_S_morf21"),
@@ -856,9 +902,26 @@ class EstudioPDIWindow(QMainWindow):
         if idx < 0 or idx >= len(self._preset_keys):
             return
         _, chave = self._preset_keys[idx]
-        if chave is None or chave not in PRESETS_PIPELINES:
+        if chave is None:
             return
-        spec = PRESETS_PIPELINES[chave]
+        if chave.startswith("demo:"):
+            dk = chave.split(":", 1)[1]
+            if dk not in PRESETS_DEMO:
+                return
+            spec = PRESETS_DEMO[dk]
+            self.cmb_modelo_topo.setCurrentIndex(1 if spec["tipo_modelo"] == "svm" else 0)
+            pkl = MODELOS_DEMO_DIR / f"{dk}.pkl"
+            if pkl.exists():
+                try:
+                    mod, _, _ = carregar_modelo_demo(pkl)
+                    self.rf_modelo = mod
+                    self.modelo_meta = {"tipo_modelo": spec["tipo_modelo"], "extratores": spec["extratores"]}
+                except Exception:
+                    pass
+        elif chave in PRESETS_PIPELINES:
+            spec = PRESETS_PIPELINES[chave]
+        else:
+            return
         cfg = spec["cfg"]
         exts = set(spec["extratores"])
 
@@ -1442,11 +1505,356 @@ class EstudioPDIWindow(QMainWindow):
         self.lbl_arquivo.setText(f"🔴 WEBCAM LIVE — {frame.shape[1]}x{frame.shape[0]}px | {fps:.1f} FPS")
         self._executar_e_renderizar()
 
+    # =========================================================================
+    # ABA 3: ESTEIRA AO VIVO + ESP32
+    # =========================================================================
+    def _construir_aba_esteira(self):
+        lay = QHBoxLayout(self.tab_esteira)
+        lay.setContentsMargins(12, 12, 12, 12)
+        lay.setSpacing(12)
+
+        # Coluna Esquerda: Controles (Presets, Câmera, ESP32)
+        ctrl_col = QVBoxLayout()
+        ctrl_col.setSpacing(10)
+        ctrl_wrap = QWidget()
+        ctrl_wrap.setFixedWidth(340)
+        ctrl_wrap.setLayout(ctrl_col)
+
+        # 1) Presets Pré-treinados
+        grp_p = QGroupBox("1. Modelo da Esteira (4 Presets)")
+        lp = QVBoxLayout(grp_p)
+        self._esteira_preset_keys = list(PRESETS_DEMO.keys())
+        self.cmb_esteira_preset = QComboBox()
+        self.cmb_esteira_preset.addItems([PRESETS_DEMO[k]["titulo"] for k in self._esteira_preset_keys])
+        self.cmb_esteira_preset.currentIndexChanged.connect(self._carregar_preset_esteira)
+        lp.addWidget(self.cmb_esteira_preset)
+
+        self.lbl_esteira_mod_status = QLabel("Status do modelo: —")
+        self.lbl_esteira_mod_status.setWordWrap(True)
+        self.lbl_esteira_mod_status.setStyleSheet("color: #334155; font-size: 12px; font-weight: 600;")
+        lp.addWidget(self.lbl_esteira_mod_status)
+
+        self.btn_treinar_4 = QPushButton("🧠 Treinar Todos os 4 Presets (277 imgs)")
+        self.btn_treinar_4.clicked.connect(self._treinar_4_presets)
+        lp.addWidget(self.btn_treinar_4)
+        ctrl_col.addWidget(grp_p)
+
+        # 2) Câmera & ROI
+        grp_cam = QGroupBox("2. Câmera && ROI em Tempo Real")
+        lc = QVBoxLayout(grp_cam)
+        lc.addWidget(QLabel("Câmera ativa (PC ou webcam virtual do celular):"))
+        cam_row = QHBoxLayout()
+        self.cmb_esteira_cam = QComboBox()
+        self.cmb_esteira_cam.currentIndexChanged.connect(self._ao_trocar_camera_esteira)
+        cam_row.addWidget(self.cmb_esteira_cam, stretch=1)
+        btn_ref_cam = QPushButton("🔄")
+        btn_ref_cam.setFixedWidth(36)
+        btn_ref_cam.setProperty("variant", "secondary")
+        btn_ref_cam.setToolTip("Procurar câmeras ativas")
+        btn_ref_cam.clicked.connect(self._atualizar_cameras_esteira)
+        cam_row.addWidget(btn_ref_cam)
+        lc.addLayout(cam_row)
+
+        lc.addWidget(QLabel("Método de ROI:"))
+        self.cmb_esteira_roi = QComboBox()
+        self.cmb_esteira_roi.addItems(["PDI Clássico (GRAY)", "YOLO + Fallback (GRAY)", "Caixa Fixa (Esteira)", "Sem ROI"])
+        lc.addWidget(self.cmb_esteira_roi)
+
+        self.btn_esteira_toggle = QPushButton("▶ Iniciar Esteira Ao Vivo")
+        self.btn_esteira_toggle.setProperty("variant", "success")
+        self.btn_esteira_toggle.clicked.connect(self._alternar_esteira)
+        lc.addWidget(self.btn_esteira_toggle)
+        ctrl_col.addWidget(grp_cam)
+
+        # 3) Conexão ESP32 (Serial USB)
+        grp_esp = QGroupBox("3. Hardware ESP32 / ESP8266 (Serial USB)")
+        le = QVBoxLayout(grp_esp)
+        porta_row = QHBoxLayout()
+        self.cmb_esp_porta = QComboBox()
+        porta_row.addWidget(self.cmb_esp_porta, stretch=1)
+        btn_ref = QPushButton("🔄")
+        btn_ref.setFixedWidth(36)
+        btn_ref.setProperty("variant", "secondary")
+        btn_ref.setToolTip("Atualizar portas seriais USB")
+        btn_ref.clicked.connect(self._atualizar_portas_esp)
+        porta_row.addWidget(btn_ref)
+        le.addLayout(porta_row)
+
+        self.btn_esp_conectar = QPushButton("🔌 Conectar ESP32 (115200)")
+        self.btn_esp_conectar.clicked.connect(self._alternar_esp)
+        le.addWidget(self.btn_esp_conectar)
+
+        self.lbl_esp_status = QLabel("⚪ Modo Simulador (nenhuma ESP conectada)")
+        self.lbl_esp_status.setWordWrap(True)
+        self.lbl_esp_status.setStyleSheet("color: #475569; font-weight: 700; font-size: 12px;")
+        le.addWidget(self.lbl_esp_status)
+
+        le.addWidget(QLabel("Teste direto de LEDs / LCD:"))
+        tst_row = QHBoxLayout()
+        btn_tb = QPushButton("🍌 B:95")
+        btn_tb.setProperty("variant", "secondary")
+        btn_tb.clicked.connect(lambda: self._enviar_cmd_esp("B:95", forcar=True))
+        btn_tg = QPushButton("🍾 G:95")
+        btn_tg.setProperty("variant", "secondary")
+        btn_tg.clicked.connect(lambda: self._enviar_cmd_esp("G:95", forcar=True))
+        btn_tw = QPushButton("⏸ WAIT")
+        btn_tw.setProperty("variant", "secondary")
+        btn_tw.clicked.connect(lambda: self._enviar_cmd_esp("WAIT", forcar=True))
+        for b in (btn_tb, btn_tg, btn_tw):
+            tst_row.addWidget(b)
+        le.addLayout(tst_row)
+        ctrl_col.addWidget(grp_esp)
+
+        # Log Serial
+        self.txt_esp_log = QTextEdit()
+        self.txt_esp_log.setReadOnly(True)
+        self.txt_esp_log.setMaximumHeight(130)
+        ctrl_col.addWidget(self.txt_esp_log)
+        ctrl_col.addStretch()
+        lay.addWidget(ctrl_wrap)
+
+        # Coluna Direita: Vídeo Ao Vivo + Card Gigante de Decisão
+        vis_col = QVBoxLayout()
+        vis_col.setSpacing(10)
+
+        self.lbl_esteira_decisao = QLabel("ESTEIRA PRONTA — Clique em '▶ Iniciar Esteira Ao Vivo'")
+        self.lbl_esteira_decisao.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.lbl_esteira_decisao.setStyleSheet(
+            "background: #f8fafc; border: 2px solid #cbd5e1; border-radius: 12px; padding: 14px; font-size: 22px; font-weight: 800; color: #334155;"
+        )
+        vis_col.addWidget(self.lbl_esteira_decisao)
+
+        self.lbl_esteira_video = QLabel("Pré-visualização da câmera + ROI + Máscara aparecerá aqui.")
+        self.lbl_esteira_video.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.lbl_esteira_video.setMinimumSize(640, 440)
+        self.lbl_esteira_video.setStyleSheet("background: #0f172a; color: #94a3b8; border-radius: 10px; font-size: 14px;")
+        vis_col.addWidget(self.lbl_esteira_video, stretch=1)
+
+        lay.addLayout(vis_col, stretch=1)
+        self._atualizar_cameras_esteira()
+        self._atualizar_portas_esp()
+
+    def _atualizar_cameras_esteira(self):
+        rodando = self.timer_esteira.isActive()
+        if rodando:
+            self._alternar_esteira()
+        self.cmb_esteira_cam.blockSignals(True)
+        self.cmb_esteira_cam.clear()
+        ativas = detectar_cameras_ativas()
+        if ativas:
+            for idx, nome in ativas:
+                self.cmb_esteira_cam.addItem(nome, idx)
+        else:
+            self.cmb_esteira_cam.addItem("Nenhuma câmera detectada (0)", 0)
+        self.cmb_esteira_cam.blockSignals(False)
+
+    def _ao_trocar_camera_esteira(self, _idx: int):
+        if not self.timer_esteira.isActive():
+            return
+        cam_idx = self.cmb_esteira_cam.currentData()
+        if cam_idx is None:
+            return
+        if self.cap_esteira is not None:
+            self.cap_esteira.release()
+        self.cap_esteira = cv2.VideoCapture(int(cam_idx))
+        if self.cap_esteira.isOpened():
+            self.cap_esteira.set(cv2.CAP_PROP_FRAME_WIDTH, 640)
+            self.cap_esteira.set(cv2.CAP_PROP_FRAME_HEIGHT, 480)
+            self._hist_probs_esteira.clear()
+            self._log_esp(f"Câmera trocada ao vivo para índice {cam_idx}.")
+        else:
+            self._alternar_esteira()
+            QMessageBox.warning(self, "Câmera", f"Não foi possível abrir a câmera de índice {cam_idx}.")
+
+    def _log_esp(self, msg: str):
+        self.txt_esp_log.append(f"[{time.strftime('%H:%M:%S')}] {msg}")
+
+    def _atualizar_portas_esp(self):
+        portas = listar_portas_seriais()
+        self.cmb_esp_porta.clear()
+        if portas:
+            self.cmb_esp_porta.addItems(portas)
+        else:
+            self.cmb_esp_porta.addItem("Nenhuma porta USB encontrada")
+
+    def _alternar_esp(self):
+        if self.esp_ponte is not None and self.esp_ponte.conectado:
+            self.esp_ponte.fechar()
+            self.esp_ponte = None
+            self.btn_esp_conectar.setText("🔌 Conectar ESP32 (115200)")
+            self.lbl_esp_status.setText("⚪ Desconectada (Modo Simulador)")
+            self._log_esp("ESP32 desconectada.")
+            return
+
+        porta = self.cmb_esp_porta.currentText()
+        if not porta or porta.startswith("Nenhuma"):
+            QMessageBox.warning(self, "ESP32", "Nenhuma porta USB detectada. Plugue o cabo USB da ESP32 e clique em 🔄.")
+            return
+        self.esp_ponte = PonteSerialESP(porta, baud=115200)
+        if self.esp_ponte.conectado:
+            self.btn_esp_conectar.setText("⏹ Desconectar ESP32")
+            self.lbl_esp_status.setText(f"🟢 Conectada em {porta} (115200 baud)")
+            self._log_esp(f"Conectada em {porta}.")
+        else:
+            self.lbl_esp_status.setText(f"🔴 Falha ao abrir {porta} (verifique permissão dialout/porta ocupada)")
+            self._log_esp(f"Falha ao conectar em {porta}.")
+
+    def _enviar_cmd_esp(self, cmd: str, forcar: bool = False):
+        if self.esp_ponte is not None and self.esp_ponte.conectado:
+            self.esp_ponte.enviar(cmd, forcar=forcar)
+            if forcar:
+                self._log_esp(f"ESP32 <- {cmd}")
+        elif forcar:
+            self._log_esp(f"[SIMULADOR] <- {cmd}")
+
+    def _carregar_preset_esteira(self, idx: int):
+        if idx < 0 or idx >= len(self._esteira_preset_keys):
+            return
+        chave = self._esteira_preset_keys[idx]
+        spec = PRESETS_DEMO[chave]
+        pkl = MODELOS_DEMO_DIR / f"{chave}.pkl"
+        if pkl.exists():
+            try:
+                mod, exts, cfg = carregar_modelo_demo(pkl)
+                self.esteira_modelo = mod
+                self.esteira_extratores = exts
+                self.esteira_cfg = cfg
+                with open(pkl, "rb") as f:
+                    meta = pickle.load(f)
+                acc = meta.get("acc_mean", 0.0)
+                f1 = meta.get("f1_mean", 0.0)
+                n_am = meta.get("n_amostras", 0)
+                self.lbl_esteira_mod_status.setText(f"✅ Pronto ({n_am} imgs) | Acc={acc:.2f}% | F1={f1:.2f}%")
+                return
+            except Exception as exc:
+                self.lbl_esteira_mod_status.setText(f"⚠️ Erro ao ler {pkl.name}: {exc}")
+                return
+        self.esteira_modelo = None
+        self.lbl_esteira_mod_status.setText("⚠️ Ainda não treinado. Clique em '🧠 Treinar Todos os 4 Presets'.")
+
+    def _treinar_4_presets(self):
+        self.btn_treinar_4.setEnabled(False)
+        self.btn_treinar_4.setText("⏳ Treinando os 4 presets...")
+        self._worker_presets = TreinoPresetsWorker()
+        self._worker_presets.progresso.connect(lambda m: self.lbl_esteira_mod_status.setText(m))
+        self._worker_presets.concluido.connect(self._ao_concluir_4_presets)
+        self._worker_presets.erro.connect(self._ao_erro_4_presets)
+        self._worker_presets.start()
+
+    def _ao_concluir_4_presets(self, resumo: dict):
+        self.btn_treinar_4.setEnabled(True)
+        self.btn_treinar_4.setText("🧠 Treinar Todos os 4 Presets (277 imgs)")
+        self._carregar_preset_esteira(self.cmb_esteira_preset.currentIndex())
+        linhas = [f"• {v['titulo']}: Acc={v['acc_mean']:.2f}% | F1={v['f1_mean']:.2f}%" for v in resumo.values()]
+        QMessageBox.information(self, "4 Presets Treinados", "Modelos salvos em dataset/modelos_demo/:\n\n" + "\n".join(linhas))
+
+    def _ao_erro_4_presets(self, msg: str):
+        self.btn_treinar_4.setEnabled(True)
+        self.btn_treinar_4.setText("🧠 Treinar Todos os 4 Presets (277 imgs)")
+        QMessageBox.critical(self, "Erro no Treino", msg)
+
+    def _alternar_esteira(self):
+        if self.timer_esteira.isActive():
+            self.timer_esteira.stop()
+            if self.cap_esteira is not None:
+                self.cap_esteira.release()
+                self.cap_esteira = None
+            self._enviar_cmd_esp("WAIT", forcar=True)
+            self.btn_esteira_toggle.setText("▶ Iniciar Esteira Ao Vivo")
+            self.btn_esteira_toggle.setProperty("variant", "success")
+            self.btn_esteira_toggle.style().unpolish(self.btn_esteira_toggle)
+            self.btn_esteira_toggle.style().polish(self.btn_esteira_toggle)
+            return
+
+        if self.esteira_modelo is None:
+            QMessageBox.warning(self, "Modelo", "Treine os 4 presets primeiro clicando em '🧠 Treinar Todos os 4 Presets'.")
+            return
+
+        if self.timer_webcam.isActive():
+            self._alternar_webcam()
+
+        cam_idx = self.cmb_esteira_cam.currentData()
+        cam_idx = 0 if cam_idx is None else int(cam_idx)
+        self.cap_esteira = cv2.VideoCapture(cam_idx)
+        if not self.cap_esteira.isOpened():
+            self.cap_esteira.release()
+            self.cap_esteira = None
+            QMessageBox.warning(self, "Câmera", f"Não foi possível abrir a Câmera {cam_idx}.")
+            return
+        self.cap_esteira.set(cv2.CAP_PROP_FRAME_WIDTH, 640)
+        self.cap_esteira.set(cv2.CAP_PROP_FRAME_HEIGHT, 480)
+        self._hist_probs_esteira.clear()
+        self._ultimo_t_esteira = time.perf_counter()
+        self.btn_esteira_toggle.setText("⏹ Parar Esteira")
+        self.btn_esteira_toggle.setProperty("variant", "danger")
+        self.btn_esteira_toggle.style().unpolish(self.btn_esteira_toggle)
+        self.btn_esteira_toggle.style().polish(self.btn_esteira_toggle)
+        self.timer_esteira.start(50)  # ~20 FPS
+
+    def _tick_esteira(self):
+        if self.cap_esteira is None or self.esteira_modelo is None:
+            return
+        ok, frame = self.cap_esteira.read()
+        if not ok or frame is None:
+            return
+
+        mapa_roi = {0: "pdi", 1: "yolo", 2: "caixa_fixa", 3: "sem_roi"}
+        modo_roi = mapa_roi.get(self.cmb_esteira_roi.currentIndex(), "pdi")
+        res, probs, _ = processar_frame_esteira(frame, self.esteira_modelo, self.esteira_extratores, self.esteira_cfg, modo_roi)
+
+        agora = time.perf_counter()
+        fps = 1.0 / max(agora - self._ultimo_t_esteira, 1e-4)
+        self._ultimo_t_esteira = agora
+
+        if probs is None:
+            self._hist_probs_esteira.clear()
+            cmd = "WAIT"
+            status = "ESTEIRA PRONTA — AGUARDANDO ITEM..."
+            cor = (60, 70, 85)
+            self.lbl_esteira_decisao.setStyleSheet(
+                "background: #f8fafc; border: 2px solid #cbd5e1; border-radius: 12px; padding: 14px; font-size: 22px; font-weight: 800; color: #334155;"
+            )
+        else:
+            self._hist_probs_esteira.append(probs)
+            p_med = np.mean(self._hist_probs_esteira, axis=0)
+            pred = int(np.argmax(p_med))
+            conf_pct = int(round(float(p_med[pred]) * 100.0))
+            if float(p_med[pred]) < 0.60:
+                cmd = "WAIT"
+                status = f"ANALISANDO... ({conf_pct}%)"
+                cor = (90, 90, 90)
+            elif pred == 1:
+                cmd = f"B:{conf_pct}"
+                status = f"🍌 BANANA (ORGÂNICO) — {conf_pct}%  |  PRÓXIMA ➜"
+                cor = (20, 130, 210)
+                self.lbl_esteira_decisao.setStyleSheet(
+                    "background: #fef3c7; border: 3px solid #d97706; border-radius: 12px; padding: 14px; font-size: 22px; font-weight: 800; color: #92400e;"
+                )
+            else:
+                cmd = f"G:{conf_pct}"
+                status = f"🍾 GARRAFA (RECICLÁVEL) — {conf_pct}%  |  PRÓXIMA ➜"
+                cor = (185, 95, 25)
+                self.lbl_esteira_decisao.setStyleSheet(
+                    "background: #dbeafe; border: 3px solid #2563eb; border-radius: 12px; padding: 14px; font-size: 22px; font-weight: 800; color: #1e3a8a;"
+                )
+
+        self.lbl_esteira_decisao.setText(status)
+        self._enviar_cmd_esp(cmd, forcar=False)
+        esp_ok = self.esp_ponte is not None and self.esp_ponte.conectado
+        painel, _ = desenhar_painel_esteira(frame, res, cmd, status, cor, fps, esp_ok)
+        self.lbl_esteira_video.setPixmap(cv2_to_qpixmap(painel, 860, 560))
+
     def closeEvent(self, event):
         if self.timer_webcam.isActive():
             self.timer_webcam.stop()
         if self.cap is not None:
             self.cap.release()
+        if self.timer_esteira.isActive():
+            self.timer_esteira.stop()
+        if self.cap_esteira is not None:
+            self.cap_esteira.release()
+        if self.esp_ponte is not None:
+            self.esp_ponte.fechar()
         super().closeEvent(event)
 
 
