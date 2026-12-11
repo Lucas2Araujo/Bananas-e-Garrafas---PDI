@@ -41,6 +41,7 @@ from sklearn.svm import SVC
 from benchmark_pipelines import PRESETS_PIPELINES
 from caracteristicas import (
     extrair_codigo_cadeia,
+    extrair_haralick_glcm,
     extrair_lbp,
     extrair_vetor_caracteristicas,
     gerar_histograma_lbp_10bins,
@@ -48,8 +49,8 @@ from caracteristicas import (
 )
 from processamento import gerar_histograma_canal
 from segmentacao import executar_pipeline_unificado
-from treinar_rf import DATASET_DIR
 from validacao_metricas import (
+    DATASET_DIR,
     _criar_classificador,
     avaliar_modelo_cv,
     executar_validacao_pipeline,
@@ -602,14 +603,16 @@ class EstudioPDIWindow(QMainWindow):
         insp_lay = QVBoxLayout(insp_box)
 
         modo_row = QHBoxLayout()
-        self.btn_m_vis = QPushButton("🔍 Visual (Zoom)")
-        self.btn_m_hist = QPushButton("📊 Histograma + Otsu")
-        self.btn_m_geom = QPushButton("📐 Geometria (Solidez/Rect)")
-        self.btn_m_feat = QPushButton("🧬 Gráficos Chain / LBP")
+        self.btn_m_vis = QPushButton("🔍 Visual")
+        self.btn_m_hist = QPushButton("📊 Histograma")
+        self.btn_m_geom = QPushButton("📐 Geometria")
+        self.btn_m_heat = QPushButton("🔥 Mapa LBP + GLCM")
+        self.btn_m_feat = QPushButton("🧬 Gráficos Chain/LBP")
         for b, m in [
             (self.btn_m_vis, "visual"),
             (self.btn_m_hist, "hist"),
             (self.btn_m_geom, "geom"),
+            (self.btn_m_heat, "heatmap"),
             (self.btn_m_feat, "features"),
         ]:
             b.setProperty("variant", "secondary")
@@ -713,24 +716,27 @@ class EstudioPDIWindow(QMainWindow):
         topo_lay.addWidget(self.btn_bench)
         lay.addWidget(topo_box)
 
-        # 4 Cards KPI
+        # 6 Cards KPI (IoU, Dice, Acurácia, F1, Recall, Precisão)
         kpi_row = QHBoxLayout()
-        kpi_row.setSpacing(10)
+        kpi_row.setSpacing(8)
         self.kpi_widgets = {}
+        self.kpi_descs = {}
         kpi_specs = [
-            ("iou", "IoU Médio (Sobreposição)", "Sobreposição da máscara vs GT (ideal > 0.80)", "#0284c7"),
-            ("dice", "Dice Médio (F1 de Pixels)", "Peso dobrado para acertos em comum vs GT", "#0d9488"),
-            ("acc", "Acurácia (K-Fold 5)", "Acertos totais ÷ Total de imagens", "#16a34a"),
-            ("f1", "F1-Macro (Equilíbrio)", "Média entre Garrafa e Banana (evita viés)", "#7c3aed"),
+            ("iou", "IoU Médio", "Sobreposição vs GT (ideal > 0.80)", "#0284c7"),
+            ("dice", "Dice Médio", "F1 de pixels vs GT", "#0d9488"),
+            ("acc", "Acurácia (5-Fold)", "Média ± dp nos 5 folds", "#16a34a"),
+            ("f1", "F1-Macro (5-Fold)", "Equilíbrio Garrafa vs Banana", "#7c3aed"),
+            ("recall", "Recall Macro", "Garrafa: — | Banana: —", "#ea580c"),
+            ("prec", "Precisão Macro", "Média ± dp nos 5 folds", "#2563eb"),
         ]
         for chave, titulo, desc, cor in kpi_specs:
             card = QFrame()
             card.setStyleSheet(f"QFrame {{ background: white; border: 1px solid #cbd5e1; border-top: 4px solid {cor}; border-radius: 10px; }}")
             cl = QVBoxLayout(card)
             t = QLabel(titulo)
-            t.setStyleSheet("font-weight: 700; color: #475569; border: none;")
+            t.setStyleSheet("font-weight: 700; color: #475569; border: none; font-size: 12px;")
             v = QLabel("—")
-            v.setStyleSheet(f"font-size: 28px; font-weight: 800; color: {cor}; border: none;")
+            v.setStyleSheet(f"font-size: 20px; font-weight: 800; color: {cor}; border: none;")
             d = QLabel(desc)
             d.setWordWrap(True)
             d.setStyleSheet("font-size: 11px; color: #64748b; border: none;")
@@ -739,6 +745,7 @@ class EstudioPDIWindow(QMainWindow):
             cl.addWidget(d)
             kpi_row.addWidget(card)
             self.kpi_widgets[chave] = v
+            self.kpi_descs[chave] = d
         lay.addLayout(kpi_row)
 
         # Inferior: Matriz de Confusão visual + Importância das Features
@@ -1065,6 +1072,28 @@ class EstudioPDIWindow(QMainWindow):
                 f"(independe do ângulo do objeto; 1.0 = quadrado, valores baixos = alongado)."
             )
             return
+        elif self.modo_inspetor == "heatmap":
+            roi_f = res["roi_bgr_feat"]
+            mask_f = res["mask_feat"]
+            gray_roi = cv2.cvtColor(roi_f, cv2.COLOR_BGR2GRAY)
+            lbp_res = extrair_lbp(gray_roi, mask_f)
+            har_res = extrair_haralick_glcm(gray_roi, mask_f)
+            mapa_bgr = cv2.resize(cv2.cvtColor(lbp_res["mapa_lbp"], cv2.COLOR_RGB2BGR), (300, 240))
+            glcm_bgr = cv2.resize(cv2.cvtColor(har_res["img_heatmap"], cv2.COLOR_RGB2BGR), (240, 240))
+            cv2.putText(mapa_bgr, "Mapa Espacial LBP (INFERNO)", (8, 20), cv2.FONT_HERSHEY_SIMPLEX, 0.48, (255, 255, 255), 1, cv2.LINE_AA)
+            cv2.putText(glcm_bgr, "Heatmap GLCM (VIRIDIS)", (8, 20), cv2.FONT_HERSHEY_SIMPLEX, 0.48, (255, 255, 255), 1, cv2.LINE_AA)
+            sep = np.full((240, 8, 3), 15, dtype=np.uint8)
+            combo = np.hstack([mapa_bgr, sep, glcm_bgr])
+            self.lbl_insp_img.setPixmap(cv2_to_qpixmap(combo, 640, 300))
+            m = har_res["metricas"]
+            self.lbl_math.setText(
+                f"<b>🔥 Mapas de Calor de Textura (LBP Espacial + Matriz GLCM):</b><br>"
+                f"• <b>Mapa LBP (esquerda)</b>: cada pixel codifica micro-bordas/vincos/reflexos na vizinhança 3×3 (garrafas plásticas têm reflexos especulares e vincos; bananas têm casca mais uniforme).<br>"
+                f"• <b>Heatmap GLCM (direita)</b>: concentração na diagonal = superfície homogênea. "
+                f"<b>Contraste</b>={m['Contraste']:.2f} | <b>Homogeneidade</b>={m['Homogeneidade']:.3f} | "
+                f"<b>Energia</b>={m['Energia']:.3f} | <b>Correlação</b>={m['Correlacao']:.3f}."
+            )
+            return
         elif self.modo_inspetor == "features":
             ativos = self._extratores_ativos()
             roi_f = res["roi_bgr_feat"]
@@ -1284,6 +1313,11 @@ class EstudioPDIWindow(QMainWindow):
         self.kpi_widgets["dice"].setText(f"{res['dice_medio']:.4f}")
         self.kpi_widgets["acc"].setText(f"{res['acc_mean']*100:.2f} ± {res['acc_std']*100:.2f}%")
         self.kpi_widgets["f1"].setText(f"{res['f1_mean']*100:.2f} ± {res['f1_std']*100:.2f}%")
+        self.kpi_widgets["recall"].setText(f"{res['rec_mean']*100:.2f} ± {res['rec_std']*100:.2f}%")
+        self.kpi_descs["recall"].setText(
+            f"Garrafa: {res['rec_gar_mean']*100:.1f}% | Banana: {res['rec_ban_mean']*100:.1f}%"
+        )
+        self.kpi_widgets["prec"].setText(f"{res['prec_mean']*100:.2f} ± {res['prec_std']*100:.2f}%")
 
         cm = res["matriz_confusao"]
         for (ri, ci), (lbl, legenda) in self.cm_cells.items():

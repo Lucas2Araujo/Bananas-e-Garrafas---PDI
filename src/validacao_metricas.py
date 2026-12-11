@@ -3,7 +3,7 @@ import time
 import cv2
 import numpy as np
 from sklearn.ensemble import RandomForestClassifier
-from sklearn.metrics import accuracy_score, confusion_matrix, f1_score
+from sklearn.metrics import accuracy_score, confusion_matrix, f1_score, precision_score, recall_score
 from sklearn.model_selection import StratifiedKFold, cross_val_predict
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
@@ -129,6 +129,8 @@ def avaliar_modelo_cv(
     cv = StratifiedKFold(n_splits=n_splits, shuffle=True, random_state=42)
     y_pred = np.zeros_like(y_arr)
     acc_folds, f1_folds = [], []
+    prec_folds, rec_folds = [], []
+    rec_gar_folds, rec_ban_folds = [], []
     imps_folds = []
 
     for train_idx, test_idx in cv.split(X_pipe_arr, y_arr):
@@ -154,13 +156,21 @@ def avaliar_modelo_cv(
         preds_fold = clf.predict(X_te)
         y_pred[test_idx] = preds_fold
 
-        acc_folds.append(float(accuracy_score(y_arr[test_idx], preds_fold)))
-        f1_folds.append(float(f1_score(y_arr[test_idx], preds_fold, average="macro")))
+        yt_f = y_arr[test_idx]
+        acc_folds.append(float(accuracy_score(yt_f, preds_fold)))
+        f1_folds.append(float(f1_score(yt_f, preds_fold, average="macro", zero_division=0)))
+        prec_folds.append(float(precision_score(yt_f, preds_fold, average="macro", zero_division=0)))
+        rec_folds.append(float(recall_score(yt_f, preds_fold, average="macro", zero_division=0)))
+        rec_por_cls = recall_score(yt_f, preds_fold, labels=[0, 1], average=None, zero_division=0)
+        rec_gar_folds.append(float(rec_por_cls[0]))
+        rec_ban_folds.append(float(rec_por_cls[1]))
         if tipo_modelo == "rf" and hasattr(clf, "feature_importances_"):
             imps_folds.append(clf.feature_importances_)
 
     acc_global = float(accuracy_score(y_arr, y_pred))
-    f1_global = float(f1_score(y_arr, y_pred, average="macro"))
+    f1_global = float(f1_score(y_arr, y_pred, average="macro", zero_division=0))
+    prec_global = float(precision_score(y_arr, y_pred, average="macro", zero_division=0))
+    rec_global = float(recall_score(y_arr, y_pred, average="macro", zero_division=0))
     cm = confusion_matrix(y_arr, y_pred, labels=[0, 1])
 
     nomes = nomes_features(extratores)
@@ -190,8 +200,19 @@ def avaliar_modelo_cv(
         "f1_macro": f1_global,
         "f1_mean": float(np.mean(f1_folds)),
         "f1_std": float(np.std(f1_folds)),
+        "prec_macro": prec_global,
+        "prec_mean": float(np.mean(prec_folds)),
+        "prec_std": float(np.std(prec_folds)),
+        "rec_macro": rec_global,
+        "rec_mean": float(np.mean(rec_folds)),
+        "rec_std": float(np.std(rec_folds)),
+        "rec_gar_mean": float(np.mean(rec_gar_folds)),
+        "rec_gar_std": float(np.std(rec_gar_folds)),
+        "rec_ban_mean": float(np.mean(rec_ban_folds)),
+        "rec_ban_std": float(np.std(rec_ban_folds)),
         "acc_folds": acc_folds,
         "f1_folds": f1_folds,
+        "rec_folds": rec_folds,
         "matriz_confusao": cm,
         "y_pred": y_pred,
         "importancias": importancias,
@@ -349,6 +370,16 @@ def executar_validacao_pipeline(
         "f1_macro": res_cls["f1_macro"],
         "f1_mean": res_cls["f1_mean"],
         "f1_std": res_cls["f1_std"],
+        "prec_macro": res_cls["prec_macro"],
+        "prec_mean": res_cls["prec_mean"],
+        "prec_std": res_cls["prec_std"],
+        "rec_macro": res_cls["rec_macro"],
+        "rec_mean": res_cls["rec_mean"],
+        "rec_std": res_cls["rec_std"],
+        "rec_gar_mean": res_cls["rec_gar_mean"],
+        "rec_gar_std": res_cls["rec_gar_std"],
+        "rec_ban_mean": res_cls["rec_ban_mean"],
+        "rec_ban_std": res_cls["rec_ban_std"],
         "matriz_confusao": res_cls["matriz_confusao"],
         "importancias": res_cls["importancias"],
         "peso_forma": res_cls["peso_forma"],

@@ -245,6 +245,14 @@ def executar_bateria(
                     "acc_std": round(res_m["acc_std"] * 100.0, 2),
                     "f1_mean": round(res_m["f1_mean"] * 100.0, 2),
                     "f1_std": round(res_m["f1_std"] * 100.0, 2),
+                    "prec_mean": round(res_m["prec_mean"] * 100.0, 2),
+                    "prec_std": round(res_m["prec_std"] * 100.0, 2),
+                    "rec_mean": round(res_m["rec_mean"] * 100.0, 2),
+                    "rec_std": round(res_m["rec_std"] * 100.0, 2),
+                    "rec_gar_mean": round(res_m["rec_gar_mean"] * 100.0, 2),
+                    "rec_gar_std": round(res_m["rec_gar_std"] * 100.0, 2),
+                    "rec_ban_mean": round(res_m["rec_ban_mean"] * 100.0, 2),
+                    "rec_ban_std": round(res_m["rec_ban_std"] * 100.0, 2),
                     "cm_garrafa_ok": tn,
                     "cm_garrafa_err": fp,
                     "cm_banana_err": fn,
@@ -275,8 +283,9 @@ def executar_bateria(
     with open(json_path, "w", encoding="utf-8") as f:
         json.dump(detalhes_json, f, indent=2, ensure_ascii=False)
 
+    n_total = linhas_resumo[0]["n_amostras"] if linhas_resumo else 0
     print("\n" + "=" * 110)
-    print("RESUMO COMPARATIVO (Stratified 5-Fold CV | 128 imagens pareadas com GT)")
+    print(f"RESUMO COMPARATIVO (Stratified 5-Fold CV | {n_total} imagens pareadas com GT)")
     print("=" * 110)
     for regime in regimes:
         print(f"\n### Regime: `{regime}`")
