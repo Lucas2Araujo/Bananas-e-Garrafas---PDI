@@ -34,8 +34,9 @@ jobs:
         id: yolo_export
         if: ${{ inputs.export_yolo }}
         run: |
-          uv pip install --system ultralytics onnx onnx2tf tensorflow-cpu tf-keras ai-edge-litert sng4onnx onnx-graphsurgeon joblib scikit-learn opencv-python-headless
-          python3 src/exportar_mobile.py --imgsz 320
+          uv venv --python 3.12 .export_venv
+          uv pip install --python .export_venv/bin/python ultralytics onnx onnx2tf tensorflow-cpu tf-keras ai-edge-litert sng4onnx onnx-graphsurgeon joblib scikit-learn opencv-python-headless
+          .export_venv/bin/python src/exportar_mobile.py --imgsz 320
           if [ -f mobile_assets/yolo26n_fp16.tflite ]; then
             cp mobile_assets/yolo26n_fp16.tflite app_flutter/assets/
             ls -lh app_flutter/assets/yolo26n_fp16.tflite
