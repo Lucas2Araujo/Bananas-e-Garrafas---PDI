@@ -75,9 +75,10 @@ class _EsteiraShellPageState extends State<EsteiraShellPage> {
   PdiConfig _liveConfig = PdiConfig.padraoModelo;
   RoiMode _liveRoiMode = RoiMode.yolo256;
 
-  // Controle de throttling
+  // Controle de throttling + reconexão automática ESP32
   bool _isProcessing = false;
   DateTime _lastFrameTime = DateTime.fromMillisecondsSinceEpoch(0);
+  Timer? _espHeartbeat;
 
   // Estado da UI Ao Vivo
   String _detectedState = 'WAIT';
@@ -137,6 +138,14 @@ class _EsteiraShellPageState extends State<EsteiraShellPage> {
         }
       });
     }
+
+    // Conecta automaticamente ao ESP32 (Wi-Fi 192.168.4.1 ou USB OTG) e mantém heartbeat leve
+    unawaited(_connectEsp32());
+    _espHeartbeat = Timer.periodic(const Duration(seconds: 4), (_) {
+      if (!_espConnected) {
+        unawaited(_connectEsp32());
+      }
+    });
 
     if (widget.cameras.isNotEmpty) {
       final backIdx = widget.cameras.indexWhere(
@@ -283,6 +292,237 @@ class _EsteiraShellPageState extends State<EsteiraShellPage> {
   Future<void> _toggleEspMode(Esp32Mode mode) async {
     final ok = await _esp32.setMode(mode);
     if (mounted) setState(() => _espConnected = ok);
+  }
+
+  void _openEsp32Sheet() {
+    String feedbackMsg = '';
+    bool testing = false;
+
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: const Color(0xFF111114),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
+      ),
+      builder: (ctx) {
+        return StatefulBuilder(
+          builder: (ctx, setSheetState) {
+            Future<void> runTest(String cmd, String desc) async {
+              setSheetState(() {
+                testing = true;
+                feedbackMsg = 'Enviando $cmd...';
+              });
+              _esp32.setIp(_ipController.text);
+              final ok = await _esp32.sendCommand(cmd, force: true);
+              if (mounted) setState(() => _espConnected = ok);
+              setSheetState(() {
+                testing = false;
+                feedbackMsg = ok
+                    ? '✓ $desc enviado (${_esp32.activeChannelLabel})'
+                    : '✗ Sem resposta do ESP32. Conecte no Wi-Fi "${Esp32Service.defaultSsid}" ou cabo OTG.';
+              });
+            }
+
+            return SafeArea(
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(
+                  16,
+                  14,
+                  16,
+                  MediaQuery.of(ctx).viewInsets.bottom + 18,
+                ),
+                child: SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Row(
+                            children: [
+                              Container(
+                                width: 11,
+                                height: 11,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  color: _espConnected
+                                      ? const Color(0xFF22C55E)
+                                      : const Color(0xFFEF4444),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Text(
+                                _espConnected
+                                    ? 'ESP32 ${_esp32.activeChannelLabel}'
+                                    : 'Conectar ao ESP32',
+                                style: const TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                            ],
+                          ),
+                          IconButton(
+                            onPressed: () => Navigator.pop(ctx),
+                            icon: const Icon(Icons.close_rounded),
+                          ),
+                        ],
+                      ),
+                      const Divider(color: Color(0xFF27272A)),
+
+                      // Cartão de instruções rápidas do Wi-Fi AP do ESP32
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF18181B),
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(color: const Color(0xFF27272A)),
+                        ),
+                        child: const Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Wi-Fi direto do ESP32 (sem roteador)',
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                                color: Color(0xFF22C55E),
+                              ),
+                            ),
+                            SizedBox(height: 4),
+                            Text(
+                              'Rede: ${Esp32Service.defaultSsid}   •   Senha: ${Esp32Service.defaultPass}\nIP fixo: ${Esp32Service.defaultIp}',
+                              style: TextStyle(fontSize: 12, color: Colors.white),
+                            ),
+                            SizedBox(height: 4),
+                            Text(
+                              'Dica Android: se aparecer "Sem internet", toque em Manter conectado (ou desligue os dados móveis durante a demo).',
+                              style: TextStyle(fontSize: 10, color: Color(0xFFA1A1AA)),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+
+                      // Modo Auto / Wi-Fi / USB OTG
+                      const Text('Modo de Conexão', style: TextStyle(fontSize: 12, color: Color(0xFFA1A1AA))),
+                      const SizedBox(height: 6),
+                      SegmentedButton<Esp32Mode>(
+                        segments: const [
+                          ButtonSegment(value: Esp32Mode.auto, label: Text('Auto', style: TextStyle(fontSize: 11))),
+                          ButtonSegment(value: Esp32Mode.wifi, label: Text('Wi-Fi', style: TextStyle(fontSize: 11))),
+                          ButtonSegment(value: Esp32Mode.usbOtg, label: Text('USB OTG', style: TextStyle(fontSize: 11))),
+                        ],
+                        selected: {_esp32.mode},
+                        onSelectionChanged: (s) async {
+                          setSheetState(() => testing = true);
+                          await _toggleEspMode(s.first);
+                          setSheetState(() {
+                            testing = false;
+                            feedbackMsg = _espConnected
+                                ? '✓ Conectado via ${_esp32.activeChannelLabel}'
+                                : '✗ ESP32 não encontrado';
+                          });
+                        },
+                      ),
+                      const SizedBox(height: 10),
+
+                      // Campo de IP + Botão Conectar Agora
+                      Row(
+                        children: [
+                          Expanded(
+                            child: SizedBox(
+                              height: 40,
+                              child: TextField(
+                                controller: _ipController,
+                                enabled: _esp32.mode != Esp32Mode.usbOtg,
+                                style: const TextStyle(fontSize: 13),
+                                decoration: const InputDecoration(
+                                  labelText: 'IP do ESP32',
+                                  contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                                  border: OutlineInputBorder(),
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          FilledButton.icon(
+                            onPressed: testing
+                                ? null
+                                : () async {
+                                    setSheetState(() {
+                                      testing = true;
+                                      feedbackMsg = 'Testando /status...';
+                                    });
+                                    await _connectEsp32();
+                                    setSheetState(() {
+                                      testing = false;
+                                      feedbackMsg = _espConnected
+                                          ? '✓ Conectado (${_esp32.activeChannelLabel})!'
+                                          : '✗ Sem resposta em ${_ipController.text}';
+                                    });
+                                  },
+                            icon: const Icon(Icons.wifi_find_rounded, size: 16),
+                            label: const Text('Conectar'),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 14),
+
+                      // Botões de Teste Rápido de Hardware (Buzzer + LEDs + LCD)
+                      const Text(
+                        'Testar Hardware Agora (LEDs + LCD + Buzzer)',
+                        style: TextStyle(fontSize: 12, color: Color(0xFFA1A1AA)),
+                      ),
+                      const SizedBox(height: 8),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: FilledButton.tonal(
+                              onPressed: testing ? null : () => runTest('B:95', 'Banana 95%'),
+                              child: const Text('Banana', style: TextStyle(fontSize: 12)),
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: FilledButton.tonal(
+                              onPressed: testing ? null : () => runTest('G:95', 'Garrafa 95%'),
+                              child: const Text('Garrafa', style: TextStyle(fontSize: 12)),
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: OutlinedButton(
+                              onPressed: testing ? null : () => runTest('WAIT', 'WAIT'),
+                              child: const Text('WAIT', style: TextStyle(fontSize: 12)),
+                            ),
+                          ),
+                        ],
+                      ),
+                      if (feedbackMsg.isNotEmpty) ...[
+                        const SizedBox(height: 10),
+                        Text(
+                          feedbackMsg,
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: feedbackMsg.startsWith('✓')
+                                ? const Color(0xFF22C55E)
+                                : const Color(0xFFFACC15),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
   }
 
   void _openSettingsSheet() {
@@ -565,6 +805,7 @@ class _EsteiraShellPageState extends State<EsteiraShellPage> {
 
   @override
   void dispose() {
+    _espHeartbeat?.cancel();
     _cameraController?.dispose();
     _worker?.dispose();
     _esp32.dispose();
@@ -626,6 +867,12 @@ class _EsteiraShellPageState extends State<EsteiraShellPage> {
                         icon: Icons.tune_rounded,
                         tooltip: 'Configurações',
                         onTap: _openSettingsSheet,
+                      ),
+                      const SizedBox(width: 8),
+                      _GlassIconButton(
+                        icon: _espConnected ? Icons.wifi_rounded : Icons.wifi_off_rounded,
+                        tooltip: 'ESP32 (Conectar / Testar)',
+                        onTap: _openEsp32Sheet,
                       ),
                     ],
                   ),
@@ -745,7 +992,7 @@ class _EsteiraShellPageState extends State<EsteiraShellPage> {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   GestureDetector(
-                    onTap: _openSettingsSheet,
+                    onTap: _openEsp32Sheet,
                     child: Row(
                       children: [
                         Container(
@@ -761,8 +1008,8 @@ class _EsteiraShellPageState extends State<EsteiraShellPage> {
                         const SizedBox(width: 6),
                         Text(
                           _espConnected
-                              ? 'ESP32 (${_esp32.mode == Esp32Mode.wifi ? "Wi-Fi" : "USB"})'
-                              : 'ESP32 Offline • Toque p/ config',
+                              ? 'ESP32 ${_esp32.activeChannelLabel}'
+                              : 'ESP32 Offline • Toque p/ conectar',
                           style: const TextStyle(fontSize: 11, color: Color(0xFFA1A1AA)),
                         ),
                       ],
