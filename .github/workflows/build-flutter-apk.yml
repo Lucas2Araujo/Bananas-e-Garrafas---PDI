@@ -31,12 +31,17 @@ jobs:
         uses: astral-sh/setup-uv@v5
 
       - name: Exportar YOLO TFLite (opcional)
+        id: yolo_export
         if: ${{ inputs.export_yolo }}
         run: |
-          uv pip install --system ultralytics onnx onnx2tf tensorflow-cpu tf-keras sng4onnx onnx-graphsurgeon joblib scikit-learn opencv-python-headless
-          python3 src/exportar_mobile.py --imgsz 320 || true
+          uv pip install --system ultralytics onnx onnx2tf tensorflow-cpu tf-keras ai-edge-litert sng4onnx onnx-graphsurgeon joblib scikit-learn opencv-python-headless
+          python3 src/exportar_mobile.py --imgsz 320
           if [ -f mobile_assets/yolo26n_fp16.tflite ]; then
             cp mobile_assets/yolo26n_fp16.tflite app_flutter/assets/
+            ls -lh app_flutter/assets/yolo26n_fp16.tflite
+            echo "embedded=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "embedded=false" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Setup Java 17
@@ -56,9 +61,13 @@ jobs:
         run: |
           flutter pub get
           if [ "${{ inputs.arm64_only }}" = "true" ]; then
-            flutter build apk --release --target-platform android-arm64
+            flutter build apk --release --target-platform android-arm64 \
+              --build-name="1.0.${{ github.run_number }}" \
+              --build-number="${{ github.run_number }}"
           else
-            flutter build apk --release
+            flutter build apk --release \
+              --build-name="1.0.${{ github.run_number }}" \
+              --build-number="${{ github.run_number }}"
           fi
 
       - name: Upload APK Artifact
@@ -85,7 +94,8 @@ jobs:
           name: "Esteira PDI Android ${{ steps.release_meta.outputs.tag }}"
           body: |
             Build automático do app Flutter (Android) — Classificador Banana vs. Garrafa PET.
-            - YOLO TFLite exportado: `${{ inputs.export_yolo }}`
+            - Versão / Build Number: `1.0.${{ github.run_number }}` (`versionCode=${{ github.run_number }}`)
+            - YOLO TFLite embutido: `${{ steps.yolo_export.outputs.embedded || 'false' }}`
             - Arquitetura arm64-only: `${{ inputs.arm64_only }}`
             - Commit: `${{ github.sha }}`
           files: |

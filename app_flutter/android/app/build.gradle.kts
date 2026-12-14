@@ -26,10 +26,18 @@ android {
         noCompress += "tflite"
     }
 
+    signingConfigs {
+        create("release") {
+            storeFile = file("esteira-pdi-release.jks")
+            storePassword = System.getenv("KEYSTORE_PASSWORD") ?: "esteira2026"
+            keyAlias = System.getenv("KEY_ALIAS") ?: "esteira_pdi"
+            keyPassword = System.getenv("KEY_PASSWORD") ?: "esteira2026"
+        }
+    }
+
     buildTypes {
         release {
-            // Signing with the debug keys for now, so `flutter build apk --release` works out of the box.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName("release")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",

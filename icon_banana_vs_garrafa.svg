@@ -1,0 +1,140 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <!-- Deep dark background gradient -->
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#14141C"/>
+      <stop offset="50%" stop-color="#0B0B10"/>
+      <stop offset="100%" stop-color="#07090F"/>
+    </linearGradient>
+
+    <!-- Warm yellow banana glow (left) -->
+    <radialGradient id="bananaGlow" cx="28%" cy="54%" r="36%">
+      <stop offset="0%" stop-color="#FACC15" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#FACC15" stop-opacity="0"/>
+    </radialGradient>
+
+    <!-- Cool cyan bottle glow (right) -->
+    <radialGradient id="bottleGlow" cx="74%" cy="50%" r="36%">
+      <stop offset="0%" stop-color="#38BDF8" stop-opacity="0.30"/>
+      <stop offset="100%" stop-color="#38BDF8" stop-opacity="0"/>
+    </radialGradient>
+
+    <!-- Banana body gradient -->
+    <linearGradient id="bananaGrad" x1="15%" y1="20%" x2="85%" y2="85%">
+      <stop offset="0%" stop-color="#FEF08A"/>
+      <stop offset="40%" stop-color="#FACC15"/>
+      <stop offset="85%" stop-color="#EAB308"/>
+      <stop offset="100%" stop-color="#CA8A04"/>
+    </linearGradient>
+
+    <!-- PET bottle body gradient -->
+    <linearGradient id="bottleGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#BAE6FD" stop-opacity="0.95"/>
+      <stop offset="45%" stop-color="#38BDF8" stop-opacity="0.90"/>
+      <stop offset="100%" stop-color="#0284C7" stop-opacity="0.95"/>
+    </linearGradient>
+
+    <!-- Bottle cap gradient -->
+    <linearGradient id="capGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#0EA5E9"/>
+      <stop offset="50%" stop-color="#7DD3FC"/>
+      <stop offset="100%" stop-color="#0369A1"/>
+    </linearGradient>
+
+    <!-- Emerald diagonal divider gradient -->
+    <linearGradient id="splitGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#22C55E" stop-opacity="0.1"/>
+      <stop offset="50%" stop-color="#4ADE80" stop-opacity="0.95"/>
+      <stop offset="100%" stop-color="#22C55E" stop-opacity="0.1"/>
+    </linearGradient>
+
+    <!-- Subtle drop shadow -->
+    <filter id="shadow" x="-15%" y="-15%" width="130%" height="130%">
+      <feDropShadow dx="0" dy="14" stdDeviation="16" flood-color="#000000" flood-opacity="0.55"/>
+    </filter>
+  </defs>
+
+  <!-- Background -->
+  <rect width="1024" height="1024" fill="url(#bgGrad)"/>
+  <rect width="1024" height="1024" fill="url(#bananaGlow)"/>
+  <rect width="1024" height="1024" fill="url(#bottleGlow)"/>
+
+  <!-- Subtle tech ROI corner brackets -->
+  <g stroke="#22C55E" stroke-width="10" stroke-linecap="round" fill="none" opacity="0.45">
+    <path d="M 110 210 L 110 120 L 200 120"/>
+    <path d="M 824 120 L 914 120 L 914 210"/>
+    <path d="M 110 814 L 110 904 L 200 904"/>
+    <path d="M 824 904 L 914 904 L 914 814"/>
+  </g>
+
+  <!-- Diagonal green scanner split -->
+  <line x1="600" y1="120" x2="424" y2="904" stroke="url(#splitGrad)" stroke-width="12" stroke-linecap="round"/>
+
+  <!-- LEFT: Vibrant Curved Banana -->
+  <g filter="url(#shadow)" transform="translate(20, 15)">
+    <!-- Banana crescent body -->
+    <path d="M 380 230
+             C 395 245, 405 280, 392 330
+             C 365 440, 295 565, 195 660
+             C 155 698, 128 730, 145 762
+             C 162 792, 215 798, 285 772
+             C 405 726, 488 605, 502 455
+             C 510 368, 482 290, 442 248
+             C 425 230, 408 210, 398 188
+             L 368 196
+             C 374 212, 376 222, 380 230 Z"
+          fill="url(#bananaGrad)" stroke="#FEF9C3" stroke-width="6" stroke-linejoin="round"/>
+    <!-- Inner ridge highlight -->
+    <path d="M 412 295
+             C 428 415, 378 585, 250 708
+             C 220 736, 196 746, 182 742"
+          fill="none" stroke="#FEF9C3" stroke-width="14" stroke-linecap="round" opacity="0.55"/>
+    <!-- Dark banana stem (top) -->
+    <path d="M 366 196 L 398 186 L 388 156 C 384 146, 372 144, 362 150 L 356 164 Z"
+          fill="#713F12" stroke="#422006" stroke-width="5" stroke-linejoin="round"/>
+    <!-- Dark banana tip (bottom) -->
+    <circle cx="146" cy="756" r="14" fill="#422006"/>
+  </g>
+
+  <!-- RIGHT: Translucent Cyan PET Bottle -->
+  <g filter="url(#shadow)" transform="translate(650, 515) rotate(12) translate(-650, -515)">
+    <!-- Bottle Cap -->
+    <rect x="650" y="185" width="96" height="46" rx="12" fill="url(#capGrad)" stroke="#E0F2FE" stroke-width="5"/>
+    <!-- Neck ring -->
+    <rect x="642" y="232" width="112" height="16" rx="8" fill="#0284C7"/>
+    <!-- Bottle body silhouette -->
+    <path d="M 656 248
+             L 740 248
+             L 744 295
+             C 788 320, 814 365, 814 420
+             L 814 505
+             C 800 520, 800 555, 814 570
+             L 814 755
+             C 814 796, 782 824, 742 824
+             L 654 824
+             C 614 824, 582 796, 582 755
+             L 582 570
+             C 596 555, 596 520, 582 505
+             L 582 420
+             C 582 365, 608 320, 652 295 Z"
+          fill="url(#bottleGrad)" stroke="#E0F2FE" stroke-width="6" stroke-linejoin="round"/>
+    <!-- Label band -->
+    <rect x="588" y="490" width="220" height="132" rx="10" fill="#0C4A6E" opacity="0.65"/>
+    <!-- Rib lines on PET bottle -->
+    <line x1="604" y1="670" x2="792" y2="670" stroke="#E0F2FE" stroke-width="7" stroke-linecap="round" opacity="0.5"/>
+    <line x1="604" y1="712" x2="792" y2="712" stroke="#E0F2FE" stroke-width="7" stroke-linecap="round" opacity="0.5"/>
+    <line x1="604" y1="754" x2="792" y2="754" stroke="#E0F2FE" stroke-width="7" stroke-linecap="round" opacity="0.4"/>
+    <!-- Glossy vertical reflection -->
+    <path d="M 622 390 L 622 765" stroke="#FFFFFF" stroke-width="16" stroke-linecap="round" opacity="0.38"/>
+    <!-- Subtle recycling triangle emblem on label -->
+    <g transform="translate(698, 556)" stroke="#7DD3FC" stroke-width="8" fill="none" stroke-linecap="round" stroke-linejoin="round">
+      <polygon points="0,-32 30,22 -30,22"/>
+    </g>
+  </g>
+
+  <!-- Center VS Badge -->
+  <g filter="url(#shadow)">
+    <circle cx="512" cy="512" r="82" fill="#09090B" stroke="#22C55E" stroke-width="10"/>
+    <text x="512" y="535" text-anchor="middle" font-family="DejaVu Sans, Arial, sans-serif" font-weight="900" font-size="68" fill="#FFFFFF" letter-spacing="2">VS</text>
+  </g>
+</svg>
