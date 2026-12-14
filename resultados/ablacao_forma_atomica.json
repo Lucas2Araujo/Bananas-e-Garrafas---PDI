@@ -1,0 +1,226 @@
+{
+  "n_imagens": 500,
+  "tempo_s": 150.9,
+  "base_textura": {
+    "svm_f1": 91.06,
+    "rf_f1": 90.23
+  },
+  "isolados": [
+    {
+      "key": "solidez",
+      "label": "Solidez (1d)",
+      "svm_f1": 81.03,
+      "svm_std": 2.5,
+      "svm_err": 93,
+      "rf_f1": 76.31,
+      "rf_std": 3.41,
+      "rf_err": 117
+    },
+    {
+      "key": "fourier",
+      "label": "Fourier (12d)",
+      "svm_f1": 80.12,
+      "svm_std": 3.1,
+      "svm_err": 98,
+      "rf_f1": 79.56,
+      "rf_std": 4.41,
+      "rf_err": 100
+    },
+    {
+      "key": "compacidade",
+      "label": "Compacidade (1d)",
+      "svm_f1": 69.39,
+      "svm_std": 1.62,
+      "svm_err": 153,
+      "rf_f1": 66.7,
+      "rf_std": 2.67,
+      "rf_err": 166
+    },
+    {
+      "key": "chain_inv",
+      "label": "Chain Code Inv. (8d)",
+      "svm_f1": 65.66,
+      "svm_std": 3.29,
+      "svm_err": 171,
+      "rf_f1": 64.4,
+      "rf_std": 2.99,
+      "rf_err": 176
+    },
+    {
+      "key": "excentricidade",
+      "label": "Excentricidade (1d)",
+      "svm_f1": 62.18,
+      "svm_std": 3.09,
+      "svm_err": 186,
+      "rf_f1": 56.54,
+      "rf_std": 4.3,
+      "rf_err": 215
+    },
+    {
+      "key": "hu",
+      "label": "Momentos de Hu (7d)",
+      "svm_f1": 62.16,
+      "svm_std": 8.34,
+      "svm_err": 187,
+      "rf_f1": 71.73,
+      "rf_std": 2.7,
+      "rf_err": 137
+    },
+    {
+      "key": "aspect_ratio",
+      "label": "Aspect Ratio (1d)",
+      "svm_f1": 54.75,
+      "svm_std": 3.39,
+      "svm_err": 214,
+      "rf_f1": 52.33,
+      "rf_std": 3.15,
+      "rf_err": 235
+    }
+  ],
+  "ganho_marginal_com_textura": [
+    {
+      "key": "solidez",
+      "label": "+ Solidez (1d)",
+      "svm_f1": 91.92,
+      "svm_std": 2.75,
+      "svm_delta": 0.86,
+      "rf_f1": 90.91,
+      "rf_std": 2.59,
+      "rf_delta": 0.68
+    },
+    {
+      "key": "compacidade",
+      "label": "+ Compacidade (1d)",
+      "svm_f1": 91.92,
+      "svm_std": 2.89,
+      "svm_delta": 0.86,
+      "rf_f1": 90.28,
+      "rf_std": 3.86,
+      "rf_delta": 0.05
+    },
+    {
+      "key": "aspect_ratio",
+      "label": "+ Aspect Ratio (1d)",
+      "svm_f1": 91.27,
+      "svm_std": 2.84,
+      "svm_delta": 0.21,
+      "rf_f1": 89.84,
+      "rf_std": 3.5,
+      "rf_delta": -0.39
+    },
+    {
+      "key": "chain_inv",
+      "label": "+ Chain Code Inv. (8d)",
+      "svm_f1": 91.1,
+      "svm_std": 2.34,
+      "svm_delta": 0.04,
+      "rf_f1": 90.28,
+      "rf_std": 2.44,
+      "rf_delta": 0.05
+    },
+    {
+      "key": "hu",
+      "label": "+ Momentos de Hu (7d)",
+      "svm_f1": 90.7,
+      "svm_std": 3.46,
+      "svm_delta": -0.36,
+      "rf_f1": 90.52,
+      "rf_std": 2.38,
+      "rf_delta": 0.29
+    },
+    {
+      "key": "excentricidade",
+      "label": "+ Excentricidade (1d)",
+      "svm_f1": 90.68,
+      "svm_std": 3.04,
+      "svm_delta": -0.38,
+      "rf_f1": 90.08,
+      "rf_std": 3.3,
+      "rf_delta": -0.15
+    },
+    {
+      "key": "fourier",
+      "label": "+ Fourier (12d)",
+      "svm_f1": 90.46,
+      "svm_std": 2.85,
+      "svm_delta": -0.6,
+      "rf_f1": 88.19,
+      "rf_std": 2.81,
+      "rf_delta": -2.04
+    }
+  ],
+  "incremental": [
+    {
+      "label": "Base: Haralick + Gabor (20d)",
+      "svm_f1": 91.06,
+      "svm_std": 3.13,
+      "svm_err": 43,
+      "rf_f1": 90.23,
+      "rf_std": 3.67,
+      "rf_err": 47
+    },
+    {
+      "label": "+ Solidez (21d)",
+      "svm_f1": 91.92,
+      "svm_std": 2.75,
+      "svm_err": 39,
+      "rf_f1": 90.91,
+      "rf_std": 2.59,
+      "rf_err": 44
+    },
+    {
+      "label": "+ Solidez + ChainInv (29d)",
+      "svm_f1": 91.89,
+      "svm_std": 2.89,
+      "svm_err": 39,
+      "rf_f1": 91.95,
+      "rf_std": 2.57,
+      "rf_err": 39
+    },
+    {
+      "label": "+ Solidez + ChainInv + Compacidade (30d)",
+      "svm_f1": 92.32,
+      "svm_std": 2.54,
+      "svm_err": 37,
+      "rf_f1": 92.39,
+      "rf_std": 2.73,
+      "rf_err": 37
+    },
+    {
+      "label": "+ Solidez + ChainInv + Comp + AspectRatio (31d)",
+      "svm_f1": 92.52,
+      "svm_std": 3.13,
+      "svm_err": 36,
+      "rf_f1": 91.98,
+      "rf_std": 3.53,
+      "rf_err": 39
+    },
+    {
+      "label": "+ ... + Excentricidade (32d)",
+      "svm_f1": 92.09,
+      "svm_std": 3.92,
+      "svm_err": 38,
+      "rf_f1": 91.98,
+      "rf_std": 3.26,
+      "rf_err": 39
+    },
+    {
+      "label": "+ ... + Hu (39d)",
+      "svm_f1": 91.45,
+      "svm_std": 3.32,
+      "svm_err": 41,
+      "rf_f1": 92.18,
+      "rf_std": 2.64,
+      "rf_err": 38
+    },
+    {
+      "label": "+ ... + LBP_ROI (49d)",
+      "svm_f1": 93.77,
+      "svm_std": 3.22,
+      "svm_err": 30,
+      "rf_f1": 91.79,
+      "rf_std": 2.83,
+      "rf_err": 40
+    }
+  ]
+}

@@ -1,15 +1,15 @@
 {
-  "n_imagens": 474,
+  "n_imagens": 572,
   "modelo": "openai/clip-vit-base-patch32",
-  "tempo_s": 30.74,
+  "tempo_s": 47.74,
   "subclasses": {
-    "banana_inteira": 60,
-    "casca_banana": 111,
-    "banana_madura": 10,
-    "garrafa_inteira": 234,
+    "banana_inteira": 101,
+    "casca_banana": 167,
+    "banana_madura": 14,
+    "garrafa_inteira": 231,
     "garrafa_amassada": 59
   },
-  "n_quase_duplicatas": 193,
+  "n_quase_duplicatas": 233,
   "quase_duplicatas": [
     {
       "img_a": "organico/002077.jpg",
@@ -78,6 +78,12 @@
       "similaridade": 0.974
     },
     {
+      "img_a": "organico/002025.jpg",
+      "img_b": "organico/002157.jpg",
+      "mesma_classe": true,
+      "similaridade": 0.9726
+    },
+    {
       "img_a": "organico/002077.jpg",
       "img_b": "organico/002116.jpg",
       "mesma_classe": true,
@@ -102,6 +108,12 @@
       "similaridade": 0.9702
     },
     {
+      "img_a": "organico/002182.jpg",
+      "img_b": "organico/002183.jpg",
+      "mesma_classe": true,
+      "similaridade": 0.9688
+    },
+    {
       "img_a": "organico/002068.jpg",
       "img_b": "organico/002086.jpg",
       "mesma_classe": true,
@@ -112,6 +124,12 @@
       "img_b": "organico/002076.jpg",
       "mesma_classe": true,
       "similaridade": 0.9681
+    },
+    {
+      "img_a": "organico/002059.jpg",
+      "img_b": "organico/002143.jpg",
+      "mesma_classe": true,
+      "similaridade": 0.9679
     },
     {
       "img_a": "organico/000309.jpg",
@@ -146,6 +164,12 @@
     {
       "img_a": "organico/002073.jpg",
       "img_b": "organico/002119.jpg",
+      "mesma_classe": true,
+      "similaridade": 0.9667
+    },
+    {
+      "img_a": "organico/002241.jpg",
+      "img_b": "organico/002242.jpg",
       "mesma_classe": true,
       "similaridade": 0.9667
     },
@@ -270,6 +294,12 @@
       "similaridade": 0.9632
     },
     {
+      "img_a": "organico/002122.jpg",
+      "img_b": "organico/002220.jpg",
+      "mesma_classe": true,
+      "similaridade": 0.9632
+    },
+    {
       "img_a": "organico/002068.jpg",
       "img_b": "organico/002119.jpg",
       "mesma_classe": true,
@@ -348,6 +378,12 @@
       "similaridade": 0.9615
     },
     {
+      "img_a": "organico/002200.jpg",
+      "img_b": "organico/002236.jpg",
+      "mesma_classe": true,
+      "similaridade": 0.9615
+    },
+    {
       "img_a": "organico/002062.jpg",
       "img_b": "organico/002073.jpg",
       "mesma_classe": true,
@@ -372,6 +408,18 @@
       "similaridade": 0.9611
     },
     {
+      "img_a": "organico/002194.jpg",
+      "img_b": "organico/002195.jpg",
+      "mesma_classe": true,
+      "similaridade": 0.9611
+    },
+    {
+      "img_a": "organico/002201.jpg",
+      "img_b": "organico/002203.jpg",
+      "mesma_classe": true,
+      "similaridade": 0.9611
+    },
+    {
       "img_a": "organico/002080.jpg",
       "img_b": "organico/002114.jpg",
       "mesma_classe": true,
@@ -388,6 +436,12 @@
       "img_b": "organico/002113.jpg",
       "mesma_classe": true,
       "similaridade": 0.9609
+    },
+    {
+      "img_a": "organico/001211.jpg",
+      "img_b": "organico/002174.jpg",
+      "mesma_classe": true,
+      "similaridade": 0.9608
     },
     {
       "img_a": "organico/001812.jpg",
@@ -420,12 +474,6 @@
       "similaridade": 0.9605
     },
     {
-      "img_a": "reciclavel/002141.jpg",
-      "img_b": "reciclavel/002149.jpg",
-      "mesma_classe": true,
-      "similaridade": 0.9605
-    },
-    {
       "img_a": "organico/002081.jpg",
       "img_b": "organico/002119.jpg",
       "mesma_classe": true,
@@ -444,6 +492,12 @@
       "similaridade": 0.9601
     },
     {
+      "img_a": "organico/000311.jpg",
+      "img_b": "organico/002157.jpg",
+      "mesma_classe": true,
+      "similaridade": 0.9599
+    },
+    {
       "img_a": "organico/20261209_081916.jpg",
       "img_b": "organico/20261209_103201.jpg",
       "mesma_classe": true,
@@ -456,8 +510,20 @@
       "similaridade": 0.9597
     },
     {
+      "img_a": "organico/002146.jpg",
+      "img_b": "organico/002152.jpg",
+      "mesma_classe": true,
+      "similaridade": 0.9597
+    },
+    {
       "img_a": "organico/002071.jpg",
       "img_b": "organico/002073.jpg",
+      "mesma_classe": true,
+      "similaridade": 0.9596
+    },
+    {
+      "img_a": "organico/002126.jpg",
+      "img_b": "organico/002169.jpg",
       "mesma_classe": true,
       "similaridade": 0.9596
     },
@@ -480,6 +546,12 @@
       "similaridade": 0.9591
     },
     {
+      "img_a": "organico/002054.jpg",
+      "img_b": "organico/002205.jpg",
+      "mesma_classe": true,
+      "similaridade": 0.959
+    },
+    {
       "img_a": "organico/002074.jpg",
       "img_b": "organico/002119.jpg",
       "mesma_classe": true,
@@ -490,6 +562,12 @@
       "img_b": "reciclavel/20261209_083304.jpg",
       "mesma_classe": true,
       "similaridade": 0.9588
+    },
+    {
+      "img_a": "organico/000301.jpg",
+      "img_b": "organico/002157.jpg",
+      "mesma_classe": true,
+      "similaridade": 0.9587
     },
     {
       "img_a": "organico/002068.jpg",
@@ -520,6 +598,12 @@
       "img_b": "organico/002093.jpg",
       "mesma_classe": true,
       "similaridade": 0.9584
+    },
+    {
+      "img_a": "organico/002140.jpg",
+      "img_b": "organico/002149.jpg",
+      "mesma_classe": true,
+      "similaridade": 0.9583
     },
     {
       "img_a": "organico/002031.jpg",
@@ -558,10 +642,22 @@
       "similaridade": 0.9577
     },
     {
+      "img_a": "organico/002159.jpg",
+      "img_b": "organico/002190.jpg",
+      "mesma_classe": true,
+      "similaridade": 0.9575
+    },
+    {
       "img_a": "organico/000301.jpg",
       "img_b": "organico/000327.jpg",
       "mesma_classe": true,
       "similaridade": 0.9574
+    },
+    {
+      "img_a": "organico/002205.jpg",
+      "img_b": "organico/002206.jpg",
+      "mesma_classe": true,
+      "similaridade": 0.9573
     },
     {
       "img_a": "organico/20261209_081904.jpg",
@@ -594,8 +690,26 @@
       "similaridade": 0.9569
     },
     {
+      "img_a": "organico/000301.jpg",
+      "img_b": "organico/002166.jpg",
+      "mesma_classe": true,
+      "similaridade": 0.9568
+    },
+    {
       "img_a": "organico/000324.jpg",
       "img_b": "organico/002024.jpg",
+      "mesma_classe": true,
+      "similaridade": 0.9566
+    },
+    {
+      "img_a": "organico/002074.jpg",
+      "img_b": "organico/002146.jpg",
+      "mesma_classe": true,
+      "similaridade": 0.9566
+    },
+    {
+      "img_a": "organico/002140.jpg",
+      "img_b": "organico/002157.jpg",
       "mesma_classe": true,
       "similaridade": 0.9566
     },
@@ -660,6 +774,12 @@
       "similaridade": 0.9556
     },
     {
+      "img_a": "organico/000324.jpg",
+      "img_b": "organico/002157.jpg",
+      "mesma_classe": true,
+      "similaridade": 0.9555
+    },
+    {
       "img_a": "organico/002062.jpg",
       "img_b": "organico/002093.jpg",
       "mesma_classe": true,
@@ -690,6 +810,12 @@
       "similaridade": 0.9553
     },
     {
+      "img_a": "organico/002191.jpg",
+      "img_b": "organico/002234.jpg",
+      "mesma_classe": true,
+      "similaridade": 0.9553
+    },
+    {
       "img_a": "organico/002085.jpg",
       "img_b": "organico/002116.jpg",
       "mesma_classe": true,
@@ -710,6 +836,12 @@
     {
       "img_a": "organico/002061.jpg",
       "img_b": "organico/002073.jpg",
+      "mesma_classe": true,
+      "similaridade": 0.9549
+    },
+    {
+      "img_a": "organico/002174.jpg",
+      "img_b": "organico/002234.jpg",
       "mesma_classe": true,
       "similaridade": 0.9549
     },
@@ -810,6 +942,18 @@
       "similaridade": 0.9542
     },
     {
+      "img_a": "organico/002114.jpg",
+      "img_b": "organico/002143.jpg",
+      "mesma_classe": true,
+      "similaridade": 0.9541
+    },
+    {
+      "img_a": "organico/002157.jpg",
+      "img_b": "organico/002166.jpg",
+      "mesma_classe": true,
+      "similaridade": 0.9541
+    },
+    {
       "img_a": "organico/000301.jpg",
       "img_b": "organico/002031.jpg",
       "mesma_classe": true,
@@ -870,10 +1014,28 @@
       "similaridade": 0.9534
     },
     {
+      "img_a": "organico/002179.jpg",
+      "img_b": "organico/002234.jpg",
+      "mesma_classe": true,
+      "similaridade": 0.9533
+    },
+    {
       "img_a": "organico/002078.jpg",
       "img_b": "organico/002114.jpg",
       "mesma_classe": true,
       "similaridade": 0.9531
+    },
+    {
+      "img_a": "organico/002164.jpg",
+      "img_b": "organico/002172.jpg",
+      "mesma_classe": true,
+      "similaridade": 0.9531
+    },
+    {
+      "img_a": "organico/000301.jpg",
+      "img_b": "organico/002140.jpg",
+      "mesma_classe": true,
+      "similaridade": 0.953
     },
     {
       "img_a": "organico/001211.jpg",
@@ -930,6 +1092,12 @@
       "similaridade": 0.9524
     },
     {
+      "img_a": "organico/002237.jpg",
+      "img_b": "organico/002242.jpg",
+      "mesma_classe": true,
+      "similaridade": 0.9524
+    },
+    {
       "img_a": "organico/002077.jpg",
       "img_b": "organico/002080.jpg",
       "mesma_classe": true,
@@ -948,6 +1116,18 @@
       "similaridade": 0.952
     },
     {
+      "img_a": "organico/002174.jpg",
+      "img_b": "organico/002242.jpg",
+      "mesma_classe": true,
+      "similaridade": 0.952
+    },
+    {
+      "img_a": "organico/002195.jpg",
+      "img_b": "organico/002197.jpg",
+      "mesma_classe": true,
+      "similaridade": 0.952
+    },
+    {
       "img_a": "reciclavel/001803.jpg",
       "img_b": "reciclavel/001820.jpg",
       "mesma_classe": true,
@@ -962,6 +1142,12 @@
     {
       "img_a": "organico/001513.jpg",
       "img_b": "organico/001515.jpg",
+      "mesma_classe": true,
+      "similaridade": 0.9518
+    },
+    {
+      "img_a": "organico/001522.jpg",
+      "img_b": "organico/002174.jpg",
       "mesma_classe": true,
       "similaridade": 0.9518
     },
@@ -986,6 +1172,12 @@
     {
       "img_a": "organico/002115.jpg",
       "img_b": "organico/002119.jpg",
+      "mesma_classe": true,
+      "similaridade": 0.9517
+    },
+    {
+      "img_a": "organico/002140.jpg",
+      "img_b": "organico/002143.jpg",
       "mesma_classe": true,
       "similaridade": 0.9517
     },
@@ -1092,6 +1284,12 @@
       "similaridade": 0.9511
     },
     {
+      "img_a": "organico/002149.jpg",
+      "img_b": "organico/002157.jpg",
+      "mesma_classe": true,
+      "similaridade": 0.951
+    },
+    {
       "img_a": "organico/002077.jpg",
       "img_b": "organico/002081.jpg",
       "mesma_classe": true,
@@ -1100,6 +1298,12 @@
     {
       "img_a": "organico/002072.jpg",
       "img_b": "organico/002091.jpg",
+      "mesma_classe": true,
+      "similaridade": 0.9508
+    },
+    {
+      "img_a": "organico/002164.jpg",
+      "img_b": "organico/002168.jpg",
       "mesma_classe": true,
       "similaridade": 0.9508
     },
@@ -1134,6 +1338,18 @@
       "similaridade": 0.9505
     },
     {
+      "img_a": "organico/002054.jpg",
+      "img_b": "organico/002201.jpg",
+      "mesma_classe": true,
+      "similaridade": 0.9504
+    },
+    {
+      "img_a": "organico/002077.jpg",
+      "img_b": "organico/002146.jpg",
+      "mesma_classe": true,
+      "similaridade": 0.9504
+    },
+    {
       "img_a": "reciclavel/001803.jpg",
       "img_b": "reciclavel/002014.jpg",
       "mesma_classe": true,
@@ -1146,14 +1362,38 @@
       "similaridade": 0.9502
     },
     {
+      "img_a": "organico/002023.jpg",
+      "img_b": "organico/002166.jpg",
+      "mesma_classe": true,
+      "similaridade": 0.9502
+    },
+    {
+      "img_a": "organico/002120.jpg",
+      "img_b": "organico/002220.jpg",
+      "mesma_classe": true,
+      "similaridade": 0.9502
+    },
+    {
+      "img_a": "organico/002172.jpg",
+      "img_b": "organico/002183.jpg",
+      "mesma_classe": true,
+      "similaridade": 0.9502
+    },
+    {
+      "img_a": "organico/002017.jpg",
+      "img_b": "organico/002229.jpg",
+      "mesma_classe": true,
+      "similaridade": 0.9501
+    },
+    {
       "img_a": "organico/002076.jpg",
       "img_b": "organico/002114.jpg",
       "mesma_classe": true,
       "similaridade": 0.9501
     },
     {
-      "img_a": "reciclavel/002141.jpg",
-      "img_b": "reciclavel/002145.jpg",
+      "img_a": "organico/002122.jpg",
+      "img_b": "organico/002206.jpg",
       "mesma_classe": true,
       "similaridade": 0.9501
     },
@@ -1217,38 +1457,59 @@
   "top10_outliers_por_classe": {
     "organico": [
       {
+        "filepath": "organico/002226.jpg",
+        "centroid_sim": 0.6884,
+        "subclass": "casca_banana",
+        "subclass_conf": 0.9722,
+        "clip_sanidade": "organico"
+      },
+      {
         "filepath": "organico/000312.jpg",
-        "centroid_sim": 0.7894,
+        "centroid_sim": 0.7817,
         "subclass": "banana_inteira",
         "subclass_conf": 0.694,
         "clip_sanidade": "organico"
       },
       {
         "filepath": "organico/002035.jpg",
-        "centroid_sim": 0.7924,
+        "centroid_sim": 0.7897,
         "subclass": "casca_banana",
         "subclass_conf": 0.5449,
         "clip_sanidade": "organico"
       },
       {
+        "filepath": "organico/002161.jpg",
+        "centroid_sim": 0.7918,
+        "subclass": "casca_banana",
+        "subclass_conf": 0.9641,
+        "clip_sanidade": "organico"
+      },
+      {
+        "filepath": "organico/002222.jpg",
+        "centroid_sim": 0.7949,
+        "subclass": "casca_banana",
+        "subclass_conf": 0.9644,
+        "clip_sanidade": "organico"
+      },
+      {
         "filepath": "organico/002137.jpg",
-        "centroid_sim": 0.8051,
+        "centroid_sim": 0.8078,
         "subclass": "casca_banana",
         "subclass_conf": 0.9706,
         "clip_sanidade": "organico"
       },
       {
-        "filepath": "organico/20261209_091949.jpg",
-        "centroid_sim": 0.8067,
-        "subclass": "casca_banana",
-        "subclass_conf": 0.9838,
+        "filepath": "organico/002162.jpg",
+        "centroid_sim": 0.8079,
+        "subclass": "banana_inteira",
+        "subclass_conf": 0.9221,
         "clip_sanidade": "organico"
       },
       {
-        "filepath": "organico/002136.jpg",
-        "centroid_sim": 0.8125,
+        "filepath": "organico/20261209_091949.jpg",
+        "centroid_sim": 0.8144,
         "subclass": "casca_banana",
-        "subclass_conf": 0.9967,
+        "subclass_conf": 0.9838,
         "clip_sanidade": "organico"
       },
       {
@@ -1259,104 +1520,83 @@
         "clip_sanidade": "organico"
       },
       {
-        "filepath": "organico/001226.jpg",
-        "centroid_sim": 0.8179,
+        "filepath": "organico/002136.jpg",
+        "centroid_sim": 0.8185,
         "subclass": "casca_banana",
-        "subclass_conf": 0.9929,
-        "clip_sanidade": "organico"
-      },
-      {
-        "filepath": "organico/20261209_082120.jpg",
-        "centroid_sim": 0.8229,
-        "subclass": "banana_inteira",
-        "subclass_conf": 0.5862,
-        "clip_sanidade": "organico"
-      },
-      {
-        "filepath": "organico/20261209_103322.jpg",
-        "centroid_sim": 0.8375,
-        "subclass": "casca_banana",
-        "subclass_conf": 0.9887,
-        "clip_sanidade": "organico"
-      },
-      {
-        "filepath": "organico/002108.jpg",
-        "centroid_sim": 0.8389,
-        "subclass": "casca_banana",
-        "subclass_conf": 0.7735,
+        "subclass_conf": 0.9967,
         "clip_sanidade": "organico"
       }
     ],
     "reciclavel": [
       {
         "filepath": "reciclavel/002017.jpg",
-        "centroid_sim": 0.6205,
+        "centroid_sim": 0.6211,
         "subclass": "garrafa_amassada",
         "subclass_conf": 0.9883,
         "clip_sanidade": "outro"
       },
       {
         "filepath": "reciclavel/002018.jpg",
-        "centroid_sim": 0.6951,
+        "centroid_sim": 0.6952,
         "subclass": "garrafa_amassada",
         "subclass_conf": 0.8718,
         "clip_sanidade": "reciclavel"
       },
       {
         "filepath": "reciclavel/002028.jpg",
-        "centroid_sim": 0.7229,
+        "centroid_sim": 0.7227,
         "subclass": "garrafa_inteira",
         "subclass_conf": 0.9431,
         "clip_sanidade": "reciclavel"
       },
       {
         "filepath": "reciclavel/001202.jpg",
-        "centroid_sim": 0.7432,
+        "centroid_sim": 0.7439,
         "subclass": "garrafa_amassada",
         "subclass_conf": 0.995,
         "clip_sanidade": "reciclavel"
       },
       {
         "filepath": "reciclavel/002019.jpg",
-        "centroid_sim": 0.7494,
+        "centroid_sim": 0.75,
         "subclass": "garrafa_amassada",
         "subclass_conf": 0.6248,
         "clip_sanidade": "reciclavel"
       },
       {
         "filepath": "reciclavel/002135.jpg",
-        "centroid_sim": 0.7571,
+        "centroid_sim": 0.7574,
         "subclass": "garrafa_inteira",
         "subclass_conf": 0.7766,
         "clip_sanidade": "reciclavel"
       },
       {
         "filepath": "reciclavel/000607.jpg",
-        "centroid_sim": 0.769,
+        "centroid_sim": 0.7695,
         "subclass": "garrafa_inteira",
         "subclass_conf": 0.8868,
         "clip_sanidade": "reciclavel"
       },
       {
         "filepath": "reciclavel/002129.jpg",
-        "centroid_sim": 0.7697,
+        "centroid_sim": 0.7696,
         "subclass": "garrafa_amassada",
         "subclass_conf": 0.7854,
         "clip_sanidade": "reciclavel"
       },
       {
         "filepath": "reciclavel/002036.jpg",
-        "centroid_sim": 0.7748,
+        "centroid_sim": 0.7744,
         "subclass": "garrafa_inteira",
         "subclass_conf": 0.976,
         "clip_sanidade": "reciclavel"
       },
       {
-        "filepath": "reciclavel/20261209_083351.jpg",
-        "centroid_sim": 0.7775,
+        "filepath": "reciclavel/002090.jpg",
+        "centroid_sim": 0.7779,
         "subclass": "garrafa_inteira",
-        "subclass_conf": 0.5576,
-        "clip_sanidade": "outro"
+        "subclass_conf": 0.9437,
+        "clip_sanidade": "reciclavel"
       }
     ]
   }

@@ -1,0 +1,1354 @@
+{
+  "n_imagens": 571,
+  "n_garrafas": 290,
+  "n_bananas": 281,
+  "tempo_s": 1865.6,
+  "melhor_preproc_morf": "g=1.5 | Mediana 5x5 | filtro->g | Fech 5x5 + Fill",
+  "bloco1_preproc_morf": [
+    {
+      "nome": "g=1.5 | Gauss 5x5 | filtro->g | Fech 5x5 + Fill (Ref)",
+      "iou": 0.8038,
+      "dice": 0.8721,
+      "svm_f1": 91.93,
+      "svm_std": 1.86,
+      "rf_f1": 90.72,
+      "rf_std": 2.73
+    },
+    {
+      "nome": "g=1.0 | Gauss 5x5 | filtro->g | Fech 5x5 + Fill",
+      "iou": 0.7564,
+      "dice": 0.8369,
+      "svm_f1": 91.06,
+      "svm_std": 1.6,
+      "rf_f1": 90.54,
+      "rf_std": 2.94
+    },
+    {
+      "nome": "g=1.25| Gauss 5x5 | filtro->g | Fech 5x5 + Fill",
+      "iou": 0.7843,
+      "dice": 0.8579,
+      "svm_f1": 91.93,
+      "svm_std": 1.7,
+      "rf_f1": 89.14,
+      "rf_std": 2.63
+    },
+    {
+      "nome": "g=1.75| Gauss 5x5 | filtro->g | Fech 5x5 + Fill",
+      "iou": 0.8148,
+      "dice": 0.8798,
+      "svm_f1": 91.76,
+      "svm_std": 1.27,
+      "rf_f1": 90.01,
+      "rf_std": 2.23
+    },
+    {
+      "nome": "g=2.0 | Gauss 5x5 | filtro->g | Fech 5x5 + Fill",
+      "iou": 0.8197,
+      "dice": 0.8831,
+      "svm_f1": 91.92,
+      "svm_std": 1.03,
+      "rf_f1": 90.53,
+      "rf_std": 0.82
+    },
+    {
+      "nome": "g=1.5 | Gauss 3x3 | filtro->g | Fech 5x5 + Fill",
+      "iou": 0.8079,
+      "dice": 0.8752,
+      "svm_f1": 91.58,
+      "svm_std": 1.87,
+      "rf_f1": 90.18,
+      "rf_std": 2.36
+    },
+    {
+      "nome": "g=1.5 | Mediana 5x5 | filtro->g | Fech 5x5 + Fill",
+      "iou": 0.794,
+      "dice": 0.8643,
+      "svm_f1": 93.16,
+      "svm_std": 2.08,
+      "rf_f1": 89.49,
+      "rf_std": 2.92
+    },
+    {
+      "nome": "g=1.5 | Sem Filtro | filtro->g | Fech 5x5 + Fill",
+      "iou": 0.8188,
+      "dice": 0.8828,
+      "svm_f1": 92.1,
+      "svm_std": 2.78,
+      "rf_f1": 90.19,
+      "rf_std": 2.24
+    },
+    {
+      "nome": "g=1.5 | Gauss 5x5 | g->filtro | Fech 5x5 + Fill",
+      "iou": 0.8021,
+      "dice": 0.871,
+      "svm_f1": 92.81,
+      "svm_std": 1.69,
+      "rf_f1": 90.36,
+      "rf_std": 2.33
+    },
+    {
+      "nome": "g=1.5 | Gauss 5x5 | filtro->g | Fech 3x3 + Fill",
+      "iou": 0.7964,
+      "dice": 0.8669,
+      "svm_f1": 92.81,
+      "svm_std": 1.88,
+      "rf_f1": 91.06,
+      "rf_std": 1.01
+    },
+    {
+      "nome": "g=1.5 | Gauss 5x5 | filtro->g | Fech 7x7 + Fill",
+      "iou": 0.8107,
+      "dice": 0.8769,
+      "svm_f1": 90.88,
+      "svm_std": 4.07,
+      "rf_f1": 90.53,
+      "rf_std": 3.17
+    },
+    {
+      "nome": "g=1.5 | Gauss 5x5 | filtro->g | Fech 5x5 SEM Fill",
+      "iou": 0.7818,
+      "dice": 0.8578,
+      "svm_f1": 92.46,
+      "svm_std": 2.68,
+      "rf_f1": 90.72,
+      "rf_std": 2.83
+    },
+    {
+      "nome": "g=1.5 | Gauss 5x5 | filtro->g | Abertura+Fech 5x5+Fill",
+      "iou": 0.7928,
+      "dice": 0.8645,
+      "svm_f1": 92.46,
+      "svm_std": 0.89,
+      "rf_f1": 91.76,
+      "rf_std": 1.63
+    }
+  ],
+  "bloco2_extratores_aug": [
+    {
+      "nome": "Textura (Haralick+Gabor+LBP_ROI) [30d]",
+      "exts": [
+        "haralick",
+        "gabor",
+        "lbp_roi"
+      ],
+      "svm_noaug": {
+        "acc_mean": 88.79,
+        "acc_std": 2.44,
+        "f1_mean": 88.77,
+        "f1_std": 2.44,
+        "erros": 64,
+        "cm": [
+          [
+            263,
+            27
+          ],
+          [
+            37,
+            244
+          ]
+        ]
+      },
+      "svm_aug3": {
+        "acc_mean": 89.49,
+        "acc_std": 2.95,
+        "f1_mean": 89.45,
+        "f1_std": 2.97,
+        "erros": 60,
+        "cm": [
+          [
+            261,
+            29
+          ],
+          [
+            31,
+            250
+          ]
+        ]
+      },
+      "rf_noaug": {
+        "acc_mean": 86.17,
+        "acc_std": 1.77,
+        "f1_mean": 86.14,
+        "f1_std": 1.78,
+        "erros": 79,
+        "cm": [
+          [
+            253,
+            37
+          ],
+          [
+            42,
+            239
+          ]
+        ]
+      },
+      "rf_aug3": {
+        "acc_mean": 87.92,
+        "acc_std": 3.39,
+        "f1_mean": 87.88,
+        "f1_std": 3.4,
+        "erros": 69,
+        "cm": [
+          [
+            252,
+            38
+          ],
+          [
+            31,
+            250
+          ]
+        ]
+      }
+    },
+    {
+      "nome": "Textura + Solidez + Compacidade [32d]",
+      "exts": [
+        "haralick",
+        "gabor",
+        "lbp_roi",
+        "solidez",
+        "compacidade"
+      ],
+      "svm_noaug": {
+        "acc_mean": 91.77,
+        "acc_std": 1.05,
+        "f1_mean": 91.76,
+        "f1_std": 1.04,
+        "erros": 47,
+        "cm": [
+          [
+            270,
+            20
+          ],
+          [
+            27,
+            254
+          ]
+        ]
+      },
+      "svm_aug3": {
+        "acc_mean": 91.77,
+        "acc_std": 2.33,
+        "f1_mean": 91.76,
+        "f1_std": 2.33,
+        "erros": 47,
+        "cm": [
+          [
+            266,
+            24
+          ],
+          [
+            23,
+            258
+          ]
+        ]
+      },
+      "rf_noaug": {
+        "acc_mean": 88.97,
+        "acc_std": 3.27,
+        "f1_mean": 88.96,
+        "f1_std": 3.29,
+        "erros": 63,
+        "cm": [
+          [
+            260,
+            30
+          ],
+          [
+            33,
+            248
+          ]
+        ]
+      },
+      "rf_aug3": {
+        "acc_mean": 89.67,
+        "acc_std": 2.16,
+        "f1_mean": 89.66,
+        "f1_std": 2.16,
+        "erros": 59,
+        "cm": [
+          [
+            255,
+            35
+          ],
+          [
+            24,
+            257
+          ]
+        ]
+      }
+    },
+    {
+      "nome": "Har+Gab + Sol+Comp+ChainInv+AR [31d]",
+      "exts": [
+        "haralick",
+        "gabor",
+        "solidez",
+        "compacidade",
+        "chain_inv",
+        "aspect_ratio"
+      ],
+      "svm_noaug": {
+        "acc_mean": 91.95,
+        "acc_std": 2.37,
+        "f1_mean": 91.93,
+        "f1_std": 2.36,
+        "erros": 46,
+        "cm": [
+          [
+            276,
+            14
+          ],
+          [
+            32,
+            249
+          ]
+        ]
+      },
+      "svm_aug3": {
+        "acc_mean": 91.95,
+        "acc_std": 3.8,
+        "f1_mean": 91.94,
+        "f1_std": 3.8,
+        "erros": 46,
+        "cm": [
+          [
+            271,
+            19
+          ],
+          [
+            27,
+            254
+          ]
+        ]
+      },
+      "rf_noaug": {
+        "acc_mean": 89.5,
+        "acc_std": 2.38,
+        "f1_mean": 89.48,
+        "f1_std": 2.39,
+        "erros": 60,
+        "cm": [
+          [
+            264,
+            26
+          ],
+          [
+            34,
+            247
+          ]
+        ]
+      },
+      "rf_aug3": {
+        "acc_mean": 91.95,
+        "acc_std": 2.87,
+        "f1_mean": 91.95,
+        "f1_std": 2.87,
+        "erros": 46,
+        "cm": [
+          [
+            266,
+            24
+          ],
+          [
+            22,
+            259
+          ]
+        ]
+      }
+    },
+    {
+      "nome": "Textura + Sol+Comp+ChainInv+AR [41d]",
+      "exts": [
+        "haralick",
+        "gabor",
+        "lbp_roi",
+        "solidez",
+        "compacidade",
+        "chain_inv",
+        "aspect_ratio"
+      ],
+      "svm_noaug": {
+        "acc_mean": 91.59,
+        "acc_std": 2.05,
+        "f1_mean": 91.56,
+        "f1_std": 2.07,
+        "erros": 48,
+        "cm": [
+          [
+            272,
+            18
+          ],
+          [
+            30,
+            251
+          ]
+        ]
+      },
+      "svm_aug3": {
+        "acc_mean": 92.47,
+        "acc_std": 2.74,
+        "f1_mean": 92.46,
+        "f1_std": 2.75,
+        "erros": 43,
+        "cm": [
+          [
+            270,
+            20
+          ],
+          [
+            23,
+            258
+          ]
+        ]
+      },
+      "rf_noaug": {
+        "acc_mean": 90.2,
+        "acc_std": 2.6,
+        "f1_mean": 90.19,
+        "f1_std": 2.6,
+        "erros": 56,
+        "cm": [
+          [
+            265,
+            25
+          ],
+          [
+            31,
+            250
+          ]
+        ]
+      },
+      "rf_aug3": {
+        "acc_mean": 90.9,
+        "acc_std": 2.44,
+        "f1_mean": 90.89,
+        "f1_std": 2.44,
+        "erros": 52,
+        "cm": [
+          [
+            261,
+            29
+          ],
+          [
+            23,
+            258
+          ]
+        ]
+      }
+    },
+    {
+      "nome": "Textura + Forma Atomica + Hu [48d]",
+      "exts": [
+        "haralick",
+        "gabor",
+        "lbp_roi",
+        "solidez",
+        "compacidade",
+        "chain_inv",
+        "aspect_ratio",
+        "hu"
+      ],
+      "svm_noaug": {
+        "acc_mean": 91.59,
+        "acc_std": 1.43,
+        "f1_mean": 91.58,
+        "f1_std": 1.43,
+        "erros": 48,
+        "cm": [
+          [
+            270,
+            20
+          ],
+          [
+            28,
+            253
+          ]
+        ]
+      },
+      "svm_aug3": {
+        "acc_mean": 92.3,
+        "acc_std": 2.67,
+        "f1_mean": 92.29,
+        "f1_std": 2.67,
+        "erros": 44,
+        "cm": [
+          [
+            269,
+            21
+          ],
+          [
+            23,
+            258
+          ]
+        ]
+      },
+      "rf_noaug": {
+        "acc_mean": 90.02,
+        "acc_std": 2.49,
+        "f1_mean": 90.01,
+        "f1_std": 2.5,
+        "erros": 57,
+        "cm": [
+          [
+            265,
+            25
+          ],
+          [
+            32,
+            249
+          ]
+        ]
+      },
+      "rf_aug3": {
+        "acc_mean": 90.55,
+        "acc_std": 3.49,
+        "f1_mean": 90.55,
+        "f1_std": 3.49,
+        "erros": 54,
+        "cm": [
+          [
+            263,
+            27
+          ],
+          [
+            27,
+            254
+          ]
+        ]
+      }
+    },
+    {
+      "nome": "Textura + Forma Atomica + Fourier [53d]",
+      "exts": [
+        "haralick",
+        "gabor",
+        "lbp_roi",
+        "solidez",
+        "compacidade",
+        "chain_inv",
+        "aspect_ratio",
+        "fourier"
+      ],
+      "svm_noaug": {
+        "acc_mean": 92.65,
+        "acc_std": 1.88,
+        "f1_mean": 92.64,
+        "f1_std": 1.87,
+        "erros": 42,
+        "cm": [
+          [
+            271,
+            19
+          ],
+          [
+            23,
+            258
+          ]
+        ]
+      },
+      "svm_aug3": {
+        "acc_mean": 92.12,
+        "acc_std": 2.77,
+        "f1_mean": 92.1,
+        "f1_std": 2.8,
+        "erros": 45,
+        "cm": [
+          [
+            271,
+            19
+          ],
+          [
+            26,
+            255
+          ]
+        ]
+      },
+      "rf_noaug": {
+        "acc_mean": 89.85,
+        "acc_std": 2.99,
+        "f1_mean": 89.84,
+        "f1_std": 2.99,
+        "erros": 58,
+        "cm": [
+          [
+            265,
+            25
+          ],
+          [
+            33,
+            248
+          ]
+        ]
+      },
+      "rf_aug3": {
+        "acc_mean": 90.72,
+        "acc_std": 3.55,
+        "f1_mean": 90.72,
+        "f1_std": 3.55,
+        "erros": 53,
+        "cm": [
+          [
+            259,
+            31
+          ],
+          [
+            22,
+            259
+          ]
+        ]
+      }
+    },
+    {
+      "nome": "Textura + Forma Atomica + Exc [42d]",
+      "exts": [
+        "haralick",
+        "gabor",
+        "lbp_roi",
+        "solidez",
+        "compacidade",
+        "chain_inv",
+        "aspect_ratio",
+        "excentricidade"
+      ],
+      "svm_noaug": {
+        "acc_mean": 91.59,
+        "acc_std": 1.97,
+        "f1_mean": 91.57,
+        "f1_std": 1.99,
+        "erros": 48,
+        "cm": [
+          [
+            271,
+            19
+          ],
+          [
+            29,
+            252
+          ]
+        ]
+      },
+      "svm_aug3": {
+        "acc_mean": 92.65,
+        "acc_std": 2.69,
+        "f1_mean": 92.64,
+        "f1_std": 2.7,
+        "erros": 42,
+        "cm": [
+          [
+            270,
+            20
+          ],
+          [
+            22,
+            259
+          ]
+        ]
+      },
+      "rf_noaug": {
+        "acc_mean": 89.67,
+        "acc_std": 3.08,
+        "f1_mean": 89.66,
+        "f1_std": 3.09,
+        "erros": 59,
+        "cm": [
+          [
+            264,
+            26
+          ],
+          [
+            33,
+            248
+          ]
+        ]
+      },
+      "rf_aug3": {
+        "acc_mean": 91.42,
+        "acc_std": 2.29,
+        "f1_mean": 91.42,
+        "f1_std": 2.29,
+        "erros": 49,
+        "cm": [
+          [
+            263,
+            27
+          ],
+          [
+            22,
+            259
+          ]
+        ]
+      }
+    },
+    {
+      "nome": "Textura + Sol+Comp + HOG_PCA16 [48d]",
+      "exts": [
+        "haralick",
+        "gabor",
+        "lbp_roi",
+        "solidez",
+        "compacidade",
+        "hog"
+      ],
+      "svm_noaug": {
+        "acc_mean": 92.3,
+        "acc_std": 1.68,
+        "f1_mean": 92.28,
+        "f1_std": 1.69,
+        "erros": 44,
+        "cm": [
+          [
+            274,
+            16
+          ],
+          [
+            28,
+            253
+          ]
+        ]
+      },
+      "svm_aug3": {
+        "acc_mean": 94.22,
+        "acc_std": 1.17,
+        "f1_mean": 94.22,
+        "f1_std": 1.17,
+        "erros": 33,
+        "cm": [
+          [
+            276,
+            14
+          ],
+          [
+            19,
+            262
+          ]
+        ]
+      },
+      "rf_noaug": {
+        "acc_mean": 91.42,
+        "acc_std": 2.15,
+        "f1_mean": 91.42,
+        "f1_std": 2.15,
+        "erros": 49,
+        "cm": [
+          [
+            267,
+            23
+          ],
+          [
+            26,
+            255
+          ]
+        ]
+      },
+      "rf_aug3": {
+        "acc_mean": 91.25,
+        "acc_std": 2.25,
+        "f1_mean": 91.25,
+        "f1_std": 2.26,
+        "erros": 50,
+        "cm": [
+          [
+            263,
+            27
+          ],
+          [
+            23,
+            258
+          ]
+        ]
+      }
+    },
+    {
+      "nome": "Textura + Forma Atomica + HOG_PCA16 [57d]",
+      "exts": [
+        "haralick",
+        "gabor",
+        "lbp_roi",
+        "solidez",
+        "compacidade",
+        "chain_inv",
+        "aspect_ratio",
+        "hog"
+      ],
+      "svm_noaug": {
+        "acc_mean": 92.47,
+        "acc_std": 1.79,
+        "f1_mean": 92.46,
+        "f1_std": 1.79,
+        "erros": 43,
+        "cm": [
+          [
+            274,
+            16
+          ],
+          [
+            27,
+            254
+          ]
+        ]
+      },
+      "svm_aug3": {
+        "acc_mean": 94.4,
+        "acc_std": 1.16,
+        "f1_mean": 94.39,
+        "f1_std": 1.17,
+        "erros": 32,
+        "cm": [
+          [
+            276,
+            14
+          ],
+          [
+            18,
+            263
+          ]
+        ]
+      },
+      "rf_noaug": {
+        "acc_mean": 90.9,
+        "acc_std": 2.78,
+        "f1_mean": 90.88,
+        "f1_std": 2.79,
+        "erros": 52,
+        "cm": [
+          [
+            269,
+            21
+          ],
+          [
+            31,
+            250
+          ]
+        ]
+      },
+      "rf_aug3": {
+        "acc_mean": 92.3,
+        "acc_std": 3.08,
+        "f1_mean": 92.3,
+        "f1_std": 3.08,
+        "erros": 44,
+        "cm": [
+          [
+            266,
+            24
+          ],
+          [
+            20,
+            261
+          ]
+        ]
+      }
+    },
+    {
+      "nome": "Textura + Forma Atomica + Hu + HOG_PCA16 [64d]",
+      "exts": [
+        "haralick",
+        "gabor",
+        "lbp_roi",
+        "solidez",
+        "compacidade",
+        "chain_inv",
+        "aspect_ratio",
+        "hu",
+        "hog"
+      ],
+      "svm_noaug": {
+        "acc_mean": 92.65,
+        "acc_std": 2.03,
+        "f1_mean": 92.63,
+        "f1_std": 2.04,
+        "erros": 42,
+        "cm": [
+          [
+            274,
+            16
+          ],
+          [
+            26,
+            255
+          ]
+        ]
+      },
+      "svm_aug3": {
+        "acc_mean": 94.05,
+        "acc_std": 1.27,
+        "f1_mean": 94.04,
+        "f1_std": 1.27,
+        "erros": 34,
+        "cm": [
+          [
+            275,
+            15
+          ],
+          [
+            19,
+            262
+          ]
+        ]
+      },
+      "rf_noaug": {
+        "acc_mean": 91.77,
+        "acc_std": 2.61,
+        "f1_mean": 91.77,
+        "f1_std": 2.62,
+        "erros": 47,
+        "cm": [
+          [
+            269,
+            21
+          ],
+          [
+            26,
+            255
+          ]
+        ]
+      },
+      "rf_aug3": {
+        "acc_mean": 91.95,
+        "acc_std": 2.76,
+        "f1_mean": 91.95,
+        "f1_std": 2.76,
+        "erros": 46,
+        "cm": [
+          [
+            266,
+            24
+          ],
+          [
+            22,
+            259
+          ]
+        ]
+      }
+    }
+  ],
+  "melhor_svm_tunado": {
+    "nome": "Textura + Forma Atomica + Hu + HOG_PCA16 [64d]",
+    "exts": [
+      "haralick",
+      "gabor",
+      "lbp_roi",
+      "solidez",
+      "compacidade",
+      "chain_inv",
+      "aspect_ratio",
+      "hu",
+      "hog"
+    ],
+    "params": {
+      "C": 1.0,
+      "gamma": 0.01
+    },
+    "acc_mean": 94.92,
+    "acc_std": 1.0,
+    "f1_mean": 94.92,
+    "f1_std": 1.0,
+    "erros": 29,
+    "cm": [
+      [
+        278,
+        12
+      ],
+      [
+        17,
+        264
+      ]
+    ]
+  },
+  "melhor_rf_tunado": {
+    "nome": "Textura + Forma Atomica + Hu + HOG_PCA16 [64d]",
+    "exts": [
+      "haralick",
+      "gabor",
+      "lbp_roi",
+      "solidez",
+      "compacidade",
+      "chain_inv",
+      "aspect_ratio",
+      "hu",
+      "hog"
+    ],
+    "params": {
+      "max_depth": 10,
+      "min_samples_leaf": 1,
+      "max_features": "sqrt"
+    },
+    "acc_mean": 93.0,
+    "acc_std": 2.19,
+    "f1_mean": 93.0,
+    "f1_std": 2.19,
+    "erros": 40,
+    "cm": [
+      [
+        267,
+        23
+      ],
+      [
+        17,
+        264
+      ]
+    ]
+  },
+  "por_subclasse_clip": {
+    "banana_inteira": {
+      "n": 100,
+      "erros": 4,
+      "acc": 96.0
+    },
+    "banana_madura": {
+      "n": 14,
+      "erros": 2,
+      "acc": 85.7
+    },
+    "casca_banana": {
+      "n": 167,
+      "erros": 11,
+      "acc": 93.4
+    },
+    "garrafa_amassada": {
+      "n": 59,
+      "erros": 4,
+      "acc": 93.2
+    },
+    "garrafa_inteira": {
+      "n": 231,
+      "erros": 8,
+      "acc": 96.5
+    }
+  },
+  "distratores": [
+    {
+      "filepath": "organico/002124.jpg",
+      "real": "Banana",
+      "err_svm": true,
+      "err_rf": true,
+      "ambos_erraram": true,
+      "subclasse": "banana_madura",
+      "origem": "web",
+      "iou": 0.8775,
+      "margem_correta": -1.227
+    },
+    {
+      "filepath": "reciclavel/002035.jpg",
+      "real": "Garrafa",
+      "err_svm": true,
+      "err_rf": true,
+      "ambos_erraram": true,
+      "subclasse": "garrafa_amassada",
+      "origem": "web",
+      "iou": 0.9229,
+      "margem_correta": -0.8497
+    },
+    {
+      "filepath": "organico/002056.jpg",
+      "real": "Banana",
+      "err_svm": true,
+      "err_rf": true,
+      "ambos_erraram": true,
+      "subclasse": "banana_inteira",
+      "origem": "web",
+      "iou": 0.4895,
+      "margem_correta": -0.6914
+    },
+    {
+      "filepath": "reciclavel/002128.jpg",
+      "real": "Garrafa",
+      "err_svm": true,
+      "err_rf": true,
+      "ambos_erraram": true,
+      "subclasse": "garrafa_inteira",
+      "origem": "web",
+      "iou": 0.9294,
+      "margem_correta": -0.6157
+    },
+    {
+      "filepath": "organico/20261209_082036.jpg",
+      "real": "Banana",
+      "err_svm": true,
+      "err_rf": true,
+      "ambos_erraram": true,
+      "subclasse": "banana_madura",
+      "origem": "propria",
+      "iou": 0.9789,
+      "margem_correta": -0.318
+    },
+    {
+      "filepath": "organico/002181.jpg",
+      "real": "Banana",
+      "err_svm": true,
+      "err_rf": true,
+      "ambos_erraram": true,
+      "subclasse": "casca_banana",
+      "origem": "web",
+      "iou": 0.9767,
+      "margem_correta": -0.2163
+    },
+    {
+      "filepath": "reciclavel/002146.jpg",
+      "real": "Garrafa",
+      "err_svm": true,
+      "err_rf": true,
+      "ambos_erraram": true,
+      "subclasse": "garrafa_inteira",
+      "origem": "web",
+      "iou": 0.3443,
+      "margem_correta": -0.2052
+    },
+    {
+      "filepath": "organico/002193.jpg",
+      "real": "Banana",
+      "err_svm": true,
+      "err_rf": true,
+      "ambos_erraram": true,
+      "subclasse": "banana_inteira",
+      "origem": "web",
+      "iou": 0.8771,
+      "margem_correta": -0.181
+    },
+    {
+      "filepath": "reciclavel/002028.jpg",
+      "real": "Garrafa",
+      "err_svm": true,
+      "err_rf": true,
+      "ambos_erraram": true,
+      "subclasse": "garrafa_inteira",
+      "origem": "web",
+      "iou": 0.6786,
+      "margem_correta": -0.1325
+    },
+    {
+      "filepath": "reciclavel/000611.jpg",
+      "real": "Garrafa",
+      "err_svm": true,
+      "err_rf": true,
+      "ambos_erraram": true,
+      "subclasse": "garrafa_amassada",
+      "origem": "web",
+      "iou": 0.0617,
+      "margem_correta": -0.129
+    },
+    {
+      "filepath": "organico/002155.jpg",
+      "real": "Banana",
+      "err_svm": true,
+      "err_rf": true,
+      "ambos_erraram": true,
+      "subclasse": "banana_inteira",
+      "origem": "web",
+      "iou": 0.9755,
+      "margem_correta": -0.0955
+    },
+    {
+      "filepath": "reciclavel/002085.jpg",
+      "real": "Garrafa",
+      "err_svm": true,
+      "err_rf": true,
+      "ambos_erraram": true,
+      "subclasse": "garrafa_inteira",
+      "origem": "web",
+      "iou": 0.9769,
+      "margem_correta": -0.046
+    },
+    {
+      "filepath": "reciclavel/20261209_091156.jpg",
+      "real": "Garrafa",
+      "err_svm": true,
+      "err_rf": true,
+      "ambos_erraram": true,
+      "subclasse": "garrafa_inteira",
+      "origem": "propria",
+      "iou": 0.6519,
+      "margem_correta": -0.0184
+    },
+    {
+      "filepath": "organico/20261209_103245.jpg",
+      "real": "Banana",
+      "err_svm": true,
+      "err_rf": false,
+      "ambos_erraram": false,
+      "subclasse": "casca_banana",
+      "origem": "propria",
+      "iou": 0.9443,
+      "margem_correta": -0.5801
+    },
+    {
+      "filepath": "organico/002107.jpg",
+      "real": "Banana",
+      "err_svm": true,
+      "err_rf": false,
+      "ambos_erraram": false,
+      "subclasse": "casca_banana",
+      "origem": "web",
+      "iou": 0.6822,
+      "margem_correta": -0.5541
+    },
+    {
+      "filepath": "organico/001509.jpg",
+      "real": "Banana",
+      "err_svm": true,
+      "err_rf": false,
+      "ambos_erraram": false,
+      "subclasse": "casca_banana",
+      "origem": "web",
+      "iou": 0.9518,
+      "margem_correta": -0.4944
+    },
+    {
+      "filepath": "organico/002243.jpg",
+      "real": "Banana",
+      "err_svm": true,
+      "err_rf": false,
+      "ambos_erraram": false,
+      "subclasse": "casca_banana",
+      "origem": "web",
+      "iou": 0.2393,
+      "margem_correta": -0.3738
+    },
+    {
+      "filepath": "reciclavel/20261209_083153.jpg",
+      "real": "Garrafa",
+      "err_svm": true,
+      "err_rf": false,
+      "ambos_erraram": false,
+      "subclasse": "garrafa_amassada",
+      "origem": "propria",
+      "iou": 0.9708,
+      "margem_correta": -0.2779
+    },
+    {
+      "filepath": "organico/002082.jpg",
+      "real": "Banana",
+      "err_svm": true,
+      "err_rf": false,
+      "ambos_erraram": false,
+      "subclasse": "casca_banana",
+      "origem": "web",
+      "iou": 0.7739,
+      "margem_correta": -0.2408
+    },
+    {
+      "filepath": "reciclavel/20261209_091420.jpg",
+      "real": "Garrafa",
+      "err_svm": true,
+      "err_rf": false,
+      "ambos_erraram": false,
+      "subclasse": "garrafa_inteira",
+      "origem": "propria",
+      "iou": 0.7053,
+      "margem_correta": -0.2262
+    },
+    {
+      "filepath": "organico/002231.jpg",
+      "real": "Banana",
+      "err_svm": true,
+      "err_rf": false,
+      "ambos_erraram": false,
+      "subclasse": "casca_banana",
+      "origem": "web",
+      "iou": 0.9174,
+      "margem_correta": -0.2079
+    },
+    {
+      "filepath": "reciclavel/002013.jpg",
+      "real": "Garrafa",
+      "err_svm": true,
+      "err_rf": false,
+      "ambos_erraram": false,
+      "subclasse": "garrafa_inteira",
+      "origem": "web",
+      "iou": 0.2613,
+      "margem_correta": -0.1853
+    },
+    {
+      "filepath": "organico/002222.jpg",
+      "real": "Banana",
+      "err_svm": true,
+      "err_rf": false,
+      "ambos_erraram": false,
+      "subclasse": "casca_banana",
+      "origem": "web",
+      "iou": 0.5819,
+      "margem_correta": -0.182
+    },
+    {
+      "filepath": "organico/002038.jpg",
+      "real": "Banana",
+      "err_svm": true,
+      "err_rf": false,
+      "ambos_erraram": false,
+      "subclasse": "casca_banana",
+      "origem": "web",
+      "iou": 0.9781,
+      "margem_correta": -0.1798
+    },
+    {
+      "filepath": "organico/002167.jpg",
+      "real": "Banana",
+      "err_svm": true,
+      "err_rf": false,
+      "ambos_erraram": false,
+      "subclasse": "banana_inteira",
+      "origem": "web",
+      "iou": 0.829,
+      "margem_correta": -0.1255
+    },
+    {
+      "filepath": "reciclavel/002012.jpg",
+      "real": "Garrafa",
+      "err_svm": true,
+      "err_rf": false,
+      "ambos_erraram": false,
+      "subclasse": "garrafa_amassada",
+      "origem": "web",
+      "iou": 0.057,
+      "margem_correta": -0.1129
+    },
+    {
+      "filepath": "organico/002171.jpg",
+      "real": "Banana",
+      "err_svm": true,
+      "err_rf": false,
+      "ambos_erraram": false,
+      "subclasse": "casca_banana",
+      "origem": "web",
+      "iou": 0.8246,
+      "margem_correta": -0.1081
+    },
+    {
+      "filepath": "organico/002128.jpg",
+      "real": "Banana",
+      "err_svm": true,
+      "err_rf": false,
+      "ambos_erraram": false,
+      "subclasse": "casca_banana",
+      "origem": "web",
+      "iou": 0.3844,
+      "margem_correta": -0.0715
+    },
+    {
+      "filepath": "reciclavel/002055.jpg",
+      "real": "Garrafa",
+      "err_svm": true,
+      "err_rf": false,
+      "ambos_erraram": false,
+      "subclasse": "garrafa_inteira",
+      "origem": "web",
+      "iou": 0.0633,
+      "margem_correta": -0.0683
+    },
+    {
+      "filepath": "reciclavel/002016.jpg",
+      "real": "Garrafa",
+      "err_svm": false,
+      "err_rf": true,
+      "ambos_erraram": false,
+      "subclasse": "garrafa_inteira",
+      "origem": "web",
+      "iou": 0.8672,
+      "margem_correta": 0.0124
+    }
+  ],
+  "n_iou_lt_025": 18,
+  "f1_filtrando_iou025_no_treino": 95.09
+}
