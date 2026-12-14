@@ -2,12 +2,88 @@ import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+class PcaPoint {
+  final double x;
+  final double y;
+  final int label; // 0 = GARRAFA, 1 = BANANA
+
+  const PcaPoint({required this.x, required this.y, required this.label});
+}
+
+class FeatureBarItem {
+  final String label;
+  final double currentZ; // valor padronizado (z-score) da imagem atual
+  final double garrafaMeanZ;
+  final double bananaMeanZ;
+
+  const FeatureBarItem({
+    required this.label,
+    required this.currentZ,
+    required this.garrafaMeanZ,
+    required this.bananaMeanZ,
+  });
+}
+
+class ModelVizData {
+  final Float64List pcaMean;
+  final Float64List pcaComp0;
+  final Float64List pcaComp1;
+  final List<double> explainedVariance;
+  final List<PcaPoint> points;
+  final Float64List class0Mean;
+  final Float64List class1Mean;
+  final List<int> topIndices;
+  final List<String> topLabels;
+
+  const ModelVizData({
+    required this.pcaMean,
+    required this.pcaComp0,
+    required this.pcaComp1,
+    required this.explainedVariance,
+    required this.points,
+    required this.class0Mean,
+    required this.class1Mean,
+    required this.topIndices,
+    required this.topLabels,
+  });
+
+  ({double x, double y}) project(Float64List xScaled) {
+    double px = 0.0;
+    double py = 0.0;
+    for (int i = 0; i < xScaled.length; i++) {
+      final double d = xScaled[i] - pcaMean[i];
+      px += d * pcaComp0[i];
+      py += d * pcaComp1[i];
+    }
+    return (x: px, y: py);
+  }
+
+  List<FeatureBarItem> topFeatureBars(Float64List xScaled) {
+    final items = <FeatureBarItem>[];
+    for (int k = 0; k < topIndices.length; k++) {
+      final int idx = topIndices[k];
+      items.add(
+        FeatureBarItem(
+          label: topLabels[k],
+          currentZ: xScaled[idx],
+          garrafaMeanZ: class0Mean[idx],
+          bananaMeanZ: class1Mean[idx],
+        ),
+      );
+    }
+    return items;
+  }
+}
+
 class SvmPrediction {
   final int classId; // 0 = GARRAFA, 1 = BANANA
   final String label;
   final double probGarrafa;
   final double probBanana;
   final double confidence;
+  final double? pcaX;
+  final double? pcaY;
+  final List<FeatureBarItem> topBars;
 
   const SvmPrediction({
     required this.classId,
@@ -15,6 +91,9 @@ class SvmPrediction {
     required this.probGarrafa,
     required this.probBanana,
     required this.confidence,
+    this.pcaX,
+    this.pcaY,
+    this.topBars = const [],
   });
 }
 
@@ -39,7 +118,6 @@ class _CalibratedFold {
     required this.sigmoidB,
   });
 
-  /// Calcula P(y=1 | x_scaled) exatamente como CalibratedClassifierCV(_SigmoidCalibration).
   double predictProbPositive(Float64List xScaled) {
     double decision = intercept;
     int offset = 0;
@@ -52,7 +130,6 @@ class _CalibratedFold {
       decision += dualCoef[i] * math.exp(-gamma * sqDist);
       offset += nFeat;
     }
-    // _SigmoidCalibration.predict: 1 / (1 + exp(a * f + b))
     final double z = sigmoidA * decision + sigmoidB;
     if (z >= 0) {
       final double ez = math.exp(-z);
@@ -63,20 +140,29 @@ class _CalibratedFold {
   }
 }
 
-/// Inferidor Dart puro para Pipeline(StandardScaler + CalibratedClassifierCV(SVC RBF)).
+/// Inferidor Dart puro para Pipeline(StandardScaler + CalibratedClassifierCV(SVC RBF))
+/// com suporte a múltiplos conjuntos de extratores e projeção PCA 2D.
 class SvmClassifier {
+  final String chave;
   final String titulo;
+  final List<String> extratores;
+  final double accMean;
   final Float64List mean;
   final Float64List scale;
   final List<_CalibratedFold> _folds;
   final int nFeatures;
+  final ModelVizData? viz;
 
   SvmClassifier._({
+    required this.chave,
     required this.titulo,
+    required this.extratores,
+    required this.accMean,
     required this.mean,
     required this.scale,
     required List<_CalibratedFold> folds,
     required this.nFeatures,
+    required this.viz,
   }) : _folds = folds;
 
   factory SvmClassifier.fromJsonString(String jsonStr) {
@@ -123,16 +209,62 @@ class SvmClassifier {
       );
     }
 
+    ModelVizData? viz;
+    final vizJson = data['viz'] as Map<String, dynamic>?;
+    if (vizJson != null) {
+      final pcaMeanRaw = (vizJson['pca_mean'] as List).cast<num>();
+      final pcaComps = (vizJson['pca_components'] as List);
+      final c0 = (pcaComps[0] as List).cast<num>();
+      final c1 = (pcaComps[1] as List).cast<num>();
+      final m0 = (vizJson['class0_mean'] as List).cast<num>();
+      final m1 = (vizJson['class1_mean'] as List).cast<num>();
+      final ptsRaw = (vizJson['points'] as List);
+
+      viz = ModelVizData(
+        pcaMean: Float64List.fromList(pcaMeanRaw.map((e) => e.toDouble()).toList()),
+        pcaComp0: Float64List.fromList(c0.map((e) => e.toDouble()).toList()),
+        pcaComp1: Float64List.fromList(c1.map((e) => e.toDouble()).toList()),
+        explainedVariance:
+            ((vizJson['explained_variance'] as List?) ?? const [0.0, 0.0])
+                .cast<num>()
+                .map((e) => e.toDouble())
+                .toList(),
+        points: ptsRaw
+            .map((p) {
+              final row = (p as List).cast<num>();
+              return PcaPoint(
+                x: row[0].toDouble(),
+                y: row[1].toDouble(),
+                label: row[2].toInt(),
+              );
+            })
+            .toList(),
+        class0Mean: Float64List.fromList(m0.map((e) => e.toDouble()).toList()),
+        class1Mean: Float64List.fromList(m1.map((e) => e.toDouble()).toList()),
+        topIndices: (vizJson['top_indices'] as List).cast<num>().map((e) => e.toInt()).toList(),
+        topLabels: (vizJson['top_labels'] as List).cast<String>(),
+      );
+    }
+
+    final extr = ((data['extratores'] as List?) ??
+            const ['chain_inv', 'compacidade', 'solidez', 'aspect_ratio', 'hu', 'haralick'])
+        .cast<String>();
+    final metricas = data['metricas_treino'] as Map<String, dynamic>?;
+
     return SvmClassifier._(
+      chave: (data['chave'] as String?) ?? 'classico_glcm_hu_svm',
       titulo: (data['titulo'] as String?) ?? 'SVM RBF',
+      extratores: extr,
+      accMean: (metricas?['acc_mean'] as num?)?.toDouble() ?? 0.0,
       mean: mean,
       scale: scale,
       folds: folds,
       nFeatures: nFeat,
+      viz: viz,
     );
   }
 
-  SvmPrediction predict(List<double> features) {
+  SvmPrediction predict(List<double> features, {bool includeViz = false}) {
     if (features.length != nFeatures) {
       throw ArgumentError('Esperado $nFeatures features, recebido ${features.length}');
     }
@@ -152,12 +284,25 @@ class SvmClassifier {
     final String label = classId == 1 ? 'BANANA' : 'GARRAFA';
     final double confidence = classId == 1 ? probBanana : probGarrafa;
 
+    double? px;
+    double? py;
+    List<FeatureBarItem> bars = const [];
+    if (includeViz && viz != null) {
+      final proj = viz!.project(xScaled);
+      px = proj.x;
+      py = proj.y;
+      bars = viz!.topFeatureBars(xScaled);
+    }
+
     return SvmPrediction(
       classId: classId,
       label: label,
       probGarrafa: probGarrafa,
       probBanana: probBanana,
       confidence: confidence,
+      pcaX: px,
+      pcaY: py,
+      topBars: bars,
     );
   }
 }

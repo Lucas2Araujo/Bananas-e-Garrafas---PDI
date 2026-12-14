@@ -21,9 +21,14 @@ void main(List<String> args) {
   final int h = int.parse(args[3]);
 
   final sw = Stopwatch()..start();
-  final pdi = PdiPipeline.executar(Uint8List.fromList(rgbBytes), w, h);
   final clf = SvmClassifier.fromJsonString(svmJson);
-  final pred = clf.predict(pdi.features);
+  final pdi = PdiPipeline.executar(
+    Uint8List.fromList(rgbBytes),
+    w,
+    h,
+    extratores: clf.extratores,
+  );
+  final pred = clf.predict(pdi.features, includeViz: true);
   sw.stop();
 
   stdout.writeln(jsonEncode({

@@ -1,13 +1,66 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+enum PdiCanal { v, gray, s }
+enum PdiFiltro { mediana5, mediana3, gaussiano5, nenhum }
+enum PdiMorfologia { fechamento5, fechamento3, nenhum }
+enum PdiOrientacao { auto, normal, inverter }
+
+/// Configuração ajustável do pipeline PDI (padrão = modelo treinado).
+class PdiConfig {
+  final PdiCanal canal;
+  final double gamma;
+  final PdiFiltro filtro;
+  final PdiMorfologia morfologia;
+  final bool regionFilling;
+  final PdiOrientacao orientacao;
+  final int maxLado;
+
+  const PdiConfig({
+    this.canal = PdiCanal.v,
+    this.gamma = 2.0,
+    this.filtro = PdiFiltro.mediana5,
+    this.morfologia = PdiMorfologia.fechamento5,
+    this.regionFilling = true,
+    this.orientacao = PdiOrientacao.auto,
+    this.maxLado = 256,
+  });
+
+  static const PdiConfig padraoModelo = PdiConfig();
+
+  PdiConfig copyWith({
+    PdiCanal? canal,
+    double? gamma,
+    PdiFiltro? filtro,
+    PdiMorfologia? morfologia,
+    bool? regionFilling,
+    PdiOrientacao? orientacao,
+    int? maxLado,
+  }) {
+    return PdiConfig(
+      canal: canal ?? this.canal,
+      gamma: gamma ?? this.gamma,
+      filtro: filtro ?? this.filtro,
+      morfologia: morfologia ?? this.morfologia,
+      regionFilling: regionFilling ?? this.regionFilling,
+      orientacao: orientacao ?? this.orientacao,
+      maxLado: maxLado ?? this.maxLado,
+    );
+  }
+}
+
 class PdiResult {
   final Uint8List mask; // 0 ou 255, tamanho width * height
   final int width;
   final int height;
-  final List<double> features; // 22 features na ordem exata do modelo
+  final List<double> features;
   final int otsuThreshold;
   final bool inverted;
+  final double foregroundRatio;
+  // Etapas intermediárias opcionais (preenchidas quando captureStages == true)
+  final Uint8List? stageRgb;
+  final Uint8List? stagePreproc;
+  final Uint8List? stageOtsu;
 
   const PdiResult({
     required this.mask,
@@ -16,6 +69,10 @@ class PdiResult {
     required this.features,
     required this.otsuThreshold,
     required this.inverted,
+    required this.foregroundRatio,
+    this.stageRgb,
+    this.stagePreproc,
+    this.stageOtsu,
   });
 }
 
@@ -25,16 +82,36 @@ class _Pt {
   const _Pt(this.x, this.y);
 }
 
-/// Pipeline PDI clássico em Dart puro, fiel ao `classico_glcm_hu_svm.pkl`:
-/// Resize (max_lado=256) -> Canal V -> Mediana 5x5 -> Gama 2.0 -> Otsu ->
-/// Auto (Bordas) -> Fechamento Elipse 5x5 -> Region Filling -> 22 features.
+class _GaborKernelPair {
+  final int half;
+  final int size;
+  final Float32List real;
+  final Float32List imag;
+
+  const _GaborKernelPair({
+    required this.half,
+    required this.size,
+    required this.real,
+    required this.imag,
+  });
+}
+
+/// Pipeline PDI clássico modular em Dart puro:
+/// Suporta Clássico (GLCM + Hu + Forma + Chain) e Campeão Enxuto (Forma + Chain + GLCM + Gabor).
 class PdiPipeline {
   static const int defaultMaxLado = 256;
   static const double defaultGamma = 2.0;
 
-  // Direções Freeman 8-vizinhos idênticas a `src/core/caracteristicas.py`
+  static const List<String> defaultExtratores = [
+    'chain_inv',
+    'compacidade',
+    'solidez',
+    'aspect_ratio',
+    'hu',
+    'haralick',
+  ];
+
   static const Map<int, int> _freemanDirs = {
-    // key = (dx + 1) * 3 + (dy + 1)
     7: 0, // (1, 0) E
     6: 1, // (1, -1) NE
     3: 2, // (0, -1) N
@@ -45,6 +122,8 @@ class PdiPipeline {
     8: 7, // (1, 1) SE
   };
 
+  static List<_GaborKernelPair>? _gaborCache;
+
   /// Executa o pipeline completo a partir de uma ROI RGB (3 bytes/pixel).
   static PdiResult executar(
     Uint8List rgbBytes,
@@ -52,60 +131,115 @@ class PdiPipeline {
     int srcH, {
     int maxLado = defaultMaxLado,
     double gamma = defaultGamma,
+    PdiConfig? config,
+    List<String> extratores = defaultExtratores,
+    bool captureStages = false,
   }) {
-    // 1. Resize proporcional (max_lado = 256)
-    final resized = redimensionarRgbProporcional(rgbBytes, srcW, srcH, maxLado);
+    final cfg = config ?? PdiConfig(maxLado: maxLado, gamma: gamma);
+
+    // 1. Aquisição + Resize proporcional
+    final resized = redimensionarRgbProporcional(rgbBytes, srcW, srcH, cfg.maxLado);
     final int w = resized.width;
     final int h = resized.height;
     final Uint8List rgb = resized.bytes;
 
-    // 2. Canal V (max(R, G, B)) e Escala de Cinza (BT.601 como cv2.cvtColor BGR2GRAY)
-    final Uint8List canalV = Uint8List(w * h);
+    // 2. Extração de Canal (V, GRAY ou S) + Gray BT.601 para textura
+    final Uint8List canalImg = Uint8List(w * h);
     final Uint8List gray = Uint8List(w * h);
     for (int i = 0, p = 0; i < w * h; i++, p += 3) {
       final int r = rgb[p];
       final int g = rgb[p + 1];
       final int b = rgb[p + 2];
-      int vmax = r > g ? r : g;
-      if (b > vmax) vmax = b;
-      canalV[i] = vmax;
-      // OpenCV BGR2GRAY: 0.299*R + 0.587*G + 0.114*B
-      gray[i] = ((77 * r + 150 * g + 29 * b + 128) >> 8).clamp(0, 255);
+      final int gVal = ((77 * r + 150 * g + 29 * b + 128) >> 8).clamp(0, 255);
+      gray[i] = gVal;
+
+      if (cfg.canal == PdiCanal.gray) {
+        canalImg[i] = gVal;
+      } else {
+        int vmax = r > g ? r : g;
+        if (b > vmax) vmax = b;
+        if (cfg.canal == PdiCanal.v) {
+          canalImg[i] = vmax;
+        } else {
+          // Canal S do HSV OpenCV: (vmax - vmin) * 255 / vmax
+          int vmin = r < g ? r : g;
+          if (b < vmin) vmin = b;
+          canalImg[i] = vmax == 0 ? 0 : (((vmax - vmin) * 255) ~/ vmax);
+        }
+      }
     }
 
-    // 3. Pré-processamento: Mediana 5x5 -> Correção Gama (gamma = 2.0)
-    final Uint8List aposMediana = filtroMediana5x5(canalV, w, h);
-    final Uint8List aposGama = aplicarGama(aposMediana, gamma);
+    // 3. Pré-processamento: Filtro -> Correção Gama
+    final Uint8List aposFiltro;
+    switch (cfg.filtro) {
+      case PdiFiltro.mediana5:
+        aposFiltro = filtroMedianaFast(canalImg, w, h, 2);
+      case PdiFiltro.mediana3:
+        aposFiltro = filtroMedianaFast(canalImg, w, h, 1);
+      case PdiFiltro.gaussiano5:
+        aposFiltro = filtroGaussiano5x5(canalImg, w, h);
+      case PdiFiltro.nenhum:
+        aposFiltro = canalImg;
+    }
+    final Uint8List aposGama = aplicarGama(aposFiltro, cfg.gamma);
 
-    // 4. Otsu + Auto (Bordas)
+    // 4. Segmentação: Otsu + Orientação
     final int limiar = calcularLimiarOtsu(aposGama);
     final Uint8List maskOtsu = Uint8List(w * h);
     for (int i = 0; i < w * h; i++) {
       maskOtsu[i] = aposGama[i] > limiar ? 255 : 0;
     }
-    final orient = corrigirOrientacaoBordas(maskOtsu, w, h);
+    final orient = corrigirOrientacao(maskOtsu, w, h, cfg.orientacao);
 
-    // 5. Morfologia: Fechamento (elipse 5x5) + Region Filling
-    final Uint8List maskFechada = fechamentoElipse5x5(orient.mask, w, h);
-    final Uint8List maskFinal = regionFilling(maskFechada, w, h);
+    // 5. Morfologia: Fechamento + Region Filling
+    Uint8List maskMorph = orient.mask;
+    if (cfg.morfologia == PdiMorfologia.fechamento5) {
+      maskMorph = fechamentoElipse5x5(maskMorph, w, h);
+    } else if (cfg.morfologia == PdiMorfologia.fechamento3) {
+      maskMorph = fechamentoCruz3x3(maskMorph, w, h);
+    }
+    final Uint8List maskFinal =
+        cfg.regionFilling ? regionFilling(maskMorph, w, h) : maskMorph;
 
-    // 6. Extração das 22 características na ordem exata do Python:
-    //    chain_inv(8) + compacidade(1) + solidez(1) + aspect_ratio(1) + hu(7) + haralick(4)
-    final forma = extrairFormaInvariante(maskFinal, w, h);
-    final huLog = extrairMomentosHuLog(maskFinal, w, h);
-    final haralick = extrairHaralickGlcm(gray, maskFinal, w, h, niveis: 16);
+    int fgCount = 0;
+    for (int i = 0; i < maskFinal.length; i++) {
+      if (maskFinal[i] > 0) fgCount++;
+    }
+    final double fgRatio = maskFinal.isEmpty ? 0.0 : fgCount / maskFinal.length;
 
-    final features = <double>[
-      ...forma.histDiff,
-      forma.compacidade,
-      forma.solidez,
-      forma.aspectRatio,
-      ...huLog,
-      haralick.contraste,
-      haralick.homogeneidade,
-      haralick.energia,
-      haralick.correlacao,
-    ];
+    // 6. Extração modular na ordem canônica do Python:
+    //    chain_inv -> compacidade -> solidez -> aspect_ratio -> hu -> haralick -> gabor
+    final extSet = extratores.toSet();
+    final features = <double>[];
+
+    if (extSet.contains('chain_inv') ||
+        extSet.contains('compacidade') ||
+        extSet.contains('solidez') ||
+        extSet.contains('aspect_ratio')) {
+      final forma = extrairFormaInvariante(maskFinal, w, h);
+      if (extSet.contains('chain_inv')) features.addAll(forma.histDiff);
+      if (extSet.contains('compacidade')) features.add(forma.compacidade);
+      if (extSet.contains('solidez')) features.add(forma.solidez);
+      if (extSet.contains('aspect_ratio')) features.add(forma.aspectRatio);
+    }
+
+    if (extSet.contains('hu')) {
+      features.addAll(extrairMomentosHuLog(maskFinal, w, h));
+    }
+
+    if (extSet.contains('haralick')) {
+      final hRes = extrairHaralickGlcm(gray, maskFinal, w, h, niveis: 16);
+      features.addAll([
+        hRes.contraste,
+        hRes.homogeneidade,
+        hRes.energia,
+        hRes.correlacao,
+      ]);
+    }
+
+    if (extSet.contains('gabor')) {
+      features.addAll(extrairGabor(gray, maskFinal, w, h));
+    }
 
     return PdiResult(
       mask: maskFinal,
@@ -114,10 +248,14 @@ class PdiPipeline {
       features: features,
       otsuThreshold: limiar,
       inverted: orient.inverted,
+      foregroundRatio: fgRatio,
+      stageRgb: captureStages ? rgb : null,
+      stagePreproc: captureStages ? aposGama : null,
+      stageOtsu: captureStages ? orient.mask : null,
     );
   }
 
-  /// Redimensionamento proporcional (área para redução, bilinear para ampliação).
+  /// Redimensionamento proporcional bilinear.
   static ({Uint8List bytes, int width, int height}) redimensionarRgbProporcional(
     Uint8List rgb,
     int srcW,
@@ -166,29 +304,85 @@ class PdiPipeline {
     return (bytes: out, width: dstW, height: dstH);
   }
 
-  /// Filtro de mediana 5x5 com replicação de borda (como cv2.medianBlur(img, 5)).
-  static Uint8List filtroMediana5x5(Uint8List img, int w, int h) {
+  /// Filtro de mediana rápido (histograma deslizante por linha, O(k) por pixel).
+  static Uint8List filtroMedianaFast(Uint8List img, int w, int h, int radius) {
     final out = Uint8List(w * h);
-    final window = Uint8List(25);
+    final hist = Int32List(256);
+    final int side = 2 * radius + 1;
+    final int target = (side * side) ~/ 2;
+
+    int medianFromHist() {
+      int acc = 0;
+      for (int v = 0; v < 256; v++) {
+        acc += hist[v];
+        if (acc > target) return v;
+      }
+      return 255;
+    }
+
     for (int y = 0; y < h; y++) {
-      for (int x = 0; x < w; x++) {
-        int idx = 0;
-        for (int ky = -2; ky <= 2; ky++) {
+      hist.fillRange(0, 256, 0);
+      // Inicializa histograma em x = 0
+      for (int ky = -radius; ky <= radius; ky++) {
+        final int yy = (y + ky).clamp(0, h - 1);
+        final int rowOff = yy * w;
+        for (int kx = -radius; kx <= radius; kx++) {
+          final int xx = kx.clamp(0, w - 1);
+          hist[img[rowOff + xx]]++;
+        }
+      }
+      out[y * w] = medianFromHist();
+
+      // Desliza coluna a coluna
+      for (int x = 1; x < w; x++) {
+        final int oldX = (x - 1 - radius).clamp(0, w - 1);
+        final int newX = (x + radius).clamp(0, w - 1);
+        for (int ky = -radius; ky <= radius; ky++) {
           final int yy = (y + ky).clamp(0, h - 1);
           final int rowOff = yy * w;
-          for (int kx = -2; kx <= 2; kx++) {
-            final int xx = (x + kx).clamp(0, w - 1);
-            window[idx++] = img[rowOff + xx];
-          }
+          hist[img[rowOff + oldX]]--;
+          hist[img[rowOff + newX]]++;
         }
-        window.sort();
-        out[y * w + x] = window[12];
+        out[y * w + x] = medianFromHist();
       }
     }
     return out;
   }
 
-  /// Correção Gama via LUT (idêntica a `aplicar_correcao_gama` no Python).
+  /// Filtro Gaussiano 5x5 separável ([1, 4, 6, 4, 1] / 16).
+  static Uint8List filtroGaussiano5x5(Uint8List img, int w, int h) {
+    final tmp = Uint8List(w * h);
+    final out = Uint8List(w * h);
+    for (int y = 0; y < h; y++) {
+      final int row = y * w;
+      for (int x = 0; x < w; x++) {
+        final int sum = img[row + (x - 2).clamp(0, w - 1)] +
+            (img[row + (x - 1).clamp(0, w - 1)] << 2) +
+            img[row + x] * 6 +
+            (img[row + (x + 1).clamp(0, w - 1)] << 2) +
+            img[row + (x + 2).clamp(0, w - 1)];
+        tmp[row + x] = (sum + 8) >> 4;
+      }
+    }
+    for (int y = 0; y < h; y++) {
+      final int r0 = (y - 2).clamp(0, h - 1) * w;
+      final int r1 = (y - 1).clamp(0, h - 1) * w;
+      final int r2 = y * w;
+      final int r3 = (y + 1).clamp(0, h - 1) * w;
+      final int r4 = (y + 2).clamp(0, h - 1) * w;
+      for (int x = 0; x < w; x++) {
+        final int sum = tmp[r0 + x] +
+            (tmp[r1 + x] << 2) +
+            tmp[r2 + x] * 6 +
+            (tmp[r3 + x] << 2) +
+            tmp[r4 + x];
+        out[r2 + x] = (sum + 8) >> 4;
+      }
+    }
+    return out;
+  }
+
+  /// Correção Gama via LUT.
   static Uint8List aplicarGama(Uint8List img, double gamma) {
     if ((gamma - 1.0).abs() < 1e-3) return Uint8List.fromList(img);
     final double invGamma = 1.0 / math.max(0.05, gamma);
@@ -203,7 +397,7 @@ class PdiPipeline {
     return out;
   }
 
-  /// Limiarização de Otsu (maximiza variância entre classes).
+  /// Limiarização de Otsu.
   static int calcularLimiarOtsu(Uint8List img) {
     final hist = Int32List(256);
     for (int i = 0; i < img.length; i++) {
@@ -239,24 +433,30 @@ class PdiPipeline {
     return bestT;
   }
 
-  /// Auto (Bordas): se >50% dos pixels das 4 bordas forem brancos, inverte.
-  static ({Uint8List mask, bool inverted}) corrigirOrientacaoBordas(
+  static ({Uint8List mask, bool inverted}) corrigirOrientacao(
     Uint8List mask,
     int w,
     int h,
+    PdiOrientacao modo,
   ) {
-    int brancos = 0;
-    final int total = 2 * w + 2 * h;
-    for (int x = 0; x < w; x++) {
-      if (mask[x] > 0) brancos++;
-      if (mask[(h - 1) * w + x] > 0) brancos++;
+    if (modo == PdiOrientacao.normal) {
+      return (mask: mask, inverted: false);
     }
-    for (int y = 0; y < h; y++) {
-      if (mask[y * w] > 0) brancos++;
-      if (mask[y * w + (w - 1)] > 0) brancos++;
+    bool shouldInvert = modo == PdiOrientacao.inverter;
+    if (modo == PdiOrientacao.auto) {
+      int brancos = 0;
+      final int total = 2 * w + 2 * h;
+      for (int x = 0; x < w; x++) {
+        if (mask[x] > 0) brancos++;
+        if (mask[(h - 1) * w + x] > 0) brancos++;
+      }
+      for (int y = 0; y < h; y++) {
+        if (mask[y * w] > 0) brancos++;
+        if (mask[y * w + (w - 1)] > 0) brancos++;
+      }
+      shouldInvert = (brancos / math.max(total, 1)) * 100.0 > 50.0;
     }
-    final double pct = (brancos / math.max(total, 1)) * 100.0;
-    if (pct > 50.0) {
+    if (shouldInvert) {
       final inv = Uint8List(mask.length);
       for (int i = 0; i < mask.length; i++) {
         inv[i] = mask[i] > 0 ? 0 : 255;
@@ -266,9 +466,7 @@ class PdiPipeline {
     return (mask: mask, inverted: false);
   }
 
-  /// Fechamento morfológico (Dilatação -> Erosão) com elemento estruturante elipse 5x5.
   static Uint8List fechamentoElipse5x5(Uint8List mask, int w, int h) {
-    // Kernel elipse 5x5 do OpenCV (getStructuringElement(MORPH_ELLIPSE, (5,5)))
     const offsets = <List<int>>[
       [0, -2],
       [-2, -1], [-1, -1], [0, -1], [1, -1], [2, -1],
@@ -276,8 +474,24 @@ class PdiPipeline {
       [-2, 1], [-1, 1], [0, 1], [1, 1], [2, 1],
       [0, 2],
     ];
+    return _fechamentoOffsets(mask, w, h, offsets);
+  }
 
-    // Dilatação
+  static Uint8List fechamentoCruz3x3(Uint8List mask, int w, int h) {
+    const offsets = <List<int>>[
+      [0, -1],
+      [-1, 0], [0, 0], [1, 0],
+      [0, 1],
+    ];
+    return _fechamentoOffsets(mask, w, h, offsets);
+  }
+
+  static Uint8List _fechamentoOffsets(
+    Uint8List mask,
+    int w,
+    int h,
+    List<List<int>> offsets,
+  ) {
     final dilated = Uint8List(w * h);
     for (int y = 0; y < h; y++) {
       for (int x = 0; x < w; x++) {
@@ -294,7 +508,6 @@ class PdiPipeline {
       }
     }
 
-    // Erosão
     final eroded = Uint8List(w * h);
     for (int y = 0; y < h; y++) {
       for (int x = 0; x < w; x++) {
@@ -354,9 +567,7 @@ class PdiPipeline {
     return out;
   }
 
-  /// Extrai o maior componente conexo e traça seu contorno externo (Moore-Neighbor).
   static List<_Pt> _maiorContornoExterno(Uint8List mask, int w, int h) {
-    // 1. Encontra o maior componente conexo (8-conectividade)
     final labels = Int32List(w * h);
     final queue = Int32List(w * h);
     int bestLabel = 0;
@@ -407,8 +618,6 @@ class PdiPipeline {
 
     if (bestLabel == 0 || bestStartX < 0) return const [];
 
-    // 2. Moore-Neighbor contour tracing no sentido horário
-    // 8 vizinhos em sentido horário começando de W (-1, 0)
     const dx8 = [-1, -1, 0, 1, 1, 1, 0, -1];
     const dy8 = [0, -1, -1, -1, 0, 1, 1, 1];
 
@@ -418,7 +627,7 @@ class PdiPipeline {
     final contour = <_Pt>[_Pt(bestStartX, bestStartY)];
     int cx = bestStartX;
     int cy = bestStartY;
-    int backDir = 0; // veio de W (pixel à esquerda é fundo)
+    int backDir = 0;
 
     final int maxSteps = w * h * 2;
     for (int step = 0; step < maxSteps; step++) {
@@ -434,7 +643,6 @@ class PdiPipeline {
           contour.add(_Pt(nx, ny));
           cx = nx;
           cy = ny;
-          // Novo backtrack = direção de onde viemos (oposta a dir)
           backDir = (dir + 4) & 7;
           found = true;
           break;
@@ -445,7 +653,6 @@ class PdiPipeline {
     return contour;
   }
 
-  /// Área de polígono pela fórmula de Shoelace (idêntica a cv2.contourArea).
   static double _polygonArea(List<_Pt> pts) {
     if (pts.length < 3) return 0.0;
     double sum = 0.0;
@@ -457,7 +664,6 @@ class PdiPipeline {
     return sum.abs() * 0.5;
   }
 
-  /// Perímetro de contorno fechado (idêntico a cv2.arcLength(pts, True)).
   static double _arcLength(List<_Pt> pts) {
     if (pts.length < 2) return 0.0;
     double len = 0.0;
@@ -471,7 +677,6 @@ class PdiPipeline {
     return len;
   }
 
-  /// Convex Hull (Andrew's monotone chain).
   static List<_Pt> _convexHull(List<_Pt> pts) {
     if (pts.length <= 2) return List<_Pt>.from(pts);
     final sorted = List<_Pt>.from(pts)
@@ -500,7 +705,6 @@ class PdiPipeline {
     return [...lower, ...upper];
   }
 
-  /// Aspect Ratio do Minimum Area Bounding Rectangle (testando cada aresta do Convex Hull).
   static double _minAreaRectAspectRatio(List<_Pt> hull) {
     if (hull.length < 3) return 0.0;
     double bestArea = double.infinity;
@@ -541,7 +745,6 @@ class PdiPipeline {
     return bestRatio;
   }
 
-  /// Extrai ChainDiff (8 bins) + Compacidade + Solidez + AspectRatio.
   static ({
     List<double> histDiff,
     double compacidade,
@@ -600,7 +803,6 @@ class PdiPipeline {
     );
   }
 
-  /// Calcula os 7 Momentos de Hu em escala logarítmica (-sign(h) * log10(|h|)).
   static List<double> extrairMomentosHuLog(Uint8List mask, int w, int h) {
     double m00 = 0, m10 = 0, m01 = 0;
     for (int y = 0; y < h; y++) {
@@ -677,7 +879,6 @@ class PdiPipeline {
     }).toList();
   }
 
-  /// GLCM simétrica em 4 direções (0°, 45°, 90°, 135°), d=1, quantizada em 16 níveis.
   static ({
     double contraste,
     double homogeneidade,
@@ -696,7 +897,6 @@ class PdiPipeline {
       q[i] = ((gVal * niveis) >> 8).clamp(0, niveis - 1);
     }
 
-    // 4 direções: (dx, dy) = (1, 0), (1, -1), (0, 1), (1, 1)
     const dirs = [
       [1, 0],
       [1, -1],
@@ -793,5 +993,124 @@ class PdiPipeline {
       energia: sumEnergia / 4.0,
       correlacao: sumCorr / 4.0,
     );
+  }
+
+  /// Banco de 8 filtros de Gabor (4 orientações x 2 frequências = 16 dims: média + dp em mask > 0),
+  /// idêntico a `extrair_gabor` em `src/core/caracteristicas.py`.
+  static List<_GaborKernelPair> _getGaborKernels() {
+    if (_gaborCache != null) return _gaborCache!;
+    const orientacoes = [0.0, 45.0, 90.0, 135.0];
+    const frequencias = [0.10, 0.25];
+    const double gamma = 0.5;
+    final list = <_GaborKernelPair>[];
+
+    for (final freq in frequencias) {
+      final double lambd = 1.0 / freq;
+      final double sigma = 0.56 * lambd;
+      int ksize = math.max(7, (sigma * 3.0).round() * 2 + 1);
+      if (ksize > 31) ksize = 31;
+      final int half = ksize ~/ 2;
+      final double sigmaX2 = 2.0 * sigma * sigma;
+      final double sigmaY2 = 2.0 * (sigma / gamma) * (sigma / gamma);
+      final double twoPiOverLambda = 2.0 * math.pi / lambd;
+
+      for (final ang in orientacoes) {
+        final double theta = ang * math.pi / 180.0;
+        final double cosT = math.cos(theta);
+        final double sinT = math.sin(theta);
+        final kReal = Float32List(ksize * ksize);
+        final kImag = Float32List(ksize * ksize);
+
+        int idx = 0;
+        for (int y = -half; y <= half; y++) {
+          for (int x = -half; x <= half; x++) {
+            final double xr = x * cosT + y * sinT;
+            final double yr = -x * sinT + y * cosT;
+            final double env = math.exp(-(xr * xr / sigmaX2 + yr * yr / sigmaY2));
+            final double phase = twoPiOverLambda * xr;
+            kReal[idx] = env * math.cos(phase);
+            kImag[idx] = env * math.cos(phase + math.pi / 2.0);
+            idx++;
+          }
+        }
+        list.add(_GaborKernelPair(half: half, size: ksize, real: kReal, imag: kImag));
+      }
+    }
+    _gaborCache = list;
+    return list;
+  }
+
+  static List<double> extrairGabor(Uint8List gray, Uint8List mask, int w, int h) {
+    final kernels = _getGaborKernels();
+    // Coleta coordenadas onde mask > 0 (com subamostragem passo 2 se houver muitos pixels para manter rápido no celular)
+    final fgCoords = <int>[];
+    for (int y = 0; y < h; y++) {
+      final int row = y * w;
+      for (int x = 0; x < w; x++) {
+        if (mask[row + x] > 0) {
+          fgCoords.add(row + x);
+        }
+      }
+    }
+    if (fgCoords.isEmpty) return List<double>.filled(kernels.length * 2, 0.0);
+
+    // Converte gray [0..255] para [0..1] uma única vez
+    final grayF = Float32List(w * h);
+    for (int i = 0; i < w * h; i++) {
+      grayF[i] = gray[i] / 255.0;
+    }
+
+    // Passo adaptativo para não travar celulares modestos (mantém média/dp estatisticamente idênticos)
+    final int step = fgCoords.length > 6000 ? 2 : 1;
+    final feats = <double>[];
+
+    for (final k in kernels) {
+      final int half = k.half;
+      double sum = 0.0;
+      double sumSq = 0.0;
+      int count = 0;
+
+      for (int ci = 0; ci < fgCoords.length; ci += step) {
+        final int pos = fgCoords[ci];
+        final int cy = pos ~/ w;
+        final int cx = pos % w;
+
+        double accR = 0.0;
+        double accI = 0.0;
+        int ki = 0;
+        for (int ky = -half; ky <= half; ky++) {
+          int yy = cy + ky;
+          if (yy < 0) yy = -yy;
+          if (yy >= h) yy = 2 * h - 1 - yy;
+          yy = yy.clamp(0, h - 1);
+          final int rowOff = yy * w;
+          for (int kx = -half; kx <= half; kx++) {
+            int xx = cx + kx;
+            if (xx < 0) xx = -xx;
+            if (xx >= w) xx = 2 * w - 1 - xx;
+            xx = xx.clamp(0, w - 1);
+            final double pix = grayF[rowOff + xx];
+            accR += pix * k.real[ki];
+            accI += pix * k.imag[ki];
+            ki++;
+          }
+        }
+        final double mag = math.sqrt(accR * accR + accI * accI);
+        sum += mag;
+        sumSq += mag * mag;
+        count++;
+      }
+
+      if (count > 0) {
+        final double mean = sum / count;
+        final double variance = math.max(0.0, (sumSq / count) - mean * mean);
+        feats.add(mean);
+        feats.add(math.sqrt(variance));
+      } else {
+        feats.add(0.0);
+        feats.add(0.0);
+      }
+    }
+    return feats;
   }
 }

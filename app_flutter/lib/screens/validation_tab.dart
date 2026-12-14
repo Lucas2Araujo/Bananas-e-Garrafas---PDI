@@ -1,0 +1,568 @@
+import 'dart:async';
+import 'dart:typed_data';
+
+import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
+
+import '../pdi/pdi_pipeline.dart';
+import '../pdi/pdi_worker.dart';
+import '../pdi/svm_classifier.dart';
+import '../services/esp32_service.dart';
+import '../widgets/feature_space_plot.dart';
+
+/// Aba "Validação": modo Foto / Galeria com visualização passo a passo das 6 etapas,
+/// ajuste fino em tempo real do pré-processamento e gráfico 2D PCA do espaço de features.
+class ValidationTab extends StatefulWidget {
+  final PdiWorker? worker;
+  final Map<ModelKind, ModelVizData?> modelVizMap;
+  final Esp32Service esp32;
+  final ModelKind initialModel;
+  final PdiConfig initialConfig;
+
+  const ValidationTab({
+    super.key,
+    required this.worker,
+    required this.modelVizMap,
+    required this.esp32,
+    required this.initialModel,
+    required this.initialConfig,
+  });
+
+  @override
+  State<ValidationTab> createState() => _ValidationTabState();
+}
+
+class _ValidationTabState extends State<ValidationTab> {
+  final ImagePicker _picker = ImagePicker();
+
+  Uint8List? _sourceImageBytes;
+  late ModelKind _selectedModel;
+  late PdiConfig _config;
+  bool _isRunning = false;
+  DetailedValidationOutput? _result;
+  String? _errorMsg;
+  Timer? _debounce;
+
+  @override
+  void initState() {
+    super.initState();
+    _selectedModel = widget.initialModel;
+    _config = widget.initialConfig;
+  }
+
+  @override
+  void dispose() {
+    _debounce?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _pickImage(ImageSource source) async {
+    try {
+      final XFile? file = await _picker.pickImage(
+        source: source,
+        maxWidth: 1024,
+        maxHeight: 1024,
+        imageQuality: 90,
+      );
+      if (file == null) return;
+      final bytes = await file.readAsBytes();
+      setState(() {
+        _sourceImageBytes = bytes;
+        _errorMsg = null;
+      });
+      await _runPipeline();
+    } catch (e) {
+      if (mounted) {
+        setState(() => _errorMsg = 'Erro ao carregar imagem: $e');
+      }
+    }
+  }
+
+  void _updateConfig(PdiConfig newCfg, {bool immediate = false}) {
+    setState(() => _config = newCfg);
+    if (_sourceImageBytes == null) return;
+    _debounce?.cancel();
+    if (immediate) {
+      _runPipeline();
+    } else {
+      _debounce = Timer(const Duration(milliseconds: 140), _runPipeline);
+    }
+  }
+
+  Future<void> _runPipeline() async {
+    final worker = widget.worker;
+    final bytes = _sourceImageBytes;
+    if (worker == null || bytes == null) return;
+
+    setState(() {
+      _isRunning = true;
+      _errorMsg = null;
+    });
+
+    try {
+      final out = await worker.processEncodedImageDetailed(
+        fileBytes: bytes,
+        model: _selectedModel,
+        config: _config,
+      );
+      if (mounted) {
+        setState(() {
+          _result = out;
+          _isRunning = false;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _errorMsg = 'Erro no pipeline: $e';
+          _isRunning = false;
+        });
+      }
+    }
+  }
+
+  Future<void> _sendToEsp32() async {
+    final res = _result;
+    if (res == null) return;
+    final pct = (res.prediction.confidence * 100).round().clamp(0, 99);
+    final cmd = res.prediction.classId == 1 ? 'B:$pct' : 'G:$pct';
+    final ok = await widget.esp32.sendCommand(cmd, force: true);
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(ok ? 'Enviado ao ESP32: $cmd' : 'ESP32 offline (verifique IP/USB)'),
+        duration: const Duration(seconds: 2),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final res = _result;
+    final viz = widget.modelVizMap[_selectedModel];
+
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 24),
+      children: [
+        // Barra de ações: Tirar Foto + Galeria
+        Row(
+          children: [
+            Expanded(
+              child: FilledButton.icon(
+                onPressed: () => _pickImage(ImageSource.camera),
+                icon: const Icon(Icons.camera_alt_rounded, size: 18),
+                label: const Text('Tirar Foto'),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: FilledButton.tonalIcon(
+                onPressed: () => _pickImage(ImageSource.gallery),
+                icon: const Icon(Icons.photo_library_rounded, size: 18),
+                label: const Text('Galeria'),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
+
+        // Seletor de Modelo (Clássico vs Campeão Enxuto)
+        Row(
+          children: [
+            const Text(
+              'Modelo:',
+              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: SegmentedButton<ModelKind>(
+                segments: const [
+                  ButtonSegment(
+                    value: ModelKind.classico,
+                    label: Text('Clássico 89%', style: TextStyle(fontSize: 11)),
+                  ),
+                  ButtonSegment(
+                    value: ModelKind.enxuto,
+                    label: Text('Enxuto+Gabor 93%', style: TextStyle(fontSize: 11)),
+                  ),
+                ],
+                selected: {_selectedModel},
+                onSelectionChanged: (s) {
+                  setState(() => _selectedModel = s.first);
+                  if (_sourceImageBytes != null) _runPipeline();
+                },
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
+
+        // Painel expansível de Ajuste Fino de Pré-processamento
+        Container(
+          decoration: BoxDecoration(
+            color: const Color(0xFF111114),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: const Color(0xFF27272A)),
+          ),
+          child: ExpansionTile(
+            tilePadding: const EdgeInsets.symmetric(horizontal: 12),
+            childrenPadding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+            leading: const Icon(Icons.tune_rounded, size: 18, color: Color(0xFF22C55E)),
+            title: const Text(
+              'Ajuste Fino do Pré-processamento',
+              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+            ),
+            subtitle: Text(
+              'Canal ${_config.canal.name.toUpperCase()} • γ=${_config.gamma.toStringAsFixed(1)} • ${_filtroLabel(_config.filtro)}',
+              style: const TextStyle(fontSize: 11, color: Color(0xFFA1A1AA)),
+            ),
+            children: [
+              // Canal
+              _ControlRow(
+                label: 'Canal',
+                child: SegmentedButton<PdiCanal>(
+                  segments: const [
+                    ButtonSegment(value: PdiCanal.v, label: Text('V', style: TextStyle(fontSize: 11))),
+                    ButtonSegment(value: PdiCanal.gray, label: Text('GRAY', style: TextStyle(fontSize: 11))),
+                    ButtonSegment(value: PdiCanal.s, label: Text('S', style: TextStyle(fontSize: 11))),
+                  ],
+                  selected: {_config.canal},
+                  onSelectionChanged: (s) =>
+                      _updateConfig(_config.copyWith(canal: s.first), immediate: true),
+                ),
+              ),
+              // Gama
+              Row(
+                children: [
+                  Text(
+                    'Gama: ${_config.gamma.toStringAsFixed(1)}',
+                    style: const TextStyle(fontSize: 12),
+                  ),
+                  Expanded(
+                    child: Slider(
+                      value: _config.gamma,
+                      min: 0.5,
+                      max: 3.0,
+                      divisions: 25,
+                      onChanged: (v) => _updateConfig(_config.copyWith(gamma: v)),
+                    ),
+                  ),
+                ],
+              ),
+              // Filtro
+              _ControlRow(
+                label: 'Filtro',
+                child: DropdownButton<PdiFiltro>(
+                  value: _config.filtro,
+                  isDense: true,
+                  dropdownColor: const Color(0xFF18181B),
+                  items: PdiFiltro.values
+                      .map((f) => DropdownMenuItem(
+                            value: f,
+                            child: Text(_filtroLabel(f), style: const TextStyle(fontSize: 12)),
+                          ))
+                      .toList(),
+                  onChanged: (f) {
+                    if (f != null) {
+                      _updateConfig(_config.copyWith(filtro: f), immediate: true);
+                    }
+                  },
+                ),
+              ),
+              const SizedBox(height: 6),
+              // Morfologia + Region Filling
+              _ControlRow(
+                label: 'Morfologia',
+                child: DropdownButton<PdiMorfologia>(
+                  value: _config.morfologia,
+                  isDense: true,
+                  dropdownColor: const Color(0xFF18181B),
+                  items: const [
+                    DropdownMenuItem(value: PdiMorfologia.fechamento5, child: Text('Fechamento 5×5', style: TextStyle(fontSize: 12))),
+                    DropdownMenuItem(value: PdiMorfologia.fechamento3, child: Text('Fechamento 3×3', style: TextStyle(fontSize: 12))),
+                    DropdownMenuItem(value: PdiMorfologia.nenhum, child: Text('Nenhuma', style: TextStyle(fontSize: 12))),
+                  ],
+                  onChanged: (m) {
+                    if (m != null) {
+                      _updateConfig(_config.copyWith(morfologia: m), immediate: true);
+                    }
+                  },
+                ),
+              ),
+              SwitchListTile(
+                dense: true,
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Region Filling (preencher buracos)', style: TextStyle(fontSize: 12)),
+                value: _config.regionFilling,
+                onChanged: (v) =>
+                    _updateConfig(_config.copyWith(regionFilling: v), immediate: true),
+              ),
+              // Orientação
+              _ControlRow(
+                label: 'Orientação',
+                child: SegmentedButton<PdiOrientacao>(
+                  segments: const [
+                    ButtonSegment(value: PdiOrientacao.auto, label: Text('Auto', style: TextStyle(fontSize: 11))),
+                    ButtonSegment(value: PdiOrientacao.normal, label: Text('Normal', style: TextStyle(fontSize: 11))),
+                    ButtonSegment(value: PdiOrientacao.inverter, label: Text('Inverter', style: TextStyle(fontSize: 11))),
+                  ],
+                  selected: {_config.orientacao},
+                  onSelectionChanged: (s) =>
+                      _updateConfig(_config.copyWith(orientacao: s.first), immediate: true),
+                ),
+              ),
+              const SizedBox(height: 8),
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton.icon(
+                  onPressed: () => _updateConfig(PdiConfig.padraoModelo, immediate: true),
+                  icon: const Icon(Icons.restore_rounded, size: 16),
+                  label: const Text('Restaurar Padrão do Modelo', style: TextStyle(fontSize: 12)),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+
+        if (_errorMsg != null)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: Text(_errorMsg!, style: const TextStyle(color: Colors.redAccent)),
+          ),
+
+        if (_isRunning)
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 20),
+            child: Center(child: CircularProgressIndicator()),
+          ),
+
+        if (res == null && !_isRunning)
+          Container(
+            padding: const EdgeInsets.all(28),
+            decoration: BoxDecoration(
+              color: const Color(0xFF111114),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: const Color(0xFF27272A)),
+            ),
+            child: const Column(
+              children: [
+                Icon(Icons.science_outlined, size: 42, color: Color(0xFF52525B)),
+                SizedBox(height: 10),
+                Text(
+                  'Tire uma foto ou escolha da galeria\npara inspecionar as 6 etapas do PDI',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: Color(0xFFA1A1AA), fontSize: 13),
+                ),
+              ],
+            ),
+          ),
+
+        if (res != null) ...[
+          // Etapas 1 a 4 em grade 2x2 limpa
+          GridView.count(
+            crossAxisCount: 2,
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            crossAxisSpacing: 10,
+            mainAxisSpacing: 10,
+            childAspectRatio: 0.86,
+            children: [
+              _StageImageCard(
+                step: '1. Aquisição',
+                subtitle: '${res.width}×${res.height} px',
+                bytes: res.stageRgbPng,
+              ),
+              _StageImageCard(
+                step: '2. Pré-processamento',
+                subtitle: 'Canal ${_config.canal.name.toUpperCase()} • γ=${_config.gamma.toStringAsFixed(1)}',
+                bytes: res.stagePreprocPng,
+              ),
+              _StageImageCard(
+                step: '3. Segmentação',
+                subtitle: 'Otsu T=${res.otsuThreshold}${res.inverted ? ' (Inv)' : ''}',
+                bytes: res.stageOtsuPng,
+              ),
+              _StageImageCard(
+                step: '4. Morfologia',
+                subtitle: 'Objeto: ${(res.foregroundRatio * 100).toStringAsFixed(1)}%',
+                bytes: res.stageMorphPng,
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+
+          // Etapa 5: Extração de Características + Gráfico 2D PCA
+          if (viz != null)
+            _SectionCard(
+              title: '5. Extração de Características — Onde a Imagem Caiu no Modelo',
+              child: FeatureSpacePlot(viz: viz, prediction: res.prediction),
+            ),
+          const SizedBox(height: 12),
+
+          // Etapa 6: Classificação Final
+          _SectionCard(
+            title: '6. Classificação Final (${res.elapsedMs} ms)',
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      res.prediction.label,
+                      style: TextStyle(
+                        fontSize: 28,
+                        fontWeight: FontWeight.w900,
+                        color: res.prediction.classId == 1
+                            ? const Color(0xFFFACC15)
+                            : const Color(0xFF38BDF8),
+                      ),
+                    ),
+                    Text(
+                      '${(res.prediction.confidence * 100).toStringAsFixed(1)}%',
+                      style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  'P(Banana) = ${(res.prediction.probBanana * 100).toStringAsFixed(1)}%   •   P(Garrafa) = ${(res.prediction.probGarrafa * 100).toStringAsFixed(1)}%',
+                  style: const TextStyle(fontSize: 12, color: Color(0xFFA1A1AA)),
+                ),
+                const SizedBox(height: 10),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: OutlinedButton.icon(
+                    onPressed: _sendToEsp32,
+                    icon: const Icon(Icons.send_rounded, size: 16),
+                    label: const Text('Enviar resultado ao ESP32'),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+
+  String _filtroLabel(PdiFiltro f) {
+    switch (f) {
+      case PdiFiltro.mediana5:
+        return 'Mediana 5×5';
+      case PdiFiltro.mediana3:
+        return 'Mediana 3×3';
+      case PdiFiltro.gaussiano5:
+        return 'Gaussiano 5×5';
+      case PdiFiltro.nenhum:
+        return 'Nenhum';
+    }
+  }
+}
+
+class _ControlRow extends StatelessWidget {
+  final String label;
+  final Widget child;
+
+  const _ControlRow({required this.label, required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Text(label, style: const TextStyle(fontSize: 12, color: Color(0xFFD4D4D8))),
+          child,
+        ],
+      ),
+    );
+  }
+}
+
+class _StageImageCard extends StatelessWidget {
+  final String step;
+  final String subtitle;
+  final Uint8List bytes;
+
+  const _StageImageCard({
+    required this.step,
+    required this.subtitle,
+    required this.bytes,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: BoxDecoration(
+        color: const Color(0xFF111114),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFF27272A)),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(
+            child: Container(
+              color: Colors.black,
+              child: Image.memory(bytes, fit: BoxFit.contain, gaplessPlayback: true),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(8, 6, 8, 6),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  step,
+                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+                ),
+                Text(
+                  subtitle,
+                  style: const TextStyle(fontSize: 10, color: Color(0xFFA1A1AA)),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SectionCard extends StatelessWidget {
+  final String title;
+  final Widget child;
+
+  const _SectionCard({required this.title, required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: const Color(0xFF111114),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFF27272A)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            title,
+            style: const TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+              color: Color(0xFF22C55E),
+            ),
+          ),
+          const SizedBox(height: 10),
+          child,
+        ],
+      ),
+    );
+  }
+}
