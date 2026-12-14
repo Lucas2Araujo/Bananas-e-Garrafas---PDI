@@ -622,6 +622,22 @@ def extrair_hu_invariante(mask_binaria) -> dict:
     }
 
 
+def extrair_chain_invariante(mask_binaria) -> np.ndarray:
+    """Extrai somente o histograma normalizado (8 dims) da 1ª diferença do Código de Cadeia de Freeman."""
+    return extrair_forma_invariante(mask_binaria)["hist_diff"].astype(np.float32)
+
+
+def extrair_metricas_geometricas(mask_binaria) -> dict:
+    """Extrai métricas geométricas escalares invariantes individuais: compacidade, solidez, aspect_ratio e excentricidade."""
+    forma = extrair_forma_invariante(mask_binaria)
+    return {
+        "compacidade": float(forma["compacidade"]),
+        "solidez": float(forma["solidez"]),
+        "aspect_ratio": float(forma["aspect_ratio"]),
+        "excentricidade": float(extrair_excentricidade(mask_binaria)),
+    }
+
+
 def extrair_vetor_caracteristicas(img_bgr, mask_binaria, extratores=("chain", "lbp")):
     """
     Retorna vetor fixo concatenando os extratores selecionados:
@@ -641,6 +657,10 @@ def extrair_vetor_caracteristicas(img_bgr, mask_binaria, extratores=("chain", "l
     if bif is None:
         dims = {
             "chain": 19,
+            "chain_inv": 8,
+            "compacidade": 1,
+            "solidez": 1,
+            "aspect_ratio": 1,
             "forma_inv": 11,
             "excentricidade": 1,
             "fourier": 12,
@@ -678,8 +698,24 @@ def extrair_vetor_caracteristicas(img_bgr, mask_binaria, extratores=("chain", "l
         compacidade = (comprimento ** 2) / (4.0 * np.pi * area) if area > 0 else 0.0
         partes.extend([hist_dir, hist_diff, np.array([comprimento, razao_pa, compacidade], dtype=np.float32)])
 
+    forma_cache = None
+    if any(e in extratores for e in ("forma_inv", "chain_inv", "compacidade", "solidez", "aspect_ratio")):
+        forma_cache = extrair_forma_invariante(bif["entrada_forma"])
+
     if "forma_inv" in extratores:
-        partes.append(extrair_forma_invariante(bif["entrada_forma"])["vetor"])
+        partes.append(forma_cache["vetor"])
+
+    if "chain_inv" in extratores:
+        partes.append(forma_cache["hist_diff"].astype(np.float32))
+
+    if "compacidade" in extratores:
+        partes.append(np.array([forma_cache["compacidade"]], dtype=np.float32))
+
+    if "solidez" in extratores:
+        partes.append(np.array([forma_cache["solidez"]], dtype=np.float32))
+
+    if "aspect_ratio" in extratores:
+        partes.append(np.array([forma_cache["aspect_ratio"]], dtype=np.float32))
 
     if "excentricidade" in extratores:
         partes.append(np.array([extrair_excentricidade(bif["entrada_forma"])], dtype=np.float32))

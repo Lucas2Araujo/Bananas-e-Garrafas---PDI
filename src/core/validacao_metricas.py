@@ -36,6 +36,14 @@ def nomes_features(extratores=("chain", "lbp")) -> list[str]:
     if "forma_inv" in extratores:
         nomes.extend([f"ChainDiff_{i}" for i in range(8)])
         nomes.extend(["Compacidade", "Solidez", "AspectRatio_MinRect"])
+    if "chain_inv" in extratores:
+        nomes.extend([f"ChainDiff_{i}" for i in range(8)])
+    if "compacidade" in extratores:
+        nomes.append("Compacidade")
+    if "solidez" in extratores:
+        nomes.append("Solidez")
+    if "aspect_ratio" in extratores:
+        nomes.append("AspectRatio_MinRect")
     if "excentricidade" in extratores:
         nomes.append("Excentricidade")
     if "fourier" in extratores:
@@ -66,6 +74,14 @@ def grupos_features(extratores=("chain", "lbp")) -> list[str]:
         grupos.extend(["Forma"] * 19)
     if "forma_inv" in extratores:
         grupos.extend(["Forma"] * 11)
+    if "chain_inv" in extratores:
+        grupos.extend(["Forma"] * 8)
+    if "compacidade" in extratores:
+        grupos.extend(["Forma"] * 1)
+    if "solidez" in extratores:
+        grupos.extend(["Forma"] * 1)
+    if "aspect_ratio" in extratores:
+        grupos.extend(["Forma"] * 1)
     if "excentricidade" in extratores:
         grupos.extend(["Forma"] * 1)
     if "fourier" in extratores:
