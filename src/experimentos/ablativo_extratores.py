@@ -12,6 +12,7 @@ comparando YOLO+Fallback (corrigido) vs. Sem ROI (gamma 1.5 e 2.0), e salva o mo
 import csv
 import json
 import pickle
+import sys
 from pathlib import Path
 
 import numpy as np
@@ -20,15 +21,17 @@ from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
 from sklearn.svm import SVC
 
-from validacao_metricas import (
+RAIZ = Path(__file__).resolve().parents[2]
+if str(RAIZ) not in sys.path:
+    sys.path.insert(0, str(RAIZ))
+
+from src.core.validacao_metricas import (
     DATASET_DIR,
     _criar_classificador,
     avaliar_modelo_cv,
     extrair_dataset_pipeline,
     nomes_features,
 )
-
-RAIZ = Path(__file__).resolve().parents[1]
 
 BLOCOS_DIMS = {
     "forma_inv": (0, 11),

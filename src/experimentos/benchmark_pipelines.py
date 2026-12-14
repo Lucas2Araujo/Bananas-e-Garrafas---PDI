@@ -6,17 +6,20 @@ usando Random Forest e SVM (kernel RBF com StandardScaler dentro de cada fold) s
 import argparse
 import csv
 import json
+import sys
 from pathlib import Path
 
 import numpy as np
 
-from validacao_metricas import (
+RAIZ = Path(__file__).resolve().parents[2]
+if str(RAIZ) not in sys.path:
+    sys.path.insert(0, str(RAIZ))
+
+from src.core.validacao_metricas import (
     avaliar_modelo_cv,
     extrair_dataset_pipeline,
     nomes_features,
 )
-
-RAIZ = Path(__file__).resolve().parents[1]
 
 PRESETS_PIPELINES: dict[str, dict] = {
     "A1_controle_S_morf21": {

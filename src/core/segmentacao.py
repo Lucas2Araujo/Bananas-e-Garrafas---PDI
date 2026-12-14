@@ -136,7 +136,7 @@ def _obter_yolo():
 
     from ultralytics import YOLO
 
-    raiz = Path(__file__).resolve().parents[1]
+    raiz = Path(__file__).resolve().parents[2]
     for nome in ("yolo26n.pt", "yolo11n.pt"):
         caminho = raiz / nome
         if caminho.exists():
@@ -653,9 +653,9 @@ def segmentar_roi(
 
 
 if __name__ == "__main__":
-    from processamento import gerar_histograma_canal, processar_imagem
+    from src.core.processamento import gerar_histograma_canal, processar_imagem
 
-    img_teste = Path(__file__).resolve().parents[1] / "testes" / "banana2.png"
+    img_teste = Path(__file__).resolve().parents[2] / "testes" / "banana2.png"
     res = processar_imagem(str(img_teste))
     assert res is not None and "bgr" in res
     assert gerar_histograma_canal(res["h"], "Canal H", (200, 20, 200), 180).shape == (480, 800, 3)

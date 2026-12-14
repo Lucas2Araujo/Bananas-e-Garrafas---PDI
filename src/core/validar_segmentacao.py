@@ -2,9 +2,9 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from segmentacao import aplicar_segmentacao
+from src.core.segmentacao import aplicar_segmentacao
 
-DATASET_DIR = Path(__file__).resolve().parents[1] / "dataset"
+DATASET_DIR = Path(__file__).resolve().parents[2] / "dataset"
 SUBDIRS = ("organico", "reciclavel")
 IMG_EXTS = {".jpg", ".jpeg", ".png", ".bmp", ".webp"}
 

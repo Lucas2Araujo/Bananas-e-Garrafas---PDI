@@ -25,10 +25,10 @@ from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
 from sklearn.svm import SVC
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-from validacao_metricas import extrair_dataset_pipeline
-
-RAIZ = Path(__file__).resolve().parents[1]
+RAIZ = Path(__file__).resolve().parents[2]
+if str(RAIZ) not in sys.path:
+    sys.path.insert(0, str(RAIZ))
+from src.core.validacao_metricas import extrair_dataset_pipeline
 RES_DIR = RAIZ / "resultados"
 
 CFG_CAMPEAO = {

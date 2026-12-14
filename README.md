@@ -59,7 +59,7 @@ A partir da máscara binária final e da ROI em tons de cinza (`256 px`), o flux
   - **Razão de Aspecto Rotacionada (1 dimensão)**: $\min(w, h) / \max(w, h)$ obtida do retângulo delimitador de área mínima (`cv2.minAreaRect`), invariante à orientação.
 
 - **Ramo Textura (`haralick` — 4 dimensões, extraídas da ROI em cinza sobre `mask > 0`)**:
-  - **Matriz de Co-ocorrência de Níveis de Cinza (GLCM)**: quantizada em `16` níveis, horizontal simétrica (`dx = 1`), contabilizando exclusivamente pares de pixels vizinhos ambos pertencentes à máscara (`mask > 0`), sem contaminação de borda.
+  - **Matriz de Co-ocorrência de Níveis de Cinza (GLCM)**: quantizada em `16` níveis, simétrica (`d = 1`) e **invariante à rotação** (média sobre as 4 direções `0°`, `45°`, `90°`, `135°`), contabilizando exclusivamente pares de pixels vizinhos ambos pertencentes à máscara (`mask > 0`), sem contaminação de borda.
   - **Descritores de Haralick**: `Contraste`, `Homogeneidade`, `Energia` ($\sqrt{\text{ASM}}$) e `Correlação`.
 
 *(Descritores adicionais suportados na bancada para estudos de ablação: `LBP` uniforme invariante à rotação em 10 bins sobre a ROI cinza intacta filtrando `mask > 0` no histograma, e os `7 Momentos Invariantes de Hu` em escala logarítmica).*
@@ -71,3 +71,48 @@ A partir da máscara binária final e da ROI em tons de cinza (`256 px`), o flux
 ### 9. Saída e Atuação em Tempo Real
 - **Saída**: classe predita (`Garrafa (0)` ou `Banana (1)`) acompanhada da confiança percentual (`0–100%`), suavizada por média móvel de `5` frames no modo contínuo de esteira (com detecção de esteira vazia para cobertura `< 2%` ou `> 88%`).
 - **Interface com Hardware**: envia comandos pela porta Serial USB (`115200 baud`) no formato `B:<conf>\n`, `G:<conf>\n` ou `WAIT\n` para acionamento de LEDs indicadores e exibição da classe/confiança em display LCD `16×2` I2C via ESP32/ESP8266.
+
+---
+
+## Arquitetura Modular do Repositório
+
+```text
+├── src/
+│   ├── core/               # Núcleo de PDI e validação (processamento, segmentação, características, métricas)
+│   ├── esteira/            # Motor de tempo real (presets, câmera, Serial ESP32, estabilidade temporal, HUD OpenCV)
+│   ├── ui/                 # Interface PySide6 modular (Estúdio PDI + Modo Apresentação acadêmico)
+│   ├── experimentos/       # Scripts reprodutíveis de benchmark, ablação e geração de gráficos
+│   ├── estudio_pdi.py      # Atalho CLI → Estúdio Visual PDI
+│   ├── apresentacao.py     # Atalho CLI → Modo Apresentação (tela limpa para projeção)
+│   └── demo_esteira.py     # Atalho CLI → Plano B Ultra-Leve (OpenCV puro, sem PySide6)
+├── tools/                  # Ferramentas de coleta e rotulagem do dataset (Tinder Rotulador, CLIP, máscaras)
+├── hardware/               # Firmware Arduino/ESP32 da esteira e esquema de ligações
+├── docs/                   # Relatórios técnicos e registros de experimentos
+├── dataset/                # Imagens, máscaras GT e modelos treinados (.pkl)
+└── resultados/             # CSVs, JSONs, gráficos 300 DPI e roteiro de defesa
+```
+
+---
+
+## Como Executar
+
+```bash
+# 1. Instalar dependências (ambiente completo) ou modo ultra-leve (esteira sem PyTorch/PySide6)
+pip install -r requirements.txt
+# pip install -r requirements_lite.txt
+
+# 2. Modo Apresentação (tela limpa acadêmica para projetor/defesa — atalhos: F11, H, Espaço, R, W)
+python3 -m src.apresentacao
+# ou direto em tela cheia iniciando a câmera automaticamente:
+python3 src/apresentacao.py --fullscreen --auto
+
+# 3. Estúdio Visual PDI (bancada interativa completa + benchmark + aba Esteira)
+python3 src/estudio_pdi.py
+
+# 4. Plano B Ultra-Leve da Esteira (OpenCV puro, ~120 MB RAM)
+python3 src/demo_esteira.py --roi pdi --porta auto
+
+# 5. Reproduzir benchmarks e gráficos de defesa
+python3 src/experimentos/ablativo_extratores.py
+python3 src/experimentos/gerar_graficos_defesa.py
+```

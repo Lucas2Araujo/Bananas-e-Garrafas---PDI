@@ -12,16 +12,16 @@ from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
 from sklearn.svm import SVC
 
-from caracteristicas import extrair_vetor_caracteristicas
-from segmentacao import (
+from src.core.caracteristicas import extrair_vetor_caracteristicas
+from src.core.segmentacao import (
     aplicar_grabcut,
     executar_pipeline_otsu,
     executar_pipeline_unificado,
     redimensionar_proporcional,
 )
-from validar_segmentacao import calcular_iou_dice
+from src.core.validar_segmentacao import calcular_iou_dice
 
-DATASET_DIR = Path(__file__).resolve().parents[1] / "dataset"
+DATASET_DIR = Path(__file__).resolve().parents[2] / "dataset"
 CLASSES = [("reciclavel", 0), ("organico", 1)]  # 0 = Garrafa, 1 = Banana
 IMG_EXTS = {".jpg", ".jpeg", ".png", ".bmp", ".webp"}
 
