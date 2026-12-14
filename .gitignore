@@ -12,3 +12,7 @@ Thumbs.db
 dataset_staging/
 resultados/slides_export/
 
+# Builds PyInstaller (Intel Atom)
+build/
+dist/
+
