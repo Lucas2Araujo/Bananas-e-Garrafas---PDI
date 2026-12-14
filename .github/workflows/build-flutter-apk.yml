@@ -57,6 +57,22 @@ jobs:
           channel: stable
           cache: false
 
+      - name: Configurar mirror Google Maven Central (evita 429)
+        run: |
+          mkdir -p ~/.gradle/init.d
+          cat << 'EOF' > ~/.gradle/init.d/maven-mirror.gradle
+          allprojects {
+            buildscript {
+              repositories {
+                maven { url "https://maven-central.storage-download.googleapis.com/maven2" }
+              }
+            }
+            repositories {
+              maven { url "https://maven-central.storage-download.googleapis.com/maven2" }
+            }
+          }
+          EOF
+
       - name: Flutter pub get & build APK release
         working-directory: app_flutter
         run: |
