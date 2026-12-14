@@ -56,11 +56,15 @@ class EsteiraShellPage extends StatefulWidget {
 class _EsteiraShellPageState extends State<EsteiraShellPage> {
   int _tabIndex = 0; // 0 = Esteira (Ao Vivo), 1 = Validação (Foto/Galeria)
 
-  // Câmera
+  // Câmera + Exposição (EV)
   CameraController? _cameraController;
   int _cameraIndex = 0;
   ResolutionPreset _resolution = ResolutionPreset.low; // ~320p = super fluido
   bool _streamActive = false;
+  double _minExposure = -2.0;
+  double _maxExposure = 2.0;
+  double _exposureOffset = 0.0;
+  bool _showQuickLightBar = false;
 
   // Worker persistente (contém todos os modelos do manifest + YOLO 256 + YOLO 320)
   PdiWorker? _worker;
@@ -139,7 +143,7 @@ class _EsteiraShellPageState extends State<EsteiraShellPage> {
       orElse: () => loadedModels.first,
     );
 
-    final yolo256Bytes = await _tryLoadAssetBytes('assets/yolo26n_256_w8a32.tflite');
+    final yolo256Bytes = await _tryLoadAssetBytes('assets/yolo26n_256_fp32.tflite');
     final yolo320Bytes = await _tryLoadAssetBytes('assets/yolo26n_320_fp32.tflite');
 
     final worker = await PdiWorker.spawn(
@@ -200,6 +204,13 @@ class _EsteiraShellPageState extends State<EsteiraShellPage> {
       imageFormatGroup: ImageFormatGroup.yuv420,
     );
     await ctrl.initialize();
+    double minEv = -2.0;
+    double maxEv = 2.0;
+    try {
+      minEv = await ctrl.getMinExposureOffset();
+      maxEv = await ctrl.getMaxExposureOffset();
+    } catch (_) {}
+
     if (_tabIndex == 0) {
       await ctrl.startImageStream(_onCameraFrame);
       _streamActive = true;
@@ -207,8 +218,22 @@ class _EsteiraShellPageState extends State<EsteiraShellPage> {
     if (mounted) {
       setState(() {
         _cameraController = ctrl;
+        _minExposure = minEv;
+        _maxExposure = maxEv;
+        _exposureOffset = 0.0;
         _stabilizer.reset();
       });
+    }
+  }
+
+  Future<void> _setExposureOffset(double value) async {
+    final ctrl = _cameraController;
+    final clamped = value.clamp(_minExposure, _maxExposure);
+    setState(() => _exposureOffset = clamped);
+    if (ctrl != null && ctrl.value.isInitialized) {
+      try {
+        await ctrl.setExposureOffset(clamped);
+      } catch (_) {}
     }
   }
 
@@ -904,9 +929,140 @@ class _EsteiraShellPageState extends State<EsteiraShellPage> {
                         tooltip: 'ESP32 (Conectar / Testar)',
                         onTap: _openEsp32Sheet,
                       ),
+                      const SizedBox(width: 8),
+                      _GlassIconButton(
+                        icon: Icons.brightness_6_rounded,
+                        tooltip: 'Ajuste rápido de Brilho (EV) e Gama',
+                        onTap: () => setState(() => _showQuickLightBar = !_showQuickLightBar),
+                      ),
                     ],
                   ),
                 ),
+
+                // Barra flutuante discreta de Brilho (Exposição EV) + Gama + Orientação ao vivo
+                if (_showQuickLightBar)
+                  Positioned(
+                    left: 10,
+                    right: 10,
+                    bottom: 10,
+                    child: Container(
+                      padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+                      decoration: BoxDecoration(
+                        color: const Color(0xD90E0E10),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: const Color(0xFF27272A)),
+                      ),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Row(
+                            children: [
+                              const Icon(Icons.exposure_rounded, size: 16, color: Color(0xFFFACC15)),
+                              const SizedBox(width: 6),
+                              SizedBox(
+                                width: 68,
+                                child: Text(
+                                  'EV: ${_exposureOffset >= 0 ? "+" : ""}${_exposureOffset.toStringAsFixed(1)}',
+                                  style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
+                                ),
+                              ),
+                              Expanded(
+                                child: SliderTheme(
+                                  data: SliderTheme.of(context).copyWith(
+                                    trackHeight: 3,
+                                    thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 7),
+                                    overlayShape: const RoundSliderOverlayShape(overlayRadius: 14),
+                                  ),
+                                  child: Slider(
+                                    value: _exposureOffset.clamp(_minExposure, _maxExposure),
+                                    min: _minExposure,
+                                    max: _maxExposure > _minExposure ? _maxExposure : _minExposure + 0.1,
+                                    onChanged: _setExposureOffset,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          Row(
+                            children: [
+                              const Icon(Icons.tonality_rounded, size: 16, color: Color(0xFF22C55E)),
+                              const SizedBox(width: 6),
+                              SizedBox(
+                                width: 68,
+                                child: Text(
+                                  'Gama: ${_liveConfig.gamma.toStringAsFixed(1)}',
+                                  style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
+                                ),
+                              ),
+                              Expanded(
+                                child: SliderTheme(
+                                  data: SliderTheme.of(context).copyWith(
+                                    trackHeight: 3,
+                                    thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 7),
+                                    overlayShape: const RoundSliderOverlayShape(overlayRadius: 14),
+                                  ),
+                                  child: Slider(
+                                    value: _liveConfig.gamma,
+                                    min: 0.5,
+                                    max: 3.0,
+                                    divisions: 25,
+                                    onChanged: (v) => setState(
+                                      () => _liveConfig = _liveConfig.copyWith(gamma: v),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Wrap(
+                                spacing: 4,
+                                children: [
+                                  ChoiceChip(
+                                    label: const Text('Auto', style: TextStyle(fontSize: 10)),
+                                    visualDensity: VisualDensity.compact,
+                                    selected: _liveConfig.orientacao == PdiOrientacao.auto,
+                                    onSelected: (_) => setState(() => _liveConfig =
+                                        _liveConfig.copyWith(orientacao: PdiOrientacao.auto)),
+                                  ),
+                                  ChoiceChip(
+                                    label: const Text('Normal', style: TextStyle(fontSize: 10)),
+                                    visualDensity: VisualDensity.compact,
+                                    selected: _liveConfig.orientacao == PdiOrientacao.normal,
+                                    onSelected: (_) => setState(() => _liveConfig =
+                                        _liveConfig.copyWith(orientacao: PdiOrientacao.normal)),
+                                  ),
+                                  ChoiceChip(
+                                    label: const Text('Inverter', style: TextStyle(fontSize: 10)),
+                                    visualDensity: VisualDensity.compact,
+                                    selected: _liveConfig.orientacao == PdiOrientacao.inverter,
+                                    onSelected: (_) => setState(() => _liveConfig =
+                                        _liveConfig.copyWith(orientacao: PdiOrientacao.inverter)),
+                                  ),
+                                ],
+                              ),
+                              TextButton(
+                                style: TextButton.styleFrom(
+                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                                  minimumSize: Size.zero,
+                                ),
+                                onPressed: () {
+                                  _setExposureOffset(0.0);
+                                  setState(() {
+                                    _liveConfig = _findModel(_liveModelId)?.defaultPdiConfig ??
+                                        PdiConfig.padraoModelo;
+                                  });
+                                },
+                                child: const Text('Reset', style: TextStyle(fontSize: 11)),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
 
                 // Miniatura da máscara binarizada (agora em pé, rotacionada corretamente!)
                 if (_maskPngBytes != null)
