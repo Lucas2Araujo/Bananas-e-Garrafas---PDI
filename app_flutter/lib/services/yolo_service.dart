@@ -56,20 +56,40 @@ class YoloService {
     final interpreter = _interpreter;
     if (interpreter == null) return null;
 
-    // 1. Redimensiona RGB para 320x320 normalizado [0..1] (NHWC)
-    final input = Float32List(1 * inputSize * inputSize * 3);
+    // 1. Redimensiona RGB para 320x320 normalizado [0..1] respeitando layout NCHW ou NHWC
+    final inShape = interpreter.getInputTensor(0).shape; // [1, 3, 320, 320] ou [1, 320, 320, 3]
+    final bool inputNchw = inShape.length == 4 && inShape[1] == 3;
+    final input = Float32List(1 * 3 * inputSize * inputSize);
     final double sx = srcW / inputSize;
     final double sy = srcH / inputSize;
-    int outIdx = 0;
-    for (int y = 0; y < inputSize; y++) {
-      final int syIdx = (y * sy).floor().clamp(0, srcH - 1);
-      final int rowOff = syIdx * srcW;
-      for (int x = 0; x < inputSize; x++) {
-        final int sxIdx = (x * sx).floor().clamp(0, srcW - 1);
-        final int p = (rowOff + sxIdx) * 3;
-        input[outIdx++] = rgbBytes[p] / 255.0;
-        input[outIdx++] = rgbBytes[p + 1] / 255.0;
-        input[outIdx++] = rgbBytes[p + 2] / 255.0;
+
+    if (inputNchw) {
+      final int planeSize = inputSize * inputSize;
+      for (int y = 0; y < inputSize; y++) {
+        final int syIdx = (y * sy).floor().clamp(0, srcH - 1);
+        final int rowOff = syIdx * srcW;
+        final int dstRow = y * inputSize;
+        for (int x = 0; x < inputSize; x++) {
+          final int sxIdx = (x * sx).floor().clamp(0, srcW - 1);
+          final int p = (rowOff + sxIdx) * 3;
+          final int dstIdx = dstRow + x;
+          input[dstIdx] = rgbBytes[p] / 255.0;
+          input[planeSize + dstIdx] = rgbBytes[p + 1] / 255.0;
+          input[2 * planeSize + dstIdx] = rgbBytes[p + 2] / 255.0;
+        }
+      }
+    } else {
+      int outIdx = 0;
+      for (int y = 0; y < inputSize; y++) {
+        final int syIdx = (y * sy).floor().clamp(0, srcH - 1);
+        final int rowOff = syIdx * srcW;
+        for (int x = 0; x < inputSize; x++) {
+          final int sxIdx = (x * sx).floor().clamp(0, srcW - 1);
+          final int p = (rowOff + sxIdx) * 3;
+          input[outIdx++] = rgbBytes[p] / 255.0;
+          input[outIdx++] = rgbBytes[p + 1] / 255.0;
+          input[outIdx++] = rgbBytes[p + 2] / 255.0;
+        }
       }
     }
 
@@ -83,7 +103,10 @@ class YoloService {
       (_) => List.generate(d1, (_) => List<double>.filled(d2, 0.0)),
     );
 
-    interpreter.run(input.reshape([1, inputSize, inputSize, 3]), output);
+    final shapedInput = inputNchw
+        ? input.reshape([1, 3, inputSize, inputSize])
+        : input.reshape([1, inputSize, inputSize, 3]);
+    interpreter.run(shapedInput, output);
 
     final bool channelsFirst = d1 < d2; // [1, 84, 2100]
     final int numBoxes = channelsFirst ? d2 : d1;

@@ -186,7 +186,8 @@ def exportar_yolo_tflite(pt_path: Path, out_tflite: Path, imgsz: int = 320, quan
         print(f"[AVISO] Modelo YOLO não encontrado em {pt_path}. Pulando exportação TFLite.")
         return None
 
-    import subprocess
+    import onnx2tf
+    import onnx2tf.onnx2tf as _onnx2tf_mod
     from ultralytics import YOLO
 
     print(f"[INFO] Exportando {pt_path.name} -> ONNX ({imgsz}x{imgsz})...")
@@ -195,15 +196,15 @@ def exportar_yolo_tflite(pt_path: Path, out_tflite: Path, imgsz: int = 320, quan
 
     saved_model_dir = out_tflite.parent / f"{pt_path.stem}_tf_{imgsz}"
     saved_model_dir.mkdir(parents=True, exist_ok=True)
-    onnx2tf_bin = Path(sys.executable).parent / "onnx2tf"
-    cmd = [
-        str(onnx2tf_bin),
-        "-i", str(onnx_path),
-        "-o", str(saved_model_dir),
-        "--non_verbose",
-    ]
+    # Evita falha no download externo do calibration_image_sample_data_20x128x128x3_float32.npy do onnx2tf
+    _onnx2tf_mod.download_test_image_data = lambda: np.zeros((20, 128, 128, 3), dtype=np.float32)
+
     print(f"[INFO] Convertendo ONNX -> TFLite via onnx2tf em {saved_model_dir}...")
-    subprocess.run(cmd, check=True)
+    onnx2tf.convert(
+        input_onnx_file_path=str(onnx_path),
+        output_folder_path=str(saved_model_dir),
+        non_verbose=True,
+    )
 
     fp16_candidates = list(saved_model_dir.glob("*float16.tflite"))
     fp32_candidates = list(saved_model_dir.glob("*float32.tflite"))

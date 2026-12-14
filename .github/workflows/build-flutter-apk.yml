@@ -86,6 +86,11 @@ jobs:
             TAG="v1.0.${{ github.run_number }}"
           fi
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          if [ -f app_flutter/assets/yolo26n_fp16.tflite ]; then
+            echo "yolo_ok=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "yolo_ok=false" >> "$GITHUB_OUTPUT"
+          fi
           cp app_flutter/build/app/outputs/flutter-apk/app-release.apk "esteira-pdi-${TAG}.apk"
 
       - name: Criar GitHub Release automática
@@ -96,7 +101,7 @@ jobs:
           body: |
             Build automático do app Flutter (Android) — Classificador Banana vs. Garrafa PET.
             - Versão / Build Number: `1.0.${{ github.run_number }}` (`versionCode=${{ github.run_number }}`)
-            - YOLO TFLite embutido: `${{ steps.yolo_export.outputs.embedded || 'false' }}`
+            - YOLO TFLite embutido: `${{ steps.release_meta.outputs.yolo_ok }}`
             - Arquitetura arm64-only: `${{ inputs.arm64_only }}`
             - Commit: `${{ github.sha }}`
           files: |
