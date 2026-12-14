@@ -10,7 +10,8 @@ import '../pdi/svm_classifier.dart';
 import '../services/esp32_service.dart';
 import '../widgets/feature_space_plot.dart';
 
-/// Aba "Validação": modo Foto / Galeria com visualização passo a passo das 6 etapas,
+/// Aba "Validação": modo Foto / Galeria com extração de ROI (alinhada ao PC),
+/// visualização passo a passo das 6 etapas (com zoom em tela cheia),
 /// ajuste fino em tempo real do pré-processamento e gráfico 2D PCA do espaço de features.
 class ValidationTab extends StatefulWidget {
   final PdiWorker? worker;
@@ -38,6 +39,7 @@ class _ValidationTabState extends State<ValidationTab> {
   Uint8List? _sourceImageBytes;
   late ModelKind _selectedModel;
   late PdiConfig _config;
+  RoiMode _roiMode = RoiMode.yolo320;
   bool _isRunning = false;
   DetailedValidationOutput? _result;
   String? _errorMsg;
@@ -102,6 +104,7 @@ class _ValidationTabState extends State<ValidationTab> {
     try {
       final out = await worker.processEncodedImageDetailed(
         fileBytes: bytes,
+        roiMode: _roiMode,
         model: _selectedModel,
         config: _config,
       );
@@ -166,13 +169,38 @@ class _ValidationTabState extends State<ValidationTab> {
         ),
         const SizedBox(height: 10),
 
+        // Seletor de ROI (alinhado ao pipeline do PC!)
+        Row(
+          children: [
+            const Text('ROI:', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+            const SizedBox(width: 10),
+            Expanded(
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: SegmentedButton<RoiMode>(
+                  segments: const [
+                    ButtonSegment(value: RoiMode.yolo320, label: Text('YOLO 320', style: TextStyle(fontSize: 11))),
+                    ButtonSegment(value: RoiMode.yolo256, label: Text('YOLO 256', style: TextStyle(fontSize: 11))),
+                    ButtonSegment(value: RoiMode.pdiClassico, label: Text('PDI', style: TextStyle(fontSize: 11))),
+                    ButtonSegment(value: RoiMode.caixaFixa, label: Text('Fixa', style: TextStyle(fontSize: 11))),
+                    ButtonSegment(value: RoiMode.semRoi, label: Text('Inteira', style: TextStyle(fontSize: 11))),
+                  ],
+                  selected: {_roiMode},
+                  onSelectionChanged: (s) {
+                    setState(() => _roiMode = s.first);
+                    if (_sourceImageBytes != null) _runPipeline();
+                  },
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+
         // Seletor de Modelo (Clássico vs Campeão Enxuto)
         Row(
           children: [
-            const Text(
-              'Modelo:',
-              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
-            ),
+            const Text('Modelo:', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
             const SizedBox(width: 10),
             Expanded(
               child: SegmentedButton<ModelKind>(
@@ -217,7 +245,6 @@ class _ValidationTabState extends State<ValidationTab> {
               style: const TextStyle(fontSize: 11, color: Color(0xFFA1A1AA)),
             ),
             children: [
-              // Canal
               _ControlRow(
                 label: 'Canal',
                 child: SegmentedButton<PdiCanal>(
@@ -231,13 +258,9 @@ class _ValidationTabState extends State<ValidationTab> {
                       _updateConfig(_config.copyWith(canal: s.first), immediate: true),
                 ),
               ),
-              // Gama
               Row(
                 children: [
-                  Text(
-                    'Gama: ${_config.gamma.toStringAsFixed(1)}',
-                    style: const TextStyle(fontSize: 12),
-                  ),
+                  Text('Gama: ${_config.gamma.toStringAsFixed(1)}', style: const TextStyle(fontSize: 12)),
                   Expanded(
                     child: Slider(
                       value: _config.gamma,
@@ -249,7 +272,6 @@ class _ValidationTabState extends State<ValidationTab> {
                   ),
                 ],
               ),
-              // Filtro
               _ControlRow(
                 label: 'Filtro',
                 child: DropdownButton<PdiFiltro>(
@@ -263,14 +285,11 @@ class _ValidationTabState extends State<ValidationTab> {
                           ))
                       .toList(),
                   onChanged: (f) {
-                    if (f != null) {
-                      _updateConfig(_config.copyWith(filtro: f), immediate: true);
-                    }
+                    if (f != null) _updateConfig(_config.copyWith(filtro: f), immediate: true);
                   },
                 ),
               ),
               const SizedBox(height: 6),
-              // Morfologia + Region Filling
               _ControlRow(
                 label: 'Morfologia',
                 child: DropdownButton<PdiMorfologia>(
@@ -283,9 +302,7 @@ class _ValidationTabState extends State<ValidationTab> {
                     DropdownMenuItem(value: PdiMorfologia.nenhum, child: Text('Nenhuma', style: TextStyle(fontSize: 12))),
                   ],
                   onChanged: (m) {
-                    if (m != null) {
-                      _updateConfig(_config.copyWith(morfologia: m), immediate: true);
-                    }
+                    if (m != null) _updateConfig(_config.copyWith(morfologia: m), immediate: true);
                   },
                 ),
               ),
@@ -297,7 +314,6 @@ class _ValidationTabState extends State<ValidationTab> {
                 onChanged: (v) =>
                     _updateConfig(_config.copyWith(regionFilling: v), immediate: true),
               ),
-              // Orientação
               _ControlRow(
                 label: 'Orientação',
                 child: SegmentedButton<PdiOrientacao>(
@@ -350,7 +366,7 @@ class _ValidationTabState extends State<ValidationTab> {
                 Icon(Icons.science_outlined, size: 42, color: Color(0xFF52525B)),
                 SizedBox(height: 10),
                 Text(
-                  'Tire uma foto ou escolha da galeria\npara inspecionar as 6 etapas do PDI',
+                  'Tire uma foto ou escolha da galeria\npara inspecionar ROI + 6 etapas do PDI',
                   textAlign: TextAlign.center,
                   style: TextStyle(color: Color(0xFFA1A1AA), fontSize: 13),
                 ),
@@ -359,23 +375,23 @@ class _ValidationTabState extends State<ValidationTab> {
           ),
 
         if (res != null) ...[
-          // Etapas 1 a 4 em grade 2x2 limpa
+          // Etapas 1 a 4 em grade 2x2 clicável (abre tela cheia + zoom)
           GridView.count(
             crossAxisCount: 2,
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
             crossAxisSpacing: 10,
             mainAxisSpacing: 10,
-            childAspectRatio: 0.86,
+            childAspectRatio: 0.85,
             children: [
               _StageImageCard(
-                step: '1. Aquisição',
-                subtitle: '${res.width}×${res.height} px',
-                bytes: res.stageRgbPng,
+                step: '1. Aquisição + ROI',
+                subtitle: res.roiLabel,
+                bytes: res.stageAcquisitionPng,
               ),
               _StageImageCard(
-                step: '2. Pré-processamento',
-                subtitle: 'Canal ${_config.canal.name.toUpperCase()} • γ=${_config.gamma.toStringAsFixed(1)}',
+                step: '2. ROI + Pré-proc',
+                subtitle: '${res.roiWidth}×${res.roiHeight} • ${_config.canal.name.toUpperCase()} γ=${_config.gamma.toStringAsFixed(1)}',
                 bytes: res.stagePreprocPng,
               ),
               _StageImageCard(
@@ -392,7 +408,6 @@ class _ValidationTabState extends State<ValidationTab> {
           ),
           const SizedBox(height: 12),
 
-          // Etapa 5: Extração de Características + Gráfico 2D PCA
           if (viz != null)
             _SectionCard(
               title: '5. Extração de Características — Onde a Imagem Caiu no Modelo',
@@ -400,7 +415,6 @@ class _ValidationTabState extends State<ValidationTab> {
             ),
           const SizedBox(height: 12),
 
-          // Etapa 6: Classificação Final
           _SectionCard(
             title: '6. Classificação Final (${res.elapsedMs} ms)',
             child: Column(
@@ -608,6 +622,8 @@ class _StageImageCard extends StatelessWidget {
                   ),
                   Text(
                     subtitle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: const TextStyle(fontSize: 10, color: Color(0xFFA1A1AA)),
                   ),
                 ],

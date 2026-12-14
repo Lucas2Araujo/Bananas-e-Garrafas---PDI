@@ -11,8 +11,6 @@ import 'pdi/pdi_worker.dart';
 import 'pdi/svm_classifier.dart';
 import 'screens/validation_tab.dart';
 import 'services/esp32_service.dart';
-import 'services/yolo_service.dart';
-import 'utils/camera_utils.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -61,23 +59,21 @@ class _EsteiraShellPageState extends State<EsteiraShellPage> {
   // Câmera
   CameraController? _cameraController;
   int _cameraIndex = 0;
-  ResolutionPreset _resolution = ResolutionPreset.low; // ~320p = super fluido no celular!
+  ResolutionPreset _resolution = ResolutionPreset.low; // ~320p = super fluido
   bool _streamActive = false;
 
-  // Worker persistente + Modelos + Serviços
+  // Worker persistente (contém SVM + YOLO 256 + YOLO 320 fora da UI thread!)
   PdiWorker? _worker;
   final Map<ModelKind, ModelVizData?> _modelVizMap = {};
-  final YoloService _yolo = YoloService();
   final Esp32Service _esp32 = Esp32Service(initialIp: '192.168.4.1');
   final MovingAverageStabilizer _stabilizer = MovingAverageStabilizer(windowSize: 5);
   final TextEditingController _ipController = TextEditingController(text: '192.168.4.1');
 
-  // Configurações do Modo Ao Vivo (ajustáveis no modal discreto)
-  int _targetFps = 4;
+  // Configurações do Modo Ao Vivo
+  int _targetFps = 12; // 2, 4, 8, 12, 15, 20, 30
   ModelKind _liveModel = ModelKind.classico;
   PdiConfig _liveConfig = PdiConfig.padraoModelo;
-  bool _useYolo = false;
-  bool _yoloAvailable = false;
+  RoiMode _liveRoiMode = RoiMode.yolo256;
 
   // Controle de throttling
   bool _isProcessing = false;
@@ -88,10 +84,10 @@ class _EsteiraShellPageState extends State<EsteiraShellPage> {
   double _confidence = 0.0;
   int _inferenceMs = 0;
   double _fps = 0.0;
-  Rect _activeRoi = YoloService.centralFallbackRect;
+  Rect _activeRoi = const Rect.fromLTWH(0.20, 0.20, 0.60, 0.60);
   Uint8List? _maskPngBytes;
   bool _espConnected = false;
-  String _roiSourceLabel = 'Caixa Fixa';
+  String _roiSourceLabel = 'YOLO 256';
 
   @override
   void initState() {
@@ -99,8 +95,16 @@ class _EsteiraShellPageState extends State<EsteiraShellPage> {
     _initAll();
   }
 
+  Future<Uint8List?> _tryLoadAssetBytes(String path) async {
+    try {
+      final bd = await rootBundle.load(path);
+      return bd.buffer.asUint8List(bd.offsetInBytes, bd.lengthInBytes);
+    } catch (_) {
+      return null;
+    }
+  }
+
   Future<void> _initAll() async {
-    // 1. Carrega modelos JSON uma única vez e cria Isolate persistente
     final classicoJson = await rootBundle.loadString('assets/modelo_svm_classico.json');
     String? enxutoJson;
     try {
@@ -109,7 +113,9 @@ class _EsteiraShellPageState extends State<EsteiraShellPage> {
       enxutoJson = null;
     }
 
-    // Extrai apenas os dados de visualização PCA para o gráfico no Modo Validação
+    final yolo256Bytes = await _tryLoadAssetBytes('assets/yolo26n_256_w8a32.tflite');
+    final yolo320Bytes = await _tryLoadAssetBytes('assets/yolo26n_320_fp32.tflite');
+
     _modelVizMap[ModelKind.classico] = SvmClassifier.fromJsonString(classicoJson).viz;
     if (enxutoJson != null) {
       _modelVizMap[ModelKind.enxuto] = SvmClassifier.fromJsonString(enxutoJson).viz;
@@ -118,19 +124,20 @@ class _EsteiraShellPageState extends State<EsteiraShellPage> {
     final worker = await PdiWorker.spawn(
       classicoJson: classicoJson,
       enxutoJson: enxutoJson,
+      yolo256Bytes: yolo256Bytes,
+      yolo320Bytes: yolo320Bytes,
     );
 
-    final yoloOk = await _yolo.load();
     if (mounted) {
       setState(() {
         _worker = worker;
-        _yoloAvailable = yoloOk;
-        _useYolo = yoloOk;
-        _roiSourceLabel = yoloOk ? 'YOLO TFLite' : 'Caixa Fixa';
+        if (!worker.hasYolo256 && !worker.hasYolo320) {
+          _liveRoiMode = RoiMode.pdiClassico;
+          _roiSourceLabel = 'ROI PDI Clássico';
+        }
       });
     }
 
-    // 2. Inicializa câmera traseira por padrão
     if (widget.cameras.isNotEmpty) {
       final backIdx = widget.cameras.indexWhere(
         (c) => c.lensDirection == CameraLensDirection.back,
@@ -187,7 +194,6 @@ class _EsteiraShellPageState extends State<EsteiraShellPage> {
 
     try {
       if (newIndex == 1 && _streamActive) {
-        // Libera a câmera para o modo Validação (Tirar Foto) e economiza bateria
         await ctrl.stopImageStream();
         _streamActive = false;
       } else if (newIndex == 0 && !_streamActive) {
@@ -201,66 +207,38 @@ class _EsteiraShellPageState extends State<EsteiraShellPage> {
     final worker = _worker;
     if (_isProcessing || worker == null || _tabIndex != 0) return;
 
-    final int minIntervalMs = (1000 / _targetFps).round();
+    final int minIntervalMs = _targetFps >= 30 ? 0 : (1000 / _targetFps).round();
     final now = DateTime.now();
     final elapsedSinceLast = now.difference(_lastFrameTime).inMilliseconds;
     if (elapsedSinceLast < minIntervalMs) return;
+
+    if (image.format.group != ImageFormatGroup.yuv420 || image.planes.length < 3) {
+      return;
+    }
 
     _isProcessing = true;
     final frameStart = DateTime.now();
 
     try {
-      Rect roiRect = YoloService.centralFallbackRect;
-      String roiLabel = 'Caixa Fixa';
+      final camDesc = widget.cameras[_cameraIndex];
+      final bool isFront = camDesc.lensDirection == CameraLensDirection.front;
 
-      if (_useYolo && _yoloAvailable) {
-        final rgbFrame = cameraImageToRgb(image);
-        final det = _yolo.detectRoi(rgbFrame.rgb, rgbFrame.width, rgbFrame.height);
-        if (det != null) {
-          roiRect = det.normalizedRect;
-          roiLabel = 'YOLO (${det.label})';
-        } else {
-          roiLabel = 'YOLO -> Fallback';
-        }
-      }
-
-      // Copia apenas os bytes dos planos YUV (muito rápido) e processa TUDO no Isolate persistente
-      final LiveInferenceOutput result;
-      if (image.format.group == ImageFormatGroup.yuv420 && image.planes.length >= 3) {
-        result = await worker.processLiveYuv(
-          yBytes: Uint8List.fromList(image.planes[0].bytes),
-          uBytes: Uint8List.fromList(image.planes[1].bytes),
-          vBytes: Uint8List.fromList(image.planes[2].bytes),
-          width: image.width,
-          height: image.height,
-          yRowStride: image.planes[0].bytesPerRow,
-          uvRowStride: image.planes[1].bytesPerRow,
-          uvPixelStride: image.planes[1].bytesPerPixel ?? 1,
-          roiLeft: roiRect.left,
-          roiTop: roiRect.top,
-          roiRight: roiRect.right,
-          roiBottom: roiRect.bottom,
-          model: _liveModel,
-          config: _liveConfig,
-        );
-      } else {
-        final rgbFrame = cameraImageToRgb(image);
-        final crop = cropRgbNormalized(rgbFrame.rgb, rgbFrame.width, rgbFrame.height, roiRect);
-        final det = await worker.processRgbDetailed(
-          rgbBytes: crop.rgb,
-          width: crop.width,
-          height: crop.height,
-          model: _liveModel,
-          config: _liveConfig,
-        );
-        result = LiveInferenceOutput(
-          prediction: det.prediction,
-          maskPng: det.stageMorphPng,
-          elapsedMs: det.elapsedMs,
-          otsuThreshold: det.otsuThreshold,
-          foregroundRatio: det.foregroundRatio,
-        );
-      }
+      // ZERO processamento pesado na UI thread: tudo (rotação 90°, YOLO, PDI, SVM, PNG) roda no Isolate!
+      final result = await worker.processLiveYuv(
+        yBytes: Uint8List.fromList(image.planes[0].bytes),
+        uBytes: Uint8List.fromList(image.planes[1].bytes),
+        vBytes: Uint8List.fromList(image.planes[2].bytes),
+        width: image.width,
+        height: image.height,
+        yRowStride: image.planes[0].bytesPerRow,
+        uvRowStride: image.planes[1].bytesPerRow,
+        uvPixelStride: image.planes[1].bytesPerPixel ?? 1,
+        sensorOrientation: camDesc.sensorOrientation,
+        mirrorHorizontal: isFront,
+        roiMode: _liveRoiMode,
+        model: _liveModel,
+        config: _liveConfig,
+      );
 
       final stable = _stabilizer.update(result.prediction, result.foregroundRatio);
       final totalMs = DateTime.now().difference(frameStart).inMilliseconds;
@@ -279,9 +257,14 @@ class _EsteiraShellPageState extends State<EsteiraShellPage> {
           _confidence = stable.confidence;
           _inferenceMs = totalMs;
           _fps = fpsNow;
-          _activeRoi = roiRect;
+          _activeRoi = Rect.fromLTRB(
+            result.roiLeft,
+            result.roiTop,
+            result.roiRight,
+            result.roiBottom,
+          );
           _maskPngBytes = result.maskPng;
-          _roiSourceLabel = roiLabel;
+          _roiSourceLabel = result.roiLabel;
         });
       }
     } catch (_) {
@@ -303,6 +286,7 @@ class _EsteiraShellPageState extends State<EsteiraShellPage> {
   }
 
   void _openSettingsSheet() {
+    final w = _worker;
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -341,14 +325,21 @@ class _EsteiraShellPageState extends State<EsteiraShellPage> {
                       ),
                       const Divider(color: Color(0xFF27272A)),
 
-                      // FPS Alvo
-                      const Text('Taxa de Processamento (FPS alvo)', style: TextStyle(fontSize: 12, color: Color(0xFFA1A1AA))),
+                      // FPS Alvo até 30 (Máx)
+                      const Text(
+                        'Taxa de Processamento (FPS alvo)',
+                        style: TextStyle(fontSize: 12, color: Color(0xFFA1A1AA)),
+                      ),
                       const SizedBox(height: 6),
                       Wrap(
-                        spacing: 8,
-                        children: [1, 2, 4, 6, 8].map((fps) {
+                        spacing: 6,
+                        runSpacing: 4,
+                        children: [2, 4, 8, 12, 15, 20, 30].map((fps) {
                           return ChoiceChip(
-                            label: Text('$fps FPS', style: const TextStyle(fontSize: 12)),
+                            label: Text(
+                              fps == 30 ? 'Máx (30)' : '$fps FPS',
+                              style: const TextStyle(fontSize: 11),
+                            ),
                             selected: _targetFps == fps,
                             onSelected: (_) {
                               setState(() => _targetFps = fps);
@@ -359,8 +350,73 @@ class _EsteiraShellPageState extends State<EsteiraShellPage> {
                       ),
                       const SizedBox(height: 12),
 
+                      // Modo ROI (4 opções: YOLO 256 Leve, YOLO 320 Preciso, PDI Clássico, Caixa Fixa)
+                      const Text(
+                        'Detector de ROI (100% em background)',
+                        style: TextStyle(fontSize: 12, color: Color(0xFFA1A1AA)),
+                      ),
+                      const SizedBox(height: 6),
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 4,
+                        children: [
+                          ChoiceChip(
+                            label: const Text('YOLO 256 (Leve)', style: TextStyle(fontSize: 11)),
+                            selected: _liveRoiMode == RoiMode.yolo256,
+                            onSelected: (w?.hasYolo256 ?? false)
+                                ? (_) {
+                                    setState(() {
+                                      _liveRoiMode = RoiMode.yolo256;
+                                      _stabilizer.reset();
+                                    });
+                                    setSheetState(() {});
+                                  }
+                                : null,
+                          ),
+                          ChoiceChip(
+                            label: const Text('YOLO 320 (Preciso)', style: TextStyle(fontSize: 11)),
+                            selected: _liveRoiMode == RoiMode.yolo320,
+                            onSelected: (w?.hasYolo320 ?? false)
+                                ? (_) {
+                                    setState(() {
+                                      _liveRoiMode = RoiMode.yolo320;
+                                      _stabilizer.reset();
+                                    });
+                                    setSheetState(() {});
+                                  }
+                                : null,
+                          ),
+                          ChoiceChip(
+                            label: const Text('PDI Clássico', style: TextStyle(fontSize: 11)),
+                            selected: _liveRoiMode == RoiMode.pdiClassico,
+                            onSelected: (_) {
+                              setState(() {
+                                _liveRoiMode = RoiMode.pdiClassico;
+                                _stabilizer.reset();
+                              });
+                              setSheetState(() {});
+                            },
+                          ),
+                          ChoiceChip(
+                            label: const Text('Caixa Fixa', style: TextStyle(fontSize: 11)),
+                            selected: _liveRoiMode == RoiMode.caixaFixa,
+                            onSelected: (_) {
+                              setState(() {
+                                _liveRoiMode = RoiMode.caixaFixa;
+                                _stabilizer.reset();
+                              });
+                              setSheetState(() {});
+                            },
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+
                       // Resolução da câmera
-                      const Text('Resolução da Câmera (menor = mais fluido)', style: TextStyle(fontSize: 12, color: Color(0xFFA1A1AA))),
+                      const Text(
+                        'Resolução da Câmera',
+                        style: TextStyle(fontSize: 12, color: Color(0xFFA1A1AA)),
+                      ),
                       const SizedBox(height: 6),
                       SegmentedButton<ResolutionPreset>(
                         segments: const [
@@ -377,7 +433,10 @@ class _EsteiraShellPageState extends State<EsteiraShellPage> {
                       const SizedBox(height: 12),
 
                       // Modelo de classificação
-                      const Text('Modelo Classificador', style: TextStyle(fontSize: 12, color: Color(0xFFA1A1AA))),
+                      const Text(
+                        'Modelo Classificador',
+                        style: TextStyle(fontSize: 12, color: Color(0xFFA1A1AA)),
+                      ),
                       const SizedBox(height: 6),
                       SegmentedButton<ModelKind>(
                         segments: const [
@@ -395,33 +454,7 @@ class _EsteiraShellPageState extends State<EsteiraShellPage> {
                       ),
                       const SizedBox(height: 12),
 
-                      // ROI
-                      const Text('Modo ROI', style: TextStyle(fontSize: 12, color: Color(0xFFA1A1AA))),
-                      const SizedBox(height: 6),
-                      SegmentedButton<bool>(
-                        segments: [
-                          ButtonSegment(
-                            value: true,
-                            label: const Text('YOLO TFLite', style: TextStyle(fontSize: 12)),
-                            enabled: _yoloAvailable,
-                          ),
-                          const ButtonSegment(
-                            value: false,
-                            label: Text('Caixa Fixa Central', style: TextStyle(fontSize: 12)),
-                          ),
-                        ],
-                        selected: {_useYolo},
-                        onSelectionChanged: (s) {
-                          setState(() {
-                            _useYolo = s.first;
-                            _stabilizer.reset();
-                          });
-                          setSheetState(() {});
-                        },
-                      ),
-                      const SizedBox(height: 14),
-
-                      // Pré-processamento Ao Vivo (ajuste rápido)
+                      // Gama Ao Vivo
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
@@ -451,7 +484,10 @@ class _EsteiraShellPageState extends State<EsteiraShellPage> {
                       const SizedBox(height: 8),
 
                       // ESP32
-                      const Text('Comunicação ESP32', style: TextStyle(fontSize: 12, color: Color(0xFFA1A1AA))),
+                      const Text(
+                        'Comunicação ESP32',
+                        style: TextStyle(fontSize: 12, color: Color(0xFFA1A1AA)),
+                      ),
                       const SizedBox(height: 6),
                       Row(
                         children: [
@@ -531,7 +567,6 @@ class _EsteiraShellPageState extends State<EsteiraShellPage> {
   void dispose() {
     _cameraController?.dispose();
     _worker?.dispose();
-    _yolo.dispose();
     _esp32.dispose();
     _ipController.dispose();
     super.dispose();
@@ -544,86 +579,99 @@ class _EsteiraShellPageState extends State<EsteiraShellPage> {
     return Column(
       children: [
         Expanded(
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              if (ctrl != null && ctrl.value.isInitialized)
-                CameraPreview(ctrl)
-              else
-                const Center(
-                  child: CircularProgressIndicator(color: Color(0xFF22C55E)),
-                ),
-
-              // Caixa verde da ROI
-              CustomPaint(
-                painter: _RoiBoxPainter(
-                  normalizedRect: _activeRoi,
-                  label: _roiSourceLabel,
-                ),
-              ),
-
-              // Botões discretos no canto superior esquerdo: Alternar Câmera + Config
-              Positioned(
-                top: 10,
-                left: 10,
-                child: Row(
-                  children: [
-                    if (widget.cameras.length > 1)
-                      _GlassIconButton(
-                        icon: Icons.cameraswitch_rounded,
-                        tooltip: 'Alternar câmera',
-                        onTap: _switchCamera,
-                      ),
-                    const SizedBox(width: 8),
-                    _GlassIconButton(
-                      icon: Icons.tune_rounded,
-                      tooltip: 'Configurações',
-                      onTap: _openSettingsSheet,
-                    ),
-                  ],
-                ),
-              ),
-
-              // Miniatura da máscara binarizada no canto superior direito
-              if (_maskPngBytes != null)
-                Positioned(
-                  top: 10,
-                  right: 10,
-                  child: Container(
-                    width: 100,
-                    height: 100,
-                    decoration: BoxDecoration(
-                      color: Colors.black,
-                      border: Border.all(color: const Color(0xFF22C55E), width: 2),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    clipBehavior: Clip.antiAlias,
-                    child: Stack(
-                      fit: StackFit.expand,
-                      children: [
-                        Image.memory(
-                          _maskPngBytes!,
-                          fit: BoxFit.contain,
-                          gaplessPlayback: true,
-                        ),
-                        Positioned(
-                          bottom: 2,
-                          left: 4,
-                          child: Text(
-                            'MÁSCARA',
-                            style: TextStyle(
-                              fontSize: 9,
-                              fontWeight: FontWeight.bold,
-                              color: Colors.greenAccent.shade200,
-                              backgroundColor: Colors.black87,
+          child: Container(
+            color: Colors.black,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                // Preview com proporção REAL da câmera (sem achatamento na traseira nem frontal!)
+                // e caixa verde da ROI no mesmo espaço de coordenadas exato do preview.
+                if (ctrl != null && ctrl.value.isInitialized)
+                  Center(
+                    child: AspectRatio(
+                      aspectRatio: 1.0 / ctrl.value.aspectRatio,
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          CameraPreview(ctrl),
+                          CustomPaint(
+                            painter: _RoiBoxPainter(
+                              normalizedRect: _activeRoi,
+                              label: _roiSourceLabel,
                             ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
+                  )
+                else
+                  const Center(
+                    child: CircularProgressIndicator(color: Color(0xFF22C55E)),
+                  ),
+
+                // Botões discretos no canto superior esquerdo: Alternar Câmera + Config
+                Positioned(
+                  top: 10,
+                  left: 10,
+                  child: Row(
+                    children: [
+                      if (widget.cameras.length > 1)
+                        _GlassIconButton(
+                          icon: Icons.cameraswitch_rounded,
+                          tooltip: 'Alternar câmera',
+                          onTap: _switchCamera,
+                        ),
+                      const SizedBox(width: 8),
+                      _GlassIconButton(
+                        icon: Icons.tune_rounded,
+                        tooltip: 'Configurações',
+                        onTap: _openSettingsSheet,
+                      ),
+                    ],
                   ),
                 ),
-            ],
+
+                // Miniatura da máscara binarizada (agora em pé, rotacionada corretamente!)
+                if (_maskPngBytes != null)
+                  Positioned(
+                    top: 10,
+                    right: 10,
+                    child: Container(
+                      width: 100,
+                      height: 100,
+                      decoration: BoxDecoration(
+                        color: Colors.black,
+                        border: Border.all(color: const Color(0xFF22C55E), width: 2),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      clipBehavior: Clip.antiAlias,
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          Image.memory(
+                            _maskPngBytes!,
+                            fit: BoxFit.contain,
+                            gaplessPlayback: true,
+                          ),
+                          Positioned(
+                            bottom: 2,
+                            left: 4,
+                            child: Text(
+                              'MÁSCARA',
+                              style: TextStyle(
+                                fontSize: 9,
+                                fontWeight: FontWeight.bold,
+                                color: Colors.greenAccent.shade200,
+                                backgroundColor: Colors.black87,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+              ],
+            ),
           ),
         ),
 
@@ -675,7 +723,7 @@ class _EsteiraShellPageState extends State<EsteiraShellPage> {
                         ),
                       ),
                       Text(
-                        '${_fps.toStringAsFixed(1)}/$_targetFps FPS • ${_inferenceMs} ms',
+                        '${_fps.toStringAsFixed(1)}/${_targetFps >= 30 ? "Máx" : _targetFps} FPS • ${_inferenceMs} ms',
                         style: const TextStyle(fontSize: 11, color: Color(0xFFA1A1AA)),
                       ),
                     ],
@@ -693,7 +741,6 @@ class _EsteiraShellPageState extends State<EsteiraShellPage> {
                 ),
               ),
               const SizedBox(height: 8),
-              // Rodapé compacto com status ESP32 + modelo ativo
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [

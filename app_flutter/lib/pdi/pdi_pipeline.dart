@@ -995,6 +995,56 @@ class PdiPipeline {
     );
   }
 
+  /// Detector de ROI clássico por PDI (Otsu + Auto Bordas + maior contorno + padding 10%).
+  /// Retorna caixa normalizada (left, top, right, bottom) em [0..1], ou null se falhar.
+  static ({double left, double top, double right, double bottom})? detectarRoiPdi(
+    Uint8List rgb,
+    int srcW,
+    int srcH, {
+    double paddingPct = 0.10,
+  }) {
+    final resized = redimensionarRgbProporcional(rgb, srcW, srcH, 160);
+    final int w = resized.width;
+    final int h = resized.height;
+    final Uint8List vChan = Uint8List(w * h);
+    for (int i = 0, p = 0; i < w * h; i++, p += 3) {
+      int vmax = resized.bytes[p];
+      if (resized.bytes[p + 1] > vmax) vmax = resized.bytes[p + 1];
+      if (resized.bytes[p + 2] > vmax) vmax = resized.bytes[p + 2];
+      vChan[i] = vmax;
+    }
+    final blur = filtroGaussiano5x5(vChan, w, h);
+    final t = calcularLimiarOtsu(blur);
+    final mask = Uint8List(w * h);
+    for (int i = 0; i < w * h; i++) {
+      mask[i] = blur[i] > t ? 255 : 0;
+    }
+    final orient = corrigirOrientacao(mask, w, h, PdiOrientacao.auto);
+    final closed = fechamentoElipse5x5(orient.mask, w, h);
+    final pts = _maiorContornoExterno(closed, w, h);
+    if (pts.length < 10) return null;
+
+    int minX = w, maxX = 0, minY = h, maxY = 0;
+    for (final p in pts) {
+      if (p.x < minX) minX = p.x;
+      if (p.x > maxX) maxX = p.x;
+      if (p.y < minY) minY = p.y;
+      if (p.y > maxY) maxY = p.y;
+    }
+    final double bw = (maxX - minX).toDouble();
+    final double bh = (maxY - minY).toDouble();
+    final double areaRel = (bw * bh) / math.max(1, w * h);
+    if (areaRel < 0.02 || areaRel > 0.96) return null;
+
+    final double padX = bw * paddingPct;
+    final double padY = bh * paddingPct;
+    final double left = ((minX - padX) / w).clamp(0.0, 0.95);
+    final double top = ((minY - padY) / h).clamp(0.0, 0.95);
+    final double right = ((maxX + padX) / w).clamp(left + 0.05, 1.0);
+    final double bottom = ((maxY + padY) / h).clamp(top + 0.05, 1.0);
+    return (left: left, top: top, right: right, bottom: bottom);
+  }
+
   /// Banco de 8 filtros de Gabor (4 orientações x 2 frequências = 16 dims: média + dp em mask > 0),
   /// idêntico a `extrair_gabor` em `src/core/caracteristicas.py`.
   static List<_GaborKernelPair> _getGaborKernels() {

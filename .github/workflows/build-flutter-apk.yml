@@ -86,8 +86,8 @@ jobs:
             TAG="v1.0.${{ github.run_number }}"
           fi
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
-          if [ -f app_flutter/assets/yolo26n_fp16.tflite ]; then
-            echo "yolo_ok=true" >> "$GITHUB_OUTPUT"
+          if [ -f app_flutter/assets/yolo26n_256_w8a32.tflite ] || [ -f app_flutter/assets/yolo26n_320_fp32.tflite ]; then
+            echo "yolo_ok=true (256 w8a32 + 320 FP32)" >> "$GITHUB_OUTPUT"
           else
             echo "yolo_ok=false" >> "$GITHUB_OUTPUT"
           fi
