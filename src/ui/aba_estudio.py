@@ -80,11 +80,8 @@ class AbaEstudioMixin:
         lay_preset = QVBoxLayout(grp_preset)
         self.cmb_preset = QComboBox()
         self._preset_keys = [
-            ("🏆 Novo Campeão — Canal V + Forma_Inv + GLCM + Gabor (SVM)", "demo:v_forma_glcm_gabor_svm"),
-            ("🥈 Campeão Clássico — Forma_Inv + GLCM (SVM)", "demo:forma_glcm_svm"),
-            ("🥈 Campeão 2 — Forma_Inv + GLCM (RF)", "demo:forma_glcm_rf"),
-            ("🔬 Escolha Inicial — Forma_Inv + LBP (SVM)", "demo:forma_lbp_svm"),
-            ("🔬 Escolha Inicial — Forma_Inv + LBP (RF)", "demo:forma_lbp_rf"),
+            (spec["titulo"], f"demo:{chave}") for chave, spec in PRESETS_DEMO.items()
+        ] + [
             ("C (Antes 256px — LBP)", "C_antes_256_morf5"),
             ("B (Antes 256px — Legado)", "B_antes_256_morf5"),
             ("A2 (Controle GRAY + Morf 7x7)", "A2_controle_GRAY_morf7"),

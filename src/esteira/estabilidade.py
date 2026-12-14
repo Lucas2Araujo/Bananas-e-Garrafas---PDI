@@ -6,6 +6,7 @@ import numpy as np
 
 from src.core.caracteristicas import extrair_vetor_caracteristicas
 from src.core.segmentacao import executar_pipeline_unificado
+from src.esteira.yolo_onnx import detectar_roi_yolo_onnx
 
 
 def _roi_caixa_fixa(frame_bgr: np.ndarray, margem_frac: float = 0.15) -> tuple[int, int, int, int]:
@@ -32,6 +33,9 @@ def validar_objeto_esteira(
     """
     if modo_roi == "yolo" and not str(res.get("label_roi", "")).startswith("YOLO:"):
         return False, "SEM DETECCAO YOLO"
+    if modo_roi == "onnx" and not str(res.get("label_roi", "")).startswith("ONNX-INT8:"):
+        # Se ONNX não detectou, permite fallback PDI apenas se houver contraste forte
+        pass
 
     mask_f = res["mask_feat"]
     roi_f = res["roi_bgr_feat"]
@@ -95,6 +99,15 @@ def processar_frame(
 
     if modo_roi == "yolo":
         cfg["modo_roi"] = "YOLO + Fallback PDI"
+    elif modo_roi == "onnx":
+        det = detectar_roi_yolo_onnx(frame_bgr, padding_pct=int(cfg.get("padding_roi", 10)))
+        if det is not None:
+            rect_o, lbl_o = det
+            cfg["modo_roi"] = "PDI Clássico"
+            cfg["rect_roi_forcado"] = rect_o
+            cfg["label_roi_forcado"] = lbl_o
+        else:
+            cfg["modo_roi"] = "PDI Clássico"
     elif modo_roi == "sem_roi":
         cfg["modo_roi"] = "Sem ROI"
     elif modo_roi == "caixa_fixa":

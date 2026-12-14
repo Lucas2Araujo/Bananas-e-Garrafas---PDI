@@ -1,7 +1,9 @@
 """CLI do Plano B Ultra-Leve (OpenCV + scikit-learn + pyserial, sem PySide6)."""
 
 import argparse
+import gc
 import os
+import resource
 import time
 from pathlib import Path
 
@@ -28,9 +30,14 @@ def main():
     parser.add_argument("--baud", type=int, default=115200, help="Baudrate Serial (padrão 115200).")
     parser.add_argument(
         "--roi",
-        choices=["pdi", "caixa_fixa", "sem_roi", "yolo"],
-        default="pdi",
-        help="Modo de ROI ('pdi' e 'caixa_fixa' não usam PyTorch — recomendados no Atom 2GB).",
+        choices=["onnx", "pdi", "caixa_fixa", "sem_roi", "yolo"],
+        default="onnx",
+        help="Modo de ROI ('onnx' usa YOLO INT8 via ONNX Runtime sem PyTorch; 'pdi' e 'caixa_fixa' são OpenCV puro).",
+    )
+    parser.add_argument(
+        "--modo-atom",
+        action="store_true",
+        help="Ativa modo Intel Atom (2 GB RAM): gc.collect() a cada frame, buffer=1 na câmera e resolução 320x240.",
     )
     parser.add_argument("--janela-media", type=int, default=5, help="Frames para média móvel da confiança (padrão 5).")
     parser.add_argument("--conf-min", type=float, default=0.70, help="Confiança mínima para acionar LED da classe (padrão 0.70).")
@@ -45,7 +52,8 @@ def main():
 
     caminho_modelo = (MODELOS_DEMO_DIR / f"{args.preset}.pkl") if args.preset else args.modelo
     modelo, extratores, cfg_base = carregar_modelo(caminho_modelo)
-    print(f"✅ Modelo carregado: {caminho_modelo.name} | Extratores={extratores} | ROI={args.roi}")
+    rss_mb = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024.0
+    print(f"✅ Modelo carregado: {caminho_modelo.name} | Extratores={extratores} | ROI={args.roi} | RAM={rss_mb:.1f} MB")
 
     porta_alvo = args.porta
     if porta_alvo == "auto":
@@ -87,8 +95,9 @@ def main():
     if not cap.isOpened():
         esp.fechar()
         raise RuntimeError(f"Não foi possível abrir a webcam no índice {cam_idx_atual}.")
-    cap.set(cv2.CAP_PROP_FRAME_WIDTH, 640)
-    cap.set(cv2.CAP_PROP_FRAME_HEIGHT, 480)
+    cap.set(cv2.CAP_PROP_BUFFERSIZE, 1)
+    cap.set(cv2.CAP_PROP_FRAME_WIDTH, 320 if args.modo_atom else 640)
+    cap.set(cv2.CAP_PROP_FRAME_HEIGHT, 240 if args.modo_atom else 480)
 
     controlador = ControladorEstabilidadeEsteira(
         janela=args.janela_media,
@@ -96,7 +105,7 @@ def main():
         conf_min=args.conf_min,
         margem_min=0.25,
     )
-    modos_ciclo = ["pdi", "caixa_fixa", "sem_roi", "yolo"]
+    modos_ciclo = ["onnx", "pdi", "caixa_fixa", "sem_roi"] if args.modo_atom else ["onnx", "pdi", "caixa_fixa", "sem_roi", "yolo"]
     modo_atual = args.roi
     presets_disp = [k for k in PRESETS_DEMO if (MODELOS_DEMO_DIR / f"{k}.pkl").exists()]
     preset_atual = args.preset or (presets_disp[0] if presets_disp else "modelo_pdi")
@@ -145,6 +154,11 @@ def main():
             painel, hitboxes = desenhar_painel(frame, res, cmd, status, cor, fps, esp.conectado, botoes_topo=botoes)
             estado_ui["hitboxes"] = hitboxes
             cv2.imshow(janela, painel)
+
+            # Gestão rigorosa de memória (evita vazamento/acúmulo de buffers em CPUs Intel Atom 2 GB)
+            del frame, res, painel
+            if args.modo_atom:
+                gc.collect()
 
             tecla = cv2.waitKey(15) & 0xFF
             acao = estado_ui["acao_pendente"]
