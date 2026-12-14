@@ -1,0 +1,80 @@
+name: Build Flutter APK (Manual CD)
+
+on:
+  workflow_dispatch:
+    inputs:
+      export_yolo:
+        description: "Exportar yolo26n.pt para TFLite (320x320 FP16) antes do build"
+        type: boolean
+        default: true
+      release_tag:
+        description: "Tag da Release (vazio = gera v1.0.<run_number> automaticamente)"
+        type: string
+        default: ""
+
+permissions:
+  contents: write
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Exportar YOLO TFLite (opcional)
+        if: ${{ inputs.export_yolo }}
+        run: |
+          python3 -m pip install --upgrade pip
+          pip install ultralytics onnx onnx2tf tensorflow-cpu tf-keras sng4onnx onnx-graphsurgeon joblib scikit-learn opencv-python-headless
+          python3 src/exportar_mobile.py --imgsz 320 || true
+          if [ -f mobile_assets/yolo26n_fp16.tflite ]; then
+            cp mobile_assets/yolo26n_fp16.tflite app_flutter/assets/
+          fi
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Flutter pub get & build APK release
+        working-directory: app_flutter
+        run: |
+          flutter pub get
+          flutter build apk --release
+
+      - name: Upload APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: esteira-pdi-android-apk
+          path: app_flutter/build/app/outputs/flutter-apk/app-release.apk
+          retention-days: 30
+
+      - name: Preparar tag e APK para Release
+        id: release_meta
+        run: |
+          TAG="${{ inputs.release_tag }}"
+          if [ -z "$TAG" ]; then
+            TAG="v1.0.${{ github.run_number }}"
+          fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          cp app_flutter/build/app/outputs/flutter-apk/app-release.apk "esteira-pdi-${TAG}.apk"
+
+      - name: Criar GitHub Release automática
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.release_meta.outputs.tag }}
+          name: "Esteira PDI Android ${{ steps.release_meta.outputs.tag }}"
+          body: |
+            Build automático do app Flutter (Android) — Classificador Banana vs. Garrafa PET.
+            - YOLO TFLite exportado: `${{ inputs.export_yolo }}`
+            - Commit: `${{ github.sha }}`
+          files: |
+            esteira-pdi-${{ steps.release_meta.outputs.tag }}.apk
