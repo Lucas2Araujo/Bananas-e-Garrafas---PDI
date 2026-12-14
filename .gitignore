@@ -3,6 +3,12 @@ __pycache__/
 *$py.class
 .venv/
 venv/
+.pytest_cache/
 .DS_Store
 Thumbs.db
 .directory
+
+# Temporários de rotulagem e exportações de slides
+dataset_staging/
+resultados/slides_export/
+

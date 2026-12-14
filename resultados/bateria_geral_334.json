@@ -1,0 +1,830 @@
+{
+  "n_imagens": 334,
+  "n_garrafas": 164,
+  "n_bananas": 170,
+  "tempo_total_s": 462.2,
+  "melhor_preproc_seg": "Otsu | Canal V (HSV) | Gauss | g=1.5",
+  "bloco1_preproc_seg": [
+    {
+      "nome": "Otsu | GRAY | Gauss 5x5 | g=1.5 (Ref)",
+      "iou": 0.7514,
+      "dice": 0.8372,
+      "tempo_ms": 68.0,
+      "svm_f1": 92.5,
+      "svm_std": 2.12,
+      "rf_f1": 89.8,
+      "rf_std": 3.03
+    },
+    {
+      "nome": "Otsu | GRAY | Gauss 5x5 | g=1.0",
+      "iou": 0.6708,
+      "dice": 0.7754,
+      "tempo_ms": 22.3,
+      "svm_f1": 93.71,
+      "svm_std": 1.73,
+      "rf_f1": 88.6,
+      "rf_std": 4.16
+    },
+    {
+      "nome": "Otsu | GRAY | Gauss 5x5 | g=2.0",
+      "iou": 0.7809,
+      "dice": 0.8581,
+      "tempo_ms": 23.0,
+      "svm_f1": 93.41,
+      "svm_std": 2.42,
+      "rf_f1": 89.51,
+      "rf_std": 2.98
+    },
+    {
+      "nome": "Otsu | GRAY | Mediana 5x5 | g=1.5",
+      "iou": 0.7372,
+      "dice": 0.8263,
+      "tempo_ms": 22.7,
+      "svm_f1": 91.91,
+      "svm_std": 3.96,
+      "rf_f1": 90.08,
+      "rf_std": 2.26
+    },
+    {
+      "nome": "Otsu | GRAY | Sem Filtro | g=1.5",
+      "iou": 0.7636,
+      "dice": 0.8454,
+      "tempo_ms": 22.5,
+      "svm_f1": 93.71,
+      "svm_std": 1.73,
+      "rf_f1": 90.72,
+      "rf_std": 2.54
+    },
+    {
+      "nome": "Otsu | Canal S (HSV) | Gauss | g=2.0",
+      "iou": 0.6295,
+      "dice": 0.7249,
+      "tempo_ms": 22.7,
+      "svm_f1": 84.06,
+      "svm_std": 2.77,
+      "rf_f1": 85.92,
+      "rf_std": 1.48
+    },
+    {
+      "nome": "Otsu | Canal V (HSV) | Gauss | g=1.5",
+      "iou": 0.7707,
+      "dice": 0.849,
+      "tempo_ms": 22.4,
+      "svm_f1": 95.81,
+      "svm_std": 1.73,
+      "rf_f1": 93.1,
+      "rf_std": 1.51
+    },
+    {
+      "nome": "Adaptativa | GRAY | Gauss | g=1.5",
+      "iou": 0.5355,
+      "dice": 0.6569,
+      "tempo_ms": 22.9,
+      "svm_f1": 90.4,
+      "svm_std": 1.14,
+      "rf_f1": 88.29,
+      "rf_std": 3.83
+    },
+    {
+      "nome": "Watershed | GRAY | Gauss | g=1.5",
+      "iou": 0.6007,
+      "dice": 0.7156,
+      "tempo_ms": 23.3,
+      "svm_f1": 91.03,
+      "svm_std": 4.32,
+      "rf_f1": 87.42,
+      "rf_std": 3.57
+    },
+    {
+      "nome": "GrabCut | BGR (ROI 256px)",
+      "iou": 0.7539,
+      "dice": 0.8329,
+      "tempo_ms": 103.0,
+      "svm_f1": 93.69,
+      "svm_std": 2.6,
+      "rf_f1": 93.68,
+      "rf_std": 2.98
+    },
+    {
+      "nome": "ROI: PDI Classico | Otsu GRAY g=1.5",
+      "iou": 0.7511,
+      "dice": 0.8338,
+      "tempo_ms": 31.6,
+      "svm_f1": 92.81,
+      "svm_std": 2.18,
+      "rf_f1": 89.5,
+      "rf_std": 1.87
+    },
+    {
+      "nome": "ROI: Sem ROI | Otsu GRAY g=1.5",
+      "iou": 0.7714,
+      "dice": 0.8541,
+      "tempo_ms": 35.4,
+      "svm_f1": 91.61,
+      "svm_std": 4.09,
+      "rf_f1": 90.4,
+      "rf_std": 2.0
+    }
+  ],
+  "bloco2_extratores_aug": [
+    {
+      "combo": "FormaInv + Haralick (15d)",
+      "svm_noaug": {
+        "acc_mean": 95.82,
+        "acc_std": 1.73,
+        "f1_mean": 95.81,
+        "f1_std": 1.73,
+        "erros": 14,
+        "cm": [
+          [
+            159,
+            5
+          ],
+          [
+            9,
+            161
+          ]
+        ]
+      },
+      "rf_noaug": {
+        "acc_mean": 93.12,
+        "acc_std": 1.51,
+        "f1_mean": 93.1,
+        "f1_std": 1.51,
+        "erros": 23,
+        "cm": [
+          [
+            153,
+            11
+          ],
+          [
+            12,
+            158
+          ]
+        ]
+      },
+      "svm_aug3": {
+        "acc_mean": 96.41,
+        "acc_std": 0.72,
+        "f1_mean": 96.41,
+        "f1_std": 0.72,
+        "erros": 12,
+        "cm": [
+          [
+            158,
+            6
+          ],
+          [
+            6,
+            164
+          ]
+        ]
+      },
+      "rf_aug3": {
+        "acc_mean": 93.11,
+        "acc_std": 0.75,
+        "f1_mean": 93.1,
+        "f1_std": 0.75,
+        "erros": 23,
+        "cm": [
+          [
+            152,
+            12
+          ],
+          [
+            11,
+            159
+          ]
+        ]
+      }
+    },
+    {
+      "combo": "4 Classicos (32d)",
+      "svm_noaug": {
+        "acc_mean": 96.11,
+        "acc_std": 1.52,
+        "f1_mean": 96.11,
+        "f1_std": 1.52,
+        "erros": 13,
+        "cm": [
+          [
+            160,
+            4
+          ],
+          [
+            9,
+            161
+          ]
+        ]
+      },
+      "rf_noaug": {
+        "acc_mean": 92.82,
+        "acc_std": 3.45,
+        "f1_mean": 92.8,
+        "f1_std": 3.46,
+        "erros": 24,
+        "cm": [
+          [
+            155,
+            9
+          ],
+          [
+            15,
+            155
+          ]
+        ]
+      },
+      "svm_aug3": {
+        "acc_mean": 95.81,
+        "acc_std": 0.58,
+        "f1_mean": 95.81,
+        "f1_std": 0.58,
+        "erros": 14,
+        "cm": [
+          [
+            161,
+            3
+          ],
+          [
+            11,
+            159
+          ]
+        ]
+      },
+      "rf_aug3": {
+        "acc_mean": 93.12,
+        "acc_std": 2.02,
+        "f1_mean": 93.1,
+        "f1_std": 2.01,
+        "erros": 23,
+        "cm": [
+          [
+            150,
+            14
+          ],
+          [
+            9,
+            161
+          ]
+        ]
+      }
+    },
+    {
+      "combo": "Camp + Excentricidade (16d)",
+      "svm_noaug": {
+        "acc_mean": 95.52,
+        "acc_std": 1.63,
+        "f1_mean": 95.51,
+        "f1_std": 1.63,
+        "erros": 15,
+        "cm": [
+          [
+            158,
+            6
+          ],
+          [
+            9,
+            161
+          ]
+        ]
+      },
+      "rf_noaug": {
+        "acc_mean": 92.82,
+        "acc_std": 2.55,
+        "f1_mean": 92.81,
+        "f1_std": 2.56,
+        "erros": 24,
+        "cm": [
+          [
+            152,
+            12
+          ],
+          [
+            12,
+            158
+          ]
+        ]
+      },
+      "svm_aug3": {
+        "acc_mean": 96.71,
+        "acc_std": 0.59,
+        "f1_mean": 96.71,
+        "f1_std": 0.59,
+        "erros": 11,
+        "cm": [
+          [
+            159,
+            5
+          ],
+          [
+            6,
+            164
+          ]
+        ]
+      },
+      "rf_aug3": {
+        "acc_mean": 93.41,
+        "acc_std": 0.72,
+        "f1_mean": 93.4,
+        "f1_std": 0.71,
+        "erros": 22,
+        "cm": [
+          [
+            151,
+            13
+          ],
+          [
+            9,
+            161
+          ]
+        ]
+      }
+    },
+    {
+      "combo": "Camp + Gabor (31d)",
+      "svm_noaug": {
+        "acc_mean": 96.11,
+        "acc_std": 1.52,
+        "f1_mean": 96.11,
+        "f1_std": 1.52,
+        "erros": 13,
+        "cm": [
+          [
+            158,
+            6
+          ],
+          [
+            7,
+            163
+          ]
+        ]
+      },
+      "rf_noaug": {
+        "acc_mean": 93.71,
+        "acc_std": 1.14,
+        "f1_mean": 93.7,
+        "f1_std": 1.15,
+        "erros": 21,
+        "cm": [
+          [
+            153,
+            11
+          ],
+          [
+            10,
+            160
+          ]
+        ]
+      },
+      "svm_aug3": {
+        "acc_mean": 97.31,
+        "acc_std": 1.74,
+        "f1_mean": 97.31,
+        "f1_std": 1.74,
+        "erros": 9,
+        "cm": [
+          [
+            159,
+            5
+          ],
+          [
+            4,
+            166
+          ]
+        ]
+      },
+      "rf_aug3": {
+        "acc_mean": 94.61,
+        "acc_std": 1.2,
+        "f1_mean": 94.6,
+        "f1_std": 1.2,
+        "erros": 18,
+        "cm": [
+          [
+            154,
+            10
+          ],
+          [
+            8,
+            162
+          ]
+        ]
+      }
+    },
+    {
+      "combo": "Camp + HOG_PCA16 (31d)",
+      "svm_noaug": {
+        "acc_mean": 95.22,
+        "acc_std": 3.58,
+        "f1_mean": 95.21,
+        "f1_std": 3.59,
+        "erros": 16,
+        "cm": [
+          [
+            160,
+            4
+          ],
+          [
+            12,
+            158
+          ]
+        ]
+      },
+      "rf_noaug": {
+        "acc_mean": 94.91,
+        "acc_std": 1.52,
+        "f1_mean": 94.9,
+        "f1_std": 1.52,
+        "erros": 17,
+        "cm": [
+          [
+            156,
+            8
+          ],
+          [
+            9,
+            161
+          ]
+        ]
+      },
+      "svm_aug3": {
+        "acc_mean": 94.92,
+        "acc_std": 3.48,
+        "f1_mean": 94.91,
+        "f1_std": 3.48,
+        "erros": 17,
+        "cm": [
+          [
+            158,
+            6
+          ],
+          [
+            11,
+            159
+          ]
+        ]
+      },
+      "rf_aug3": {
+        "acc_mean": 95.82,
+        "acc_std": 1.73,
+        "f1_mean": 95.81,
+        "f1_std": 1.73,
+        "erros": 14,
+        "cm": [
+          [
+            156,
+            8
+          ],
+          [
+            6,
+            164
+          ]
+        ]
+      }
+    },
+    {
+      "combo": "Camp + Exc+Fourier+Gabor (44d)",
+      "svm_noaug": {
+        "acc_mean": 95.81,
+        "acc_std": 1.11,
+        "f1_mean": 95.81,
+        "f1_std": 1.11,
+        "erros": 14,
+        "cm": [
+          [
+            158,
+            6
+          ],
+          [
+            8,
+            162
+          ]
+        ]
+      },
+      "rf_noaug": {
+        "acc_mean": 95.5,
+        "acc_std": 1.36,
+        "f1_mean": 95.49,
+        "f1_std": 1.37,
+        "erros": 15,
+        "cm": [
+          [
+            156,
+            8
+          ],
+          [
+            7,
+            163
+          ]
+        ]
+      },
+      "svm_aug3": {
+        "acc_mean": 97.01,
+        "acc_std": 1.33,
+        "f1_mean": 97.01,
+        "f1_std": 1.33,
+        "erros": 10,
+        "cm": [
+          [
+            158,
+            6
+          ],
+          [
+            4,
+            166
+          ]
+        ]
+      },
+      "rf_aug3": {
+        "acc_mean": 94.91,
+        "acc_std": 0.75,
+        "f1_mean": 94.9,
+        "f1_std": 0.75,
+        "erros": 17,
+        "cm": [
+          [
+            156,
+            8
+          ],
+          [
+            9,
+            161
+          ]
+        ]
+      }
+    },
+    {
+      "combo": "4 Classicos + Gabor + HOG_PCA16 (C=1.0)",
+      "svm_noaug": {
+        "acc_mean": 96.41,
+        "acc_std": 2.23,
+        "f1_mean": 96.41,
+        "f1_std": 2.23,
+        "erros": 12,
+        "cm": [
+          [
+            160,
+            4
+          ],
+          [
+            8,
+            162
+          ]
+        ]
+      },
+      "rf_noaug": {
+        "acc_mean": 94.91,
+        "acc_std": 1.52,
+        "f1_mean": 94.91,
+        "f1_std": 1.51,
+        "erros": 17,
+        "cm": [
+          [
+            156,
+            8
+          ],
+          [
+            9,
+            161
+          ]
+        ]
+      },
+      "svm_aug3": {
+        "acc_mean": 97.01,
+        "acc_std": 2.31,
+        "f1_mean": 97.01,
+        "f1_std": 2.31,
+        "erros": 10,
+        "cm": [
+          [
+            160,
+            4
+          ],
+          [
+            6,
+            164
+          ]
+        ]
+      },
+      "rf_aug3": {
+        "acc_mean": 92.82,
+        "acc_std": 4.04,
+        "f1_mean": 92.82,
+        "f1_std": 4.04,
+        "erros": 24,
+        "cm": [
+          [
+            153,
+            11
+          ],
+          [
+            13,
+            157
+          ]
+        ]
+      }
+    },
+    {
+      "combo": "4 Classicos + Gabor + HOG_PCA16 (C=2.0)",
+      "svm_noaug": {
+        "acc_mean": 96.71,
+        "acc_std": 2.19,
+        "f1_mean": 96.71,
+        "f1_std": 2.19,
+        "erros": 11,
+        "cm": [
+          [
+            160,
+            4
+          ],
+          [
+            7,
+            163
+          ]
+        ]
+      },
+      "svm_aug3": {
+        "acc_mean": 97.01,
+        "acc_std": 2.31,
+        "f1_mean": 97.01,
+        "f1_std": 2.31,
+        "erros": 10,
+        "cm": [
+          [
+            160,
+            4
+          ],
+          [
+            6,
+            164
+          ]
+        ]
+      }
+    },
+    {
+      "combo": "4 Classicos + Exc+Four+Gab + HOG_PCA16",
+      "svm_noaug": {
+        "acc_mean": 96.11,
+        "acc_std": 1.52,
+        "f1_mean": 96.11,
+        "f1_std": 1.52,
+        "erros": 13,
+        "cm": [
+          [
+            158,
+            6
+          ],
+          [
+            7,
+            163
+          ]
+        ]
+      },
+      "svm_aug3": {
+        "acc_mean": 96.11,
+        "acc_std": 1.52,
+        "f1_mean": 96.11,
+        "f1_std": 1.52,
+        "erros": 13,
+        "cm": [
+          [
+            159,
+            5
+          ],
+          [
+            8,
+            162
+          ]
+        ]
+      }
+    }
+  ],
+  "melhor_global": {
+    "combo": "Camp + Gabor (31d)",
+    "modelo": "SVM",
+    "aug": true,
+    "acc_mean": 97.31,
+    "acc_std": 1.74,
+    "f1_mean": 97.31,
+    "f1_std": 1.74,
+    "erros": 9,
+    "cm": [
+      [
+        159,
+        5
+      ],
+      [
+        4,
+        166
+      ]
+    ]
+  },
+  "por_subclasse": {
+    "banana_inteira": {
+      "n": 133,
+      "erros": 3,
+      "acc": 97.7
+    },
+    "casca_banana": {
+      "n": 37,
+      "erros": 1,
+      "acc": 97.3
+    },
+    "garrafa_amassada": {
+      "n": 27,
+      "erros": 4,
+      "acc": 85.2
+    },
+    "garrafa_inteira": {
+      "n": 137,
+      "erros": 1,
+      "acc": 99.3
+    }
+  },
+  "por_origem": {
+    "propria": {
+      "n": 111,
+      "erros": 1,
+      "acc": 99.1
+    },
+    "web": {
+      "n": 223,
+      "erros": 8,
+      "acc": 96.4
+    }
+  },
+  "erros_melhor_global": [
+    {
+      "filepath": "reciclavel/002055.jpg",
+      "real": "Garrafa",
+      "predito": "Banana",
+      "subclasse": "garrafa_inteira",
+      "origem": "web",
+      "iou": 0.0688
+    },
+    {
+      "filepath": "reciclavel/000611.jpg",
+      "real": "Garrafa",
+      "predito": "Banana",
+      "subclasse": "garrafa_amassada",
+      "origem": "web",
+      "iou": 0.0772
+    },
+    {
+      "filepath": "organico/002047.jpg",
+      "real": "Banana",
+      "predito": "Garrafa",
+      "subclasse": "banana_inteira",
+      "origem": "web",
+      "iou": 0.1968
+    },
+    {
+      "filepath": "organico/002099.jpg",
+      "real": "Banana",
+      "predito": "Garrafa",
+      "subclasse": "casca_banana",
+      "origem": "web",
+      "iou": 0.6718
+    },
+    {
+      "filepath": "reciclavel/002020.jpg",
+      "real": "Garrafa",
+      "predito": "Banana",
+      "subclasse": "garrafa_amassada",
+      "origem": "web",
+      "iou": 0.9046
+    },
+    {
+      "filepath": "reciclavel/002035.jpg",
+      "real": "Garrafa",
+      "predito": "Banana",
+      "subclasse": "garrafa_amassada",
+      "origem": "web",
+      "iou": 0.9308
+    },
+    {
+      "filepath": "organico/20261209_082036.jpg",
+      "real": "Banana",
+      "predito": "Garrafa",
+      "subclasse": "banana_inteira",
+      "origem": "propria",
+      "iou": 0.9707
+    },
+    {
+      "filepath": "reciclavel/002034.jpg",
+      "real": "Garrafa",
+      "predito": "Banana",
+      "subclasse": "garrafa_amassada",
+      "origem": "web",
+      "iou": 0.971
+    },
+    {
+      "filepath": "organico/002038.jpg",
+      "real": "Banana",
+      "predito": "Garrafa",
+      "subclasse": "banana_inteira",
+      "origem": "web",
+      "iou": 0.9789
+    }
+  ]
+}

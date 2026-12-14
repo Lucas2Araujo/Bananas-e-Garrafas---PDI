@@ -1,5 +1,6 @@
 import csv
 import hashlib
+import random
 import time
 import cv2
 import numpy as np
@@ -14,12 +15,24 @@ except ImportError:
     HAS_DDGS = False
 
 try:
-    from rembg import remove as rembg_remove
+    from rembg import new_session as rembg_new_session, remove as rembg_remove
     from PIL import Image
     import io
     HAS_REMBG = True
 except ImportError:
     HAS_REMBG = False
+
+_REMBG_SESSION = None
+
+
+def _get_rembg_session(model_name: str = "isnet-general-use"):
+    """Cria e reutiliza uma única sessão ONNX (isnet-general-use) para evitar recarregar a cada imagem."""
+    global _REMBG_SESSION
+    if not HAS_REMBG:
+        return None
+    if _REMBG_SESSION is None:
+        _REMBG_SESSION = rembg_new_session(model_name)
+    return _REMBG_SESSION
 
 
 VALID_EXTS = {".jpg", ".jpeg", ".png", ".webp"}
@@ -35,6 +48,11 @@ _BOTTLE_FILTER = (
     "-mug -cup -thermos -metal -hand -hands -person -holding "
     "-shutterstock -istock -alamy -depositphotos -dreamstime -gettyimages -pngtree -freepik "
     "-vecteezy -123rf -adobe -stock -watermark"
+)
+
+_SINGLE_CRUSHED_BOTTLE_FILTER = (
+    f"{_BOTTLE_FILTER} "
+    "-pile -heap -many -multiple -several -group -lot -bin -trash -garbage -recycling -stack -collection"
 )
 
 _BLOCKED_DOMAINS = (
@@ -202,6 +220,93 @@ def get_dark_border_ratio(img: np.ndarray, threshold: int = 55, border_px: int =
     return float(np.mean(borders <= threshold))
 
 
+def compose_on_custom_background(
+    img_path: Path,
+    bg_path: Path | None = None,
+    feather_px: int = 2,
+    save_mask: bool = True,
+) -> tuple[bool, Path | None]:
+    """
+    Remove o fundo com rembg e compõe o objeto sobre uma foto real de fundo (ex.: estante/esteira)
+    com suavização leve de borda (feather), evitando o aspecto artificial do preto absoluto.
+    Se save_mask=True, grava '<stem>.rembg_mask.png' ao lado da imagem para o Tinder Rotulador.
+    """
+    if not HAS_REMBG:
+        return False, None
+    try:
+        with open(img_path, "rb") as f:
+            input_bytes = f.read()
+        session = _get_rembg_session("isnet-general-use")
+        output_bytes = rembg_remove(input_bytes, session=session)
+        rgba = np.array(Image.open(io.BytesIO(output_bytes)).convert("RGBA"))
+        h, w = rgba.shape[:2]
+
+        fg_bgr = cv2.cvtColor(rgba[:, :, :3], cv2.COLOR_RGB2BGR).astype(np.float32)
+        alpha_raw = rgba[:, :, 3]
+
+        # Garante que há objeto válido detectado (pelo menos 1% da imagem)
+        fg_mask_bin = (alpha_raw > 127).astype(np.uint8) * 255
+        if np.count_nonzero(fg_mask_bin) < 0.01 * h * w:
+            return False, None
+
+        # Preenche buracos internos causados por transparência/reflexo (comum em garrafas PET)
+        kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (9, 9))
+        closed = cv2.morphologyEx(fg_mask_bin, cv2.MORPH_CLOSE, kernel, iterations=2)
+        contours, _ = cv2.findContours(closed, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+        if contours:
+            filled_holes = np.zeros_like(fg_mask_bin)
+            max_area = max(cv2.contourArea(c) for c in contours)
+            for c in contours:
+                if cv2.contourArea(c) >= 0.1 * max_area:
+                    cv2.drawContours(filled_holes, [c], -1, 255, thickness=cv2.FILLED)
+            alpha_filled = np.maximum(alpha_raw, filled_holes)
+        else:
+            alpha_filled = alpha_raw
+
+        # Suavização leve na borda do canal alfa para fusão natural com o fundo
+        if feather_px > 0:
+            k = max(3, int(feather_px) * 2 + 1)
+            alpha_soft = cv2.GaussianBlur(alpha_filled, (k, k), 0).astype(np.float32) / 255.0
+        else:
+            alpha_soft = alpha_filled.astype(np.float32) / 255.0
+        alpha_3 = alpha_soft[:, :, None]
+
+        # Prepara o fundo: foto real da estante/esteira ou fundo escuro natural
+        bg_bgr = None
+        if bg_path is not None and Path(bg_path).exists():
+            bg_src = cv2.imread(str(bg_path))
+            if bg_src is not None and bg_src.size > 0:
+                bh, bw = bg_src.shape[:2]
+                # Escala proporcional cobrindo totalmente (w, h) e aplica recorte/flip leve para variar textura
+                scale = max(w / bw, h / bh) * 1.15
+                nw, nh = max(w, int(bw * scale)), max(h, int(bh * scale))
+                bg_res = cv2.resize(bg_src, (nw, nh), interpolation=cv2.INTER_AREA if scale < 1 else cv2.INTER_LINEAR)
+                rng = np.random.default_rng(abs(hash(img_path.name)) % (2**32))
+                x0 = int(rng.integers(0, max(1, nw - w + 1)))
+                y0 = int(rng.integers(0, max(1, nh - h + 1)))
+                bg_crop = bg_res[y0 : y0 + h, x0 : x0 + w]
+                if bool(rng.integers(0, 2)):
+                    bg_crop = cv2.flip(bg_crop, 1)
+                bg_bgr = bg_crop.astype(np.float32)
+
+        if bg_bgr is None:
+            # Fallback: fundo escuro neutro (não preto absoluto 0,0,0) com ruído leve de sensor
+            rng = np.random.default_rng(abs(hash(img_path.name)) % (2**32))
+            bg_bgr = np.clip(rng.normal(24.0, 4.0, (h, w, 3)), 8, 45).astype(np.float32)
+
+        comp = np.clip(fg_bgr * alpha_3 + bg_bgr * (1.0 - alpha_3), 0, 255).astype(np.uint8)
+        cv2.imwrite(str(img_path), comp, [cv2.IMWRITE_JPEG_QUALITY, 95])
+
+        mask_path = None
+        if save_mask:
+            mask_path = img_path.with_name(f"{img_path.stem}.rembg_mask.png")
+            cv2.imwrite(str(mask_path), alpha_filled)
+
+        return True, mask_path
+    except Exception:
+        return False, None
+
+
 def enforce_pure_black_background(img_path: Path) -> bool:
     """Remove o fundo usando rembg (se disponível) e compõe sobre preto absoluto (#000000)."""
     if not HAS_REMBG:
@@ -209,7 +314,8 @@ def enforce_pure_black_background(img_path: Path) -> bool:
     try:
         with open(img_path, "rb") as f:
             input_bytes = f.read()
-        output_bytes = rembg_remove(input_bytes)
+        session = _get_rembg_session("isnet-general-use")
+        output_bytes = rembg_remove(input_bytes, session=session)
         rgba = Image.open(io.BytesIO(output_bytes)).convert("RGBA")
         black_bg = Image.new("RGBA", rgba.size, (0, 0, 0, 255))
         composited = Image.alpha_composite(black_bg, rgba).convert("RGB")
@@ -275,8 +381,11 @@ def clean_and_deduplicate_folder(
     min_border_ratio: float = 0.75,
     enforce_black_bg: bool = True,
     max_hamming: int = 3,
+    allow_any_bg: bool = False,
+    custom_bg_path: Path | None = None,
+    progress_cb=None,
 ) -> tuple[int, int, int]:
-    """Remove imagens corrompidas, pequenas, sem fundo escuro ou duplicadas."""
+    """Remove imagens corrompidas, pequenas, fora do padrão ou duplicadas e aplica composição de fundo se configurada."""
     if not folder.exists():
         return 0, 0, 0
 
@@ -288,9 +397,14 @@ def clean_and_deduplicate_folder(
     kept = 0
     staging_dir = folder.parent
 
-    for p in sorted(folder.iterdir()):
-        if not p.is_file() or p.suffix.lower() not in VALID_EXTS:
-            continue
+    arquivos = [
+        p
+        for p in sorted(folder.iterdir())
+        if p.is_file() and p.suffix.lower() in VALID_EXTS and not p.name.endswith(".rembg_mask.png")
+    ]
+    total_arq = len(arquivos)
+
+    for idx_arq, p in enumerate(arquivos, start=1):
         try:
             md5 = compute_md5(p)
             if md5 in existing_md5s:
@@ -304,11 +418,12 @@ def clean_and_deduplicate_folder(
                 removed_quality += 1
                 continue
 
-            ratio = get_dark_border_ratio(img)
-            if ratio < min_border_ratio:
-                p.unlink()
-                removed_quality += 1
-                continue
+            if not allow_any_bg:
+                ratio = get_dark_border_ratio(img)
+                if ratio < min_border_ratio:
+                    p.unlink()
+                    removed_quality += 1
+                    continue
 
             h = compute_dhash(img)
             if any(hamming_distance(h, eh) <= max_hamming for eh in existing_hashes):
@@ -319,7 +434,15 @@ def clean_and_deduplicate_folder(
 
             existing_hashes.append(h)
             existing_md5s.add(md5)
-            if enforce_black_bg:
+            ja_processada = p.with_name(f"{p.stem}.rembg_mask.png").exists()
+            if (custom_bg_path is not None or allow_any_bg) and not ja_processada:
+                if HAS_REMBG:
+                    if progress_cb:
+                        progress_cb(f"[rembg {folder.name}] {idx_arq}/{total_arq} — {p.name}")
+                    compose_on_custom_background(p, bg_path=custom_bg_path, feather_px=2, save_mask=True)
+            elif enforce_black_bg and not ja_processada:
+                if HAS_REMBG and progress_cb:
+                    progress_cb(f"[rembg {folder.name}] {idx_arq}/{total_arq} — {p.name}")
                 enforce_pure_black_background(p)
             kept += 1
         except Exception:
@@ -334,8 +457,22 @@ def clean_and_deduplicate_folder(
 
 
 def generate_catalog(base_dir: Path) -> Path:
-    """Gera dataset/catalog.csv com metadados das imagens válidas para ML."""
+    """Gera dataset/catalog.csv preservando colunas extras (origin, subclass, etc.) já existentes."""
     catalog_path = base_dir / "catalog.csv"
+    antigos: dict[str, dict] = {}
+    extra_cols: list[str] = []
+    if catalog_path.exists():
+        try:
+            with open(catalog_path, newline="", encoding="utf-8") as f:
+                reader = csv.DictReader(f)
+                base_cols = {"filepath", "class", "width", "height", "pure_black_border_ratio"}
+                extra_cols = [c for c in (reader.fieldnames or []) if c not in base_cols]
+                for r in reader:
+                    antigos[r["filepath"]] = r
+        except Exception:
+            antigos, extra_cols = {}, []
+
+    fieldnames = ["filepath", "class", "width", "height", "pure_black_border_ratio"] + extra_cols
     rows = []
     for cls_name in ("organico", "reciclavel"):
         cls_dir = base_dir / cls_name
@@ -349,11 +486,22 @@ def generate_catalog(base_dir: Path) -> Path:
                 continue
             h, w = img.shape[:2]
             ratio = get_dark_border_ratio(img, threshold=15)
-            rows.append([str(p.relative_to(base_dir)), cls_name, w, h, f"{ratio:.3f}"])
+            rel_fp = str(p.relative_to(base_dir))
+            ant = antigos.get(rel_fp, {})
+            row = {
+                "filepath": rel_fp,
+                "class": cls_name,
+                "width": w,
+                "height": h,
+                "pure_black_border_ratio": f"{ratio:.3f}",
+            }
+            for col in extra_cols:
+                row[col] = ant.get(col, "")
+            rows.append(row)
 
     with open(catalog_path, "w", newline="", encoding="utf-8") as f:
-        writer = csv.writer(f)
-        writer.writerow(["filepath", "class", "width", "height", "pure_black_border_ratio"])
+        writer = csv.DictWriter(f, fieldnames=fieldnames)
+        writer.writeheader()
         writer.writerows(rows)
 
     print(f"[*] Catálogo salvo em {catalog_path} ({len(rows)} registros).")
@@ -365,8 +513,10 @@ def download_batch(
     custom_query: str = "",
     samples_per_query: int = 15,
     progress_cb=None,
+    allow_any_bg: bool = False,
+    custom_bg_path: Path | None = None,
 ) -> tuple[int, int]:
-    """Baixa um lote de imagens para dataset_staging/ com deduplicação e filtro de fundo escuro."""
+    """Baixa um lote de imagens para dataset_staging/ com deduplicação e filtro/composição de fundo."""
     base_dir = Path("dataset")
     staging_dir = Path("dataset_staging")
     org_staging = staging_dir / "organico"
@@ -379,17 +529,33 @@ def download_batch(
         progress_cb("Indexando hashes existentes...")
     existing_hashes, existing_md5s = load_existing_hashes(base_dir, staging_dir)
 
+    bg_suffix = "" if allow_any_bg else " on black background"
+
+    queries_bananas_maduras = (
+        [f"{custom_query.strip()} {_NO_PEOPLE_NO_WM}"]
+        if custom_query.strip()
+        else [
+            f"single overripe brown spotted banana{bg_suffix} {_NO_PEOPLE_NO_WM}",
+            f"single rotten black brown banana{bg_suffix} {_NO_PEOPLE_NO_WM}",
+            f"single dark bruised old banana{bg_suffix} {_NO_PEOPLE_NO_WM}",
+            f"single spoiled brown banana peel{bg_suffix} {_NO_PEOPLE_NO_WM}",
+            f"single dark spotted banana peel{bg_suffix} {_NO_PEOPLE_NO_WM}",
+            f"banana muito madura casca preta manchada {_NO_PEOPLE_NO_WM}",
+            f"banana podre escura isolada {_NO_PEOPLE_NO_WM}",
+        ]
+    )
+
     queries_cascas = (
         [f"{custom_query.strip()} {_NO_PEOPLE_NO_WM}"]
         if custom_query.strip()
         else [
-            f"single yellow banana peel on black background {_NO_PEOPLE_NO_WM}",
-            f"single green banana peel on black background {_NO_PEOPLE_NO_WM}",
-            f"single spotted overripe banana peel on black background {_NO_PEOPLE_NO_WM}",
-            f"single rotten brown banana peel on black background {_NO_PEOPLE_NO_WM}",
-            f"empty banana peel isolated black background {_NO_PEOPLE_NO_WM}",
-            f"single discarded banana skin dark background {_NO_PEOPLE_NO_WM}",
-            f"casca de banana fundo preto {_NO_PEOPLE_NO_WM}",
+            f"single yellow banana peel{bg_suffix} {_NO_PEOPLE_NO_WM}",
+            f"single green banana peel{bg_suffix} {_NO_PEOPLE_NO_WM}",
+            f"single spotted overripe banana peel{bg_suffix} {_NO_PEOPLE_NO_WM}",
+            f"single rotten brown banana peel{bg_suffix} {_NO_PEOPLE_NO_WM}",
+            f"empty banana peel isolated{bg_suffix} {_NO_PEOPLE_NO_WM}",
+            f"single discarded banana skin{bg_suffix} {_NO_PEOPLE_NO_WM}",
+            f"casca de banana{' fundo preto' if not allow_any_bg else ''} {_NO_PEOPLE_NO_WM}",
         ]
     )
 
@@ -397,16 +563,16 @@ def download_batch(
         [f"{custom_query.strip()} {_NO_PEOPLE_NO_WM}"]
         if custom_query.strip()
         else [
-            f"single ripe yellow banana on black background {_NO_PEOPLE_NO_WM}",
-            f"single green unripe banana on black background {_NO_PEOPLE_NO_WM}",
-            f"single spotted overripe banana on black background {_NO_PEOPLE_NO_WM}",
-            f"single rotten brown black banana on black background {_NO_PEOPLE_NO_WM}",
-            f"single bruised old banana isolated dark background {_NO_PEOPLE_NO_WM}",
-            f"single yellow banana peel on black background {_NO_PEOPLE_NO_WM}",
-            f"single spotted banana peel on black background {_NO_PEOPLE_NO_WM}",
-            f"single rotten brown banana peel on black background {_NO_PEOPLE_NO_WM}",
-            f"single green banana peel dark background {_NO_PEOPLE_NO_WM}",
-            f"banana inteira fundo preto {_NO_PEOPLE_NO_WM}",
+            f"single ripe yellow banana{bg_suffix} {_NO_PEOPLE_NO_WM}",
+            f"single green unripe banana{bg_suffix} {_NO_PEOPLE_NO_WM}",
+            f"single spotted overripe banana{bg_suffix} {_NO_PEOPLE_NO_WM}",
+            f"single rotten brown black banana{bg_suffix} {_NO_PEOPLE_NO_WM}",
+            f"single bruised old banana isolated{bg_suffix} {_NO_PEOPLE_NO_WM}",
+            f"single yellow banana peel{bg_suffix} {_NO_PEOPLE_NO_WM}",
+            f"single spotted banana peel{bg_suffix} {_NO_PEOPLE_NO_WM}",
+            f"single rotten brown banana peel{bg_suffix} {_NO_PEOPLE_NO_WM}",
+            f"single green banana peel{bg_suffix} {_NO_PEOPLE_NO_WM}",
+            f"banana inteira{' fundo preto' if not allow_any_bg else ''} {_NO_PEOPLE_NO_WM}",
         ]
     )
 
@@ -414,18 +580,48 @@ def download_batch(
         [f"{custom_query.strip()} {_BOTTLE_FILTER}"]
         if custom_query.strip()
         else [
-            f"single clear disposable plastic pet water bottle on black background {_BOTTLE_FILTER}",
-            f"single empty crushed plastic pet bottle on black background {_BOTTLE_FILTER}",
-            f"single green disposable plastic pet soda bottle on black background {_BOTTLE_FILTER}",
-            f"single blue disposable plastic pet water bottle on black background {_BOTTLE_FILTER}",
-            f"single plastic pet bottle lying down black background {_BOTTLE_FILTER}",
-            f"single empty plastic water bottle without label black background {_BOTTLE_FILTER}",
-            f"single disposable plastic soda bottle without cap black background {_BOTTLE_FILTER}",
-            f"single translucent plastic bottle isolated dark background {_BOTTLE_FILTER}",
-            f"single squeezed disposable water bottle black background {_BOTTLE_FILTER}",
-            f"garrafa pet descartavel vazia fundo preto {_BOTTLE_FILTER}",
+            f"single clear disposable plastic pet water bottle{bg_suffix} {_BOTTLE_FILTER}",
+            f"single empty crushed plastic pet bottle{bg_suffix} {_BOTTLE_FILTER}",
+            f"single green disposable plastic pet soda bottle{bg_suffix} {_BOTTLE_FILTER}",
+            f"single blue disposable plastic pet water bottle{bg_suffix} {_BOTTLE_FILTER}",
+            f"single plastic pet bottle lying down{bg_suffix} {_BOTTLE_FILTER}",
+            f"single empty plastic water bottle without label{bg_suffix} {_BOTTLE_FILTER}",
+            f"single disposable plastic soda bottle without cap{bg_suffix} {_BOTTLE_FILTER}",
+            f"single translucent plastic bottle isolated{bg_suffix} {_BOTTLE_FILTER}",
+            f"single squeezed disposable water bottle{bg_suffix} {_BOTTLE_FILTER}",
+            f"garrafa pet descartavel vazia{' fundo preto' if not allow_any_bg else ''} {_BOTTLE_FILTER}",
         ]
     )
+
+    queries_garrafas_amassadas = (
+        [f"{custom_query.strip()} {_SINGLE_CRUSHED_BOTTLE_FILTER}"]
+        if custom_query.strip()
+        else [
+            f"single crushed plastic water bottle isolated{bg_suffix} {_SINGLE_CRUSHED_BOTTLE_FILTER}",
+            f"one crumpled empty plastic pet bottle{bg_suffix} {_SINGLE_CRUSHED_BOTTLE_FILTER}",
+            f"single flattened plastic soda bottle{bg_suffix} {_SINGLE_CRUSHED_BOTTLE_FILTER}",
+            f"single squeezed clear plastic water bottle{bg_suffix} {_SINGLE_CRUSHED_BOTTLE_FILTER}",
+            f"single dented empty plastic pet bottle{bg_suffix} {_SINGLE_CRUSHED_BOTTLE_FILTER}",
+            f"single twisted crushed plastic bottle{bg_suffix} {_SINGLE_CRUSHED_BOTTLE_FILTER}",
+            f"uma garrafa pet amassada isolada{' fundo preto' if not allow_any_bg else ''} {_SINGLE_CRUSHED_BOTTLE_FILTER}",
+            f"garrafa plastica agua amassada vazia{' fundo preto' if not allow_any_bg else ''} {_SINGLE_CRUSHED_BOTTLE_FILTER}",
+        ]
+    )
+
+    if not custom_query.strip():
+        # Categorias gerais misturam aleatoriamente todas as subclasses para balancear o dataset
+        queries_organico = (
+            queries_organico[:4]
+            + random.sample(queries_cascas, k=min(3, len(queries_cascas)))
+            + random.sample(queries_bananas_maduras, k=min(3, len(queries_bananas_maduras)))
+        )
+        random.shuffle(queries_organico)
+
+        queries_reciclavel = (
+            queries_reciclavel[:6]
+            + random.sample(queries_garrafas_amassadas, k=min(4, len(queries_garrafas_amassadas)))
+        )
+        random.shuffle(queries_reciclavel)
 
     run_seed = int(time.time()) % 100000
 
@@ -450,6 +646,9 @@ def download_batch(
                     progress_cb(f"[Wikimedia] {label} ({idx+1}/4)...")
                 _crawl_wikimedia(q, dest_dir, max(5, samples_per_query // 2), prefix)
 
+    if target == "bananas_maduras":
+        _run_queries(queries_bananas_maduras, org_staging, "Bananas Maduras/Escuras")
+
     if target == "cascas":
         _run_queries(queries_cascas, org_staging, "Cascas de Banana")
 
@@ -459,15 +658,37 @@ def download_batch(
     if target in ("ambas", "reciclavel"):
         _run_queries(queries_reciclavel, rec_staging, "Garrafas PET")
 
+    if target == "garrafas_amassadas":
+        _run_queries(queries_garrafas_amassadas, rec_staging, "Garrafas Amassadas (PET)")
+
     if progress_cb:
-        progress_cb("Filtrando fundo escuro e removendo duplicatas...")
+        if custom_bg_path is not None:
+            progress_cb("Removendo fundo (rembg) e compondo sobre a foto de fundo...")
+        elif allow_any_bg:
+            progress_cb("Removendo fundo (rembg) e deduplicando...")
+        else:
+            progress_cb("Filtrando fundo escuro e removendo duplicatas...")
 
     org_kept = 0
     rec_kept = 0
-    if target in ("ambas", "organico", "cascas"):
-        org_kept, _, _ = clean_and_deduplicate_folder(org_staging, existing_hashes, existing_md5s)
-    if target in ("ambas", "reciclavel"):
-        rec_kept, _, _ = clean_and_deduplicate_folder(rec_staging, existing_hashes, existing_md5s)
+    if target in ("ambas", "organico", "cascas", "bananas_maduras"):
+        org_kept, _, _ = clean_and_deduplicate_folder(
+            org_staging,
+            existing_hashes,
+            existing_md5s,
+            allow_any_bg=allow_any_bg,
+            custom_bg_path=custom_bg_path,
+            progress_cb=progress_cb,
+        )
+    if target in ("ambas", "reciclavel", "garrafas_amassadas"):
+        rec_kept, _, _ = clean_and_deduplicate_folder(
+            rec_staging,
+            existing_hashes,
+            existing_md5s,
+            allow_any_bg=allow_any_bg,
+            custom_bg_path=custom_bg_path,
+            progress_cb=progress_cb,
+        )
 
     return org_kept, rec_kept
 

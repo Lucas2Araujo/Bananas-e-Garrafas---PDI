@@ -3,12 +3,10 @@ import numpy as np
 
 
 def processar_imagem(caminho):
-    """Lê a imagem e gera todas as variações RGB, HSV e histogramas detalhados."""
     return processar_matriz_bgr(cv2.imread(caminho))
 
 
 def processar_matriz_bgr(img_bgr):
-    """Gera variacoes RGB, HSV e histogramas a partir de uma matriz BGR."""
     if img_bgr is None or img_bgr.size == 0:
         return None
 
@@ -42,7 +40,6 @@ def processar_matriz_bgr(img_bgr):
 
 
 def gerar_histograma_rgb(img_rgb):
-    """Gera histograma RGB detalhado (800x480) com área preenchida, médias e estatísticas."""
     largura, altura = 800, 480
     margem_esq, margem_dir = 65, 25
     margem_sup, margem_inf = 85, 45

@@ -1,0 +1,335 @@
+{
+  "n_imagens": 474,
+  "n_garrafas": 293,
+  "n_bananas": 181,
+  "n_support_vectors_total": 208,
+  "svm_f1_global": 94.59,
+  "por_subclasse": {
+    "banana_inteira": {
+      "n": 60,
+      "erros": 4,
+      "acc": 93.3,
+      "n_support_vectors": 21
+    },
+    "banana_madura": {
+      "n": 10,
+      "erros": 2,
+      "acc": 80.0,
+      "n_support_vectors": 4
+    },
+    "casca_banana": {
+      "n": 111,
+      "erros": 10,
+      "acc": 91.0,
+      "n_support_vectors": 54
+    },
+    "garrafa_amassada": {
+      "n": 59,
+      "erros": 3,
+      "acc": 94.9,
+      "n_support_vectors": 29
+    },
+    "garrafa_inteira": {
+      "n": 234,
+      "erros": 5,
+      "acc": 97.9,
+      "n_support_vectors": 100
+    }
+  },
+  "por_origem": {
+    "propria": {
+      "n": 106,
+      "erros": 5,
+      "acc": 95.3
+    },
+    "web": {
+      "n": 368,
+      "erros": 19,
+      "acc": 94.8
+    }
+  },
+  "learning_curve": {
+    "train_sizes": [
+      75,
+      136,
+      197,
+      257,
+      318,
+      379
+    ],
+    "svm_val_f1": [
+      90.13,
+      91.4,
+      93.39,
+      93.67,
+      94.12,
+      94.57
+    ],
+    "rf_val_f1": [
+      86.83,
+      89.46,
+      91.0,
+      90.76,
+      92.31,
+      93.07
+    ]
+  },
+  "regras_1d_top6": [
+    {
+      "feature": "Solidez",
+      "mediana_garrafa": 0.8439,
+      "mediana_banana": 0.606,
+      "limiar_1d": 0.7503,
+      "acc_1d_pct": 82.1,
+      "regra": "≤ 0.750 → Banana"
+    },
+    {
+      "feature": "LBP_7",
+      "mediana_garrafa": 0.0893,
+      "mediana_banana": 0.0708,
+      "limiar_1d": 0.078,
+      "acc_1d_pct": 78.5,
+      "regra": "≤ 0.078 → Banana"
+    },
+    {
+      "feature": "Hu_3",
+      "mediana_garrafa": 10.3086,
+      "mediana_banana": 9.0768,
+      "limiar_1d": 9.6383,
+      "acc_1d_pct": 82.5,
+      "regra": "≤ 9.638 → Banana"
+    },
+    {
+      "feature": "Gabor_f010_45_std",
+      "mediana_garrafa": 2.219,
+      "mediana_banana": 3.2944,
+      "limiar_1d": 3.0719,
+      "acc_1d_pct": 70.7,
+      "regra": "> 3.072 → Banana"
+    },
+    {
+      "feature": "Gabor_f010_135_std",
+      "mediana_garrafa": 2.1694,
+      "mediana_banana": 2.859,
+      "limiar_1d": 3.931,
+      "acc_1d_pct": 67.7,
+      "regra": "> 3.931 → Banana"
+    },
+    {
+      "feature": "Gabor_f010_0_mean",
+      "mediana_garrafa": 3.3382,
+      "mediana_banana": 2.3493,
+      "limiar_1d": 1.6069,
+      "acc_1d_pct": 70.0,
+      "regra": "≤ 1.607 → Banana"
+    }
+  ],
+  "top12_desafiadoras": [
+    {
+      "filepath": "organico/20261209_081948.jpg",
+      "real": "Banana",
+      "predito": "Garrafa",
+      "errou": true,
+      "subclasse": "banana_inteira",
+      "origem": "propria",
+      "margem_abs": 0.0135,
+      "iou": 0.9647
+    },
+    {
+      "filepath": "organico/000327.jpg",
+      "real": "Banana",
+      "predito": "Garrafa",
+      "errou": true,
+      "subclasse": "banana_inteira",
+      "origem": "web",
+      "margem_abs": 0.0226,
+      "iou": 0.966
+    },
+    {
+      "filepath": "organico/20261209_091957.jpg",
+      "real": "Banana",
+      "predito": "Garrafa",
+      "errou": true,
+      "subclasse": "casca_banana",
+      "origem": "propria",
+      "margem_abs": 0.0245,
+      "iou": 0.9462
+    },
+    {
+      "filepath": "organico/002137.jpg",
+      "real": "Banana",
+      "predito": "Garrafa",
+      "errou": true,
+      "subclasse": "casca_banana",
+      "origem": "web",
+      "margem_abs": 0.0372,
+      "iou": 0.7588
+    },
+    {
+      "filepath": "organico/002034.jpg",
+      "real": "Banana",
+      "predito": "Garrafa",
+      "errou": true,
+      "subclasse": "banana_inteira",
+      "origem": "web",
+      "margem_abs": 0.1188,
+      "iou": 0.9443
+    },
+    {
+      "filepath": "organico/002121.jpg",
+      "real": "Banana",
+      "predito": "Garrafa",
+      "errou": true,
+      "subclasse": "casca_banana",
+      "origem": "web",
+      "margem_abs": 0.1692,
+      "iou": 0.2445
+    },
+    {
+      "filepath": "organico/001228.jpg",
+      "real": "Banana",
+      "predito": "Garrafa",
+      "errou": true,
+      "subclasse": "casca_banana",
+      "origem": "web",
+      "margem_abs": 0.1775,
+      "iou": 0.4554
+    },
+    {
+      "filepath": "organico/002134.jpg",
+      "real": "Banana",
+      "predito": "Garrafa",
+      "errou": true,
+      "subclasse": "casca_banana",
+      "origem": "web",
+      "margem_abs": 0.1872,
+      "iou": 0.8153
+    },
+    {
+      "filepath": "reciclavel/002190.jpg",
+      "real": "Garrafa",
+      "predito": "Banana",
+      "errou": true,
+      "subclasse": "garrafa_inteira",
+      "origem": "web",
+      "margem_abs": 0.1974,
+      "iou": 0.586
+    },
+    {
+      "filepath": "reciclavel/002020.jpg",
+      "real": "Garrafa",
+      "predito": "Banana",
+      "errou": true,
+      "subclasse": "garrafa_amassada",
+      "origem": "web",
+      "margem_abs": 0.2009,
+      "iou": 0.9046
+    },
+    {
+      "filepath": "reciclavel/002014.jpg",
+      "real": "Garrafa",
+      "predito": "Banana",
+      "errou": true,
+      "subclasse": "garrafa_inteira",
+      "origem": "web",
+      "margem_abs": 0.2464,
+      "iou": 0.4056
+    },
+    {
+      "filepath": "organico/002032.jpg",
+      "real": "Banana",
+      "predito": "Garrafa",
+      "errou": true,
+      "subclasse": "casca_banana",
+      "origem": "web",
+      "margem_abs": 0.2789,
+      "iou": 0.9461
+    }
+  ],
+  "top12_mais_ajudam_sv": [
+    {
+      "filepath": "reciclavel/000302.jpg",
+      "subclasse": "garrafa_inteira",
+      "origem": "web",
+      "margem_abs": 1.0,
+      "iou": 0.7527
+    },
+    {
+      "filepath": "reciclavel/000623.jpg",
+      "subclasse": "garrafa_inteira",
+      "origem": "web",
+      "margem_abs": 1.0,
+      "iou": 0.9789
+    },
+    {
+      "filepath": "reciclavel/002001.jpg",
+      "subclasse": "garrafa_inteira",
+      "origem": "web",
+      "margem_abs": 1.0,
+      "iou": 0.9603
+    },
+    {
+      "filepath": "reciclavel/002013.jpg",
+      "subclasse": "garrafa_inteira",
+      "origem": "web",
+      "margem_abs": 1.0,
+      "iou": 0.2648
+    },
+    {
+      "filepath": "reciclavel/20261209_083304.jpg",
+      "subclasse": "garrafa_inteira",
+      "origem": "propria",
+      "margem_abs": 1.0,
+      "iou": 0.3821
+    },
+    {
+      "filepath": "reciclavel/20261209_083406.jpg",
+      "subclasse": "garrafa_inteira",
+      "origem": "propria",
+      "margem_abs": 1.0,
+      "iou": 0.9269
+    },
+    {
+      "filepath": "reciclavel/20261209_084219.jpg",
+      "subclasse": "garrafa_inteira",
+      "origem": "propria",
+      "margem_abs": 1.0,
+      "iou": 0.3188
+    },
+    {
+      "filepath": "reciclavel/20261209_084256.jpg",
+      "subclasse": "garrafa_inteira",
+      "origem": "propria",
+      "margem_abs": 1.0,
+      "iou": 0.5328
+    },
+    {
+      "filepath": "reciclavel/20261209_090619.jpg",
+      "subclasse": "garrafa_inteira",
+      "origem": "propria",
+      "margem_abs": 1.0,
+      "iou": 0.4319
+    },
+    {
+      "filepath": "reciclavel/20261209_091303.jpg",
+      "subclasse": "garrafa_inteira",
+      "origem": "propria",
+      "margem_abs": 1.0,
+      "iou": 0.6436
+    },
+    {
+      "filepath": "organico/000903.jpg",
+      "subclasse": "banana_inteira",
+      "origem": "web",
+      "margem_abs": 1.0,
+      "iou": 0.7144
+    },
+    {
+      "filepath": "organico/002035.jpg",
+      "subclasse": "casca_banana",
+      "origem": "web",
+      "margem_abs": 1.0,
+      "iou": 0.885
+    }
+  ]
+}

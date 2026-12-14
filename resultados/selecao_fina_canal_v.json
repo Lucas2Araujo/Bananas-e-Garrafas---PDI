@@ -1,0 +1,699 @@
+{
+  "n_imagens": 490,
+  "tempo_s": 369.9,
+  "duelo_hu_vs_formainv": [
+    {
+      "nome": "Hu puro (7d)",
+      "dims": 7,
+      "svm": {
+        "acc_mean": 85.51,
+        "acc_std": 2.69,
+        "f1_mean": 84.69,
+        "f1_std": 2.95,
+        "erros": 71,
+        "cm": [
+          [
+            265,
+            35
+          ],
+          [
+            36,
+            154
+          ]
+        ]
+      },
+      "rf": {
+        "acc_mean": 85.51,
+        "acc_std": 1.76,
+        "f1_mean": 84.7,
+        "f1_std": 1.85,
+        "erros": 71,
+        "cm": [
+          [
+            265,
+            35
+          ],
+          [
+            36,
+            154
+          ]
+        ]
+      }
+    },
+    {
+      "nome": "Hu_Inv = Hu + 4 Geom (11d)",
+      "dims": 11,
+      "svm": {
+        "acc_mean": 87.35,
+        "acc_std": 2.0,
+        "f1_mean": 86.67,
+        "f1_std": 2.24,
+        "erros": 62,
+        "cm": [
+          [
+            268,
+            32
+          ],
+          [
+            30,
+            160
+          ]
+        ]
+      },
+      "rf": {
+        "acc_mean": 85.31,
+        "acc_std": 3.45,
+        "f1_mean": 84.57,
+        "f1_std": 3.64,
+        "erros": 72,
+        "cm": [
+          [
+            262,
+            38
+          ],
+          [
+            34,
+            156
+          ]
+        ]
+      }
+    },
+    {
+      "nome": "Hu_1..4 + 4 Geom (8d)",
+      "dims": 8,
+      "svm": {
+        "acc_mean": 90.41,
+        "acc_std": 0.82,
+        "f1_mean": 89.91,
+        "f1_std": 0.8,
+        "erros": 47,
+        "cm": [
+          [
+            276,
+            24
+          ],
+          [
+            23,
+            167
+          ]
+        ]
+      },
+      "rf": {
+        "acc_mean": 84.9,
+        "acc_std": 4.35,
+        "f1_mean": 84.31,
+        "f1_std": 4.54,
+        "erros": 74,
+        "cm": [
+          [
+            255,
+            45
+          ],
+          [
+            29,
+            161
+          ]
+        ]
+      }
+    },
+    {
+      "nome": "FormaInv = ChainDiff + 3 Geom (11d)",
+      "dims": 11,
+      "svm": {
+        "acc_mean": 88.98,
+        "acc_std": 3.12,
+        "f1_mean": 88.43,
+        "f1_std": 3.22,
+        "erros": 54,
+        "cm": [
+          [
+            272,
+            28
+          ],
+          [
+            26,
+            164
+          ]
+        ]
+      },
+      "rf": {
+        "acc_mean": 87.14,
+        "acc_std": 3.39,
+        "f1_mean": 86.27,
+        "f1_std": 3.62,
+        "erros": 63,
+        "cm": [
+          [
+            274,
+            26
+          ],
+          [
+            37,
+            153
+          ]
+        ]
+      }
+    },
+    {
+      "nome": "Hu + Haralick + Gabor (27d)",
+      "dims": 27,
+      "svm": {
+        "acc_mean": 95.1,
+        "acc_std": 1.98,
+        "f1_mean": 94.83,
+        "f1_std": 2.12,
+        "erros": 24,
+        "cm": [
+          [
+            288,
+            12
+          ],
+          [
+            12,
+            178
+          ]
+        ]
+      },
+      "rf": {
+        "acc_mean": 89.18,
+        "acc_std": 2.2,
+        "f1_mean": 88.59,
+        "f1_std": 2.28,
+        "erros": 53,
+        "cm": [
+          [
+            274,
+            26
+          ],
+          [
+            27,
+            163
+          ]
+        ]
+      }
+    },
+    {
+      "nome": "Hu_Inv + Haralick + Gabor (31d)",
+      "dims": 31,
+      "svm": {
+        "acc_mean": 94.69,
+        "acc_std": 1.5,
+        "f1_mean": 94.38,
+        "f1_std": 1.61,
+        "erros": 26,
+        "cm": [
+          [
+            289,
+            11
+          ],
+          [
+            15,
+            175
+          ]
+        ]
+      },
+      "rf": {
+        "acc_mean": 90.0,
+        "acc_std": 2.08,
+        "f1_mean": 89.45,
+        "f1_std": 2.24,
+        "erros": 49,
+        "cm": [
+          [
+            275,
+            25
+          ],
+          [
+            24,
+            166
+          ]
+        ]
+      }
+    },
+    {
+      "nome": "Hu_1..4_Inv + Haralick + Gabor (28d)",
+      "dims": 28,
+      "svm": {
+        "acc_mean": 95.1,
+        "acc_std": 1.5,
+        "f1_mean": 94.83,
+        "f1_std": 1.57,
+        "erros": 24,
+        "cm": [
+          [
+            289,
+            11
+          ],
+          [
+            13,
+            177
+          ]
+        ]
+      },
+      "rf": {
+        "acc_mean": 90.41,
+        "acc_std": 2.93,
+        "f1_mean": 89.9,
+        "f1_std": 3.13,
+        "erros": 47,
+        "cm": [
+          [
+            276,
+            24
+          ],
+          [
+            23,
+            167
+          ]
+        ]
+      }
+    },
+    {
+      "nome": "FormaInv + Haralick + Gabor (31d)",
+      "dims": 31,
+      "svm": {
+        "acc_mean": 95.71,
+        "acc_std": 1.76,
+        "f1_mean": 95.45,
+        "f1_std": 1.86,
+        "erros": 21,
+        "cm": [
+          [
+            293,
+            7
+          ],
+          [
+            14,
+            176
+          ]
+        ]
+      },
+      "rf": {
+        "acc_mean": 92.24,
+        "acc_std": 2.38,
+        "f1_mean": 91.85,
+        "f1_std": 2.5,
+        "erros": 38,
+        "cm": [
+          [
+            280,
+            20
+          ],
+          [
+            18,
+            172
+          ]
+        ]
+      }
+    }
+  ],
+  "pares_colineares_removidos": [
+    [
+      "ChainDiff_0",
+      "ChainDiff_1",
+      0.92
+    ],
+    [
+      "ChainDiff_0",
+      "ChainDiff_7",
+      0.994
+    ],
+    [
+      "Fourier_2",
+      "Fourier_3",
+      0.921
+    ],
+    [
+      "Fourier_7",
+      "Fourier_12",
+      0.926
+    ]
+  ],
+  "top15_permutation_importance": [
+    {
+      "rank": 1,
+      "feature": "LBP_7",
+      "imp": 0.01591
+    },
+    {
+      "rank": 2,
+      "feature": "Solidez",
+      "imp": 0.01332
+    },
+    {
+      "rank": 3,
+      "feature": "Gabor_f010_135_std",
+      "imp": 0.01264
+    },
+    {
+      "rank": 4,
+      "feature": "ChainDiff_6",
+      "imp": 0.01183
+    },
+    {
+      "rank": 5,
+      "feature": "Hu_3",
+      "imp": 0.00915
+    },
+    {
+      "rank": 6,
+      "feature": "Hu_6",
+      "imp": 0.00838
+    },
+    {
+      "rank": 7,
+      "feature": "Fourier_5",
+      "imp": 0.00704
+    },
+    {
+      "rank": 8,
+      "feature": "Gabor_f025_45_std",
+      "imp": 0.00645
+    },
+    {
+      "rank": 9,
+      "feature": "ChainDiff_2",
+      "imp": 0.00634
+    },
+    {
+      "rank": 10,
+      "feature": "Gabor_f010_45_std",
+      "imp": 0.00617
+    },
+    {
+      "rank": 11,
+      "feature": "Har_Energia",
+      "imp": 0.00535
+    },
+    {
+      "rank": 12,
+      "feature": "Gabor_f010_0_mean",
+      "imp": 0.00497
+    },
+    {
+      "rank": 13,
+      "feature": "Gabor_f025_135_std",
+      "imp": 0.00438
+    },
+    {
+      "rank": 14,
+      "feature": "Hu_2",
+      "imp": 0.00413
+    },
+    {
+      "rank": 15,
+      "feature": "LBP_0",
+      "imp": 0.00402
+    }
+  ],
+  "avaliacao_topk": [
+    {
+      "k": 10,
+      "svm": {
+        "acc_mean": 90.2,
+        "acc_std": 2.1,
+        "f1_mean": 89.76,
+        "f1_std": 2.16,
+        "erros": 48,
+        "cm": [
+          [
+            271,
+            29
+          ],
+          [
+            19,
+            171
+          ]
+        ]
+      },
+      "rf": {
+        "acc_mean": 90.2,
+        "acc_std": 2.47,
+        "f1_mean": 89.69,
+        "f1_std": 2.66,
+        "erros": 48,
+        "cm": [
+          [
+            274,
+            26
+          ],
+          [
+            22,
+            168
+          ]
+        ]
+      }
+    },
+    {
+      "k": 15,
+      "svm": {
+        "acc_mean": 95.1,
+        "acc_std": 2.08,
+        "f1_mean": 94.79,
+        "f1_std": 2.22,
+        "erros": 24,
+        "cm": [
+          [
+            293,
+            7
+          ],
+          [
+            17,
+            173
+          ]
+        ]
+      },
+      "rf": {
+        "acc_mean": 90.41,
+        "acc_std": 2.38,
+        "f1_mean": 89.95,
+        "f1_std": 2.57,
+        "erros": 47,
+        "cm": [
+          [
+            272,
+            28
+          ],
+          [
+            19,
+            171
+          ]
+        ]
+      }
+    },
+    {
+      "k": 20,
+      "svm": {
+        "acc_mean": 95.1,
+        "acc_std": 2.27,
+        "f1_mean": 94.84,
+        "f1_std": 2.38,
+        "erros": 24,
+        "cm": [
+          [
+            288,
+            12
+          ],
+          [
+            12,
+            178
+          ]
+        ]
+      },
+      "rf": {
+        "acc_mean": 91.43,
+        "acc_std": 2.38,
+        "f1_mean": 90.98,
+        "f1_std": 2.49,
+        "erros": 42,
+        "cm": [
+          [
+            278,
+            22
+          ],
+          [
+            20,
+            170
+          ]
+        ]
+      }
+    },
+    {
+      "k": 25,
+      "svm": {
+        "acc_mean": 95.51,
+        "acc_std": 1.89,
+        "f1_mean": 95.28,
+        "f1_std": 1.96,
+        "erros": 22,
+        "cm": [
+          [
+            289,
+            11
+          ],
+          [
+            11,
+            179
+          ]
+        ]
+      },
+      "rf": {
+        "acc_mean": 91.84,
+        "acc_std": 2.24,
+        "f1_mean": 91.45,
+        "f1_std": 2.33,
+        "erros": 40,
+        "cm": [
+          [
+            277,
+            23
+          ],
+          [
+            17,
+            173
+          ]
+        ]
+      }
+    },
+    {
+      "k": 30,
+      "svm": {
+        "acc_mean": 95.92,
+        "acc_std": 1.12,
+        "f1_mean": 95.67,
+        "f1_std": 1.18,
+        "erros": 20,
+        "cm": [
+          [
+            293,
+            7
+          ],
+          [
+            13,
+            177
+          ]
+        ]
+      },
+      "rf": {
+        "acc_mean": 92.04,
+        "acc_std": 2.36,
+        "f1_mean": 91.64,
+        "f1_std": 2.44,
+        "erros": 39,
+        "cm": [
+          [
+            279,
+            21
+          ],
+          [
+            18,
+            172
+          ]
+        ]
+      }
+    },
+    {
+      "k": 57,
+      "svm": {
+        "acc_mean": 94.69,
+        "acc_std": 1.63,
+        "f1_mean": 94.37,
+        "f1_std": 1.71,
+        "erros": 26,
+        "cm": [
+          [
+            291,
+            9
+          ],
+          [
+            17,
+            173
+          ]
+        ]
+      },
+      "rf": {
+        "acc_mean": 90.41,
+        "acc_std": 1.38,
+        "f1_mean": 89.99,
+        "f1_std": 1.41,
+        "erros": 47,
+        "cm": [
+          [
+            271,
+            29
+          ],
+          [
+            18,
+            172
+          ]
+        ]
+      }
+    }
+  ],
+  "melhor_svm": {
+    "candidato": "Top-25 Selecionadas (25d)",
+    "modelo": "SVM",
+    "params": {
+      "C": 1.0,
+      "gamma": 0.05
+    },
+    "tem_hog": false,
+    "acc_mean": 95.92,
+    "acc_std": 2.14,
+    "f1_mean": 95.71,
+    "f1_std": 2.22,
+    "erros": 20,
+    "cm": [
+      [
+        291,
+        9
+      ],
+      [
+        11,
+        179
+      ]
+    ]
+  },
+  "melhor_rf": {
+    "candidato": "FormaInv+Haralick+Gabor + HOG_PCA16 (47d)",
+    "modelo": "RF",
+    "params": {
+      "max_depth": 8,
+      "min_samples_leaf": 1
+    },
+    "tem_hog": true,
+    "acc_mean": 96.12,
+    "acc_std": 2.08,
+    "f1_mean": 95.88,
+    "f1_std": 2.22,
+    "erros": 19,
+    "cm": [
+      [
+        294,
+        6
+      ],
+      [
+        13,
+        177
+      ]
+    ]
+  },
+  "reteste_subclasses_4_para_2": {
+    "acc_mean": 94.29,
+    "acc_std": 1.04,
+    "f1_mean": 93.9,
+    "f1_std": 1.07,
+    "erros": 28,
+    "cm": [
+      [
+        293,
+        7
+      ],
+      [
+        21,
+        169
+      ]
+    ]
+  },
+  "modelo_promovido": false
+}

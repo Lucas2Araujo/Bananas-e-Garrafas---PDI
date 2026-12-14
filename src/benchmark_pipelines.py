@@ -175,6 +175,9 @@ def executar_bateria(
     extras: list[str],
     saida_dir: Path,
     exportar_features: bool = False,
+    n_aug: int = 0,
+    k_subclusters: int = 0,
+    usar_subclasses_csv: bool = False,
 ):
     saida_dir.mkdir(parents=True, exist_ok=True)
     roi_cache: dict = {}
@@ -191,12 +194,13 @@ def executar_bateria(
         cfg = dict(spec["cfg"])
         extratores = tuple(list(spec["extratores"]) + [e for e in extras if e not in spec["extratores"]])
 
-        print(f"\n▶ Extraindo {nome_preset} | extratores={extratores} ...")
+        print(f"\n▶ Extraindo {nome_preset} | extratores={extratores} | n_aug={n_aug} ...")
         dados = extrair_dataset_pipeline(
             cfg_pipeline=cfg,
             extratores=extratores,
             incluir_grabcut=incluir_grabcut,
             roi_cache=roi_cache,
+            n_aug=n_aug,
         )
         if "erro" in dados:
             raise RuntimeError(dados["erro"])
@@ -206,6 +210,14 @@ def executar_bateria(
         tempo_ms = float(np.mean(dados["tempos_ms"]))
         y_arr = dados["y"]
         n_splits = min(5, int(np.bincount(y_arr).min()))
+
+        subclasses_arr = None
+        if usar_subclasses_csv:
+            subs = [m.get("subclasse", "") for m in dados["metadados"]]
+            if all(bool(s) for s in subs):
+                subclasses_arr = np.array(subs)
+            else:
+                print("⚠️  Aviso: --usar-subclasses-csv ativo, mas há imagens sem 'subclass' no catalog.csv.")
 
         if exportar_features:
             _exportar_csv_features(
@@ -226,6 +238,11 @@ def executar_bateria(
                     tipo_modelo=tipo_modelo,
                     X_grab_arr=dados["X_grab"],
                     n_splits=n_splits,
+                    X_aug_arr=dados.get("X_pipe_aug"),
+                    y_aug_arr=dados.get("y_aug"),
+                    orig_idx_aug=dados.get("orig_idx_aug"),
+                    k_subclusters=k_subclusters,
+                    subclasses_arr=subclasses_arr,
                 )
                 cm = res_m["matriz_confusao"]
                 tn, fp, fn, tp = int(cm[0, 0]), int(cm[0, 1]), int(cm[1, 0]), int(cm[1, 1])
@@ -339,6 +356,23 @@ def main():
         help="Exporta CSV com os vetores extraídos (incluindo coluna 'subclasse') para cada pipeline.",
     )
     parser.add_argument(
+        "--n-aug",
+        type=int,
+        default=0,
+        help="Número de variantes fotométricas (brilho/contraste/gama/ruído) por imagem no treino de cada fold.",
+    )
+    parser.add_argument(
+        "--subclusters",
+        type=int,
+        default=0,
+        help="Se >= 2, descobre K sub-clusters por classe via KMeans no treino e mapeia a predição para binário.",
+    )
+    parser.add_argument(
+        "--usar-subclasses-csv",
+        action="store_true",
+        help="Usa a coluna 'subclass' do dataset/catalog.csv para treinar multiclasse e mapear de volta para binário.",
+    )
+    parser.add_argument(
         "--saida-dir",
         type=Path,
         default=RAIZ / "resultados",
@@ -351,6 +385,9 @@ def main():
         extras=args.extras,
         saida_dir=args.saida_dir,
         exportar_features=args.exportar_features,
+        n_aug=args.n_aug,
+        k_subclusters=args.subclusters,
+        usar_subclasses_csv=args.usar_subclasses_csv,
     )
 
 

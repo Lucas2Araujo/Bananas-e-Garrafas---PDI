@@ -1,5 +1,6 @@
 import cv2
 import numpy as np
+from skimage.feature import hog as skimage_hog
 
 
 _FREEMAN_DIRS = {
@@ -170,25 +171,8 @@ def extrair_lbp(img_gray_mascarada, mask_binaria):
     }
 
 
-def extrair_haralick_glcm(img_gray_mascarada, mask_binaria, niveis=16):
-    """Calcula a matriz GLCM (horizontal dx=1, simétrica) e descritores de Haralick."""
-    mask_bool = mask_binaria > 0
-    q = (img_gray_mascarada.astype(np.int32) * niveis) // 256
-    q = np.clip(q, 0, niveis - 1)
-
-    glcm = np.zeros((niveis, niveis), dtype=np.float64)
-    validos = mask_bool[:, :-1] & mask_bool[:, 1:]
-    if np.any(validos):
-        p1 = q[:, :-1][validos]
-        p2 = q[:, 1:][validos]
-        np.add.at(glcm, (p1, p2), 1.0)
-        np.add.at(glcm, (p2, p1), 1.0)
-        total = glcm.sum()
-        if total > 0:
-            glcm /= total
-
-    i_idx, j_idx = np.indices((niveis, niveis))
-    diff = i_idx - j_idx
+def _metricas_haralick_de_matriz(glcm, i_idx, j_idx, diff):
+    """Calcula os 6 descritores clássicos de Haralick a partir de uma matriz GLCM normalizada."""
     contraste = float(np.sum(glcm * (diff ** 2)))
     dissimilaridade = float(np.sum(glcm * np.abs(diff)))
     homogeneidade = float(np.sum(glcm / (1.0 + diff ** 2)))
@@ -204,25 +188,73 @@ def extrair_haralick_glcm(img_gray_mascarada, mask_binaria, niveis=16):
     else:
         correlacao = 0.0
 
-    # Renderiza heatmap da matriz GLCM
-    glcm_max = float(glcm.max())
+    return {
+        "Contraste": contraste,
+        "Dissimilaridade": dissimilaridade,
+        "Homogeneidade": homogeneidade,
+        "Energia": energia,
+        "ASM": asm,
+        "Correlacao": correlacao,
+    }
+
+
+def extrair_haralick_glcm(img_gray_mascarada, mask_binaria, niveis=16):
+    """
+    Calcula a matriz GLCM simétrica (d=1, quantizada em `niveis` níveis, filtrando apenas
+    pares onde `mask > 0`) nas 4 direções principais (0°, 45°, 90° e 135°) para invariância
+    à rotação. As métricas de Haralick e o heatmap são obtidos pela média entre as 4 direções.
+    """
+    mask_bool = mask_binaria > 0
+    q = (img_gray_mascarada.astype(np.int32) * niveis) // 256
+    q = np.clip(q, 0, niveis - 1)
+
+    # 4 direções principais (d=1): 0° (E), 45° (NE), 90° (S), 135° (SE)
+    direcoes = [
+        (mask_bool[:, :-1], mask_bool[:, 1:], q[:, :-1], q[:, 1:]),       # 0°
+        (mask_bool[1:, :-1], mask_bool[:-1, 1:], q[1:, :-1], q[:-1, 1:]), # 45°
+        (mask_bool[:-1, :], mask_bool[1:, :], q[:-1, :], q[1:, :]),       # 90°
+        (mask_bool[:-1, :-1], mask_bool[1:, 1:], q[:-1, :-1], q[1:, 1:]), # 135°
+    ]
+
+    i_idx, j_idx = np.indices((niveis, niveis))
+    diff = i_idx - j_idx
+
+    glcms_dirs = []
+    metricas_dirs = []
+
+    for m1, m2, q1, q2 in direcoes:
+        glcm_dir = np.zeros((niveis, niveis), dtype=np.float64)
+        validos = m1 & m2
+        if np.any(validos):
+            p1 = q1[validos]
+            p2 = q2[validos]
+            np.add.at(glcm_dir, (p1, p2), 1.0)
+            np.add.at(glcm_dir, (p2, p1), 1.0)
+            total = glcm_dir.sum()
+            if total > 0:
+                glcm_dir /= total
+        glcms_dirs.append(glcm_dir)
+        metricas_dirs.append(_metricas_haralick_de_matriz(glcm_dir, i_idx, j_idx, diff))
+
+    glcm_media = np.mean(glcms_dirs, axis=0)
+    chaves = ("Contraste", "Dissimilaridade", "Homogeneidade", "Energia", "ASM", "Correlacao")
+    metricas_media = {
+        k: float(np.mean([md[k] for md in metricas_dirs]))
+        for k in chaves
+    }
+
+    # Renderiza heatmap a partir da matriz GLCM média (4 direções)
+    glcm_max = float(glcm_media.max())
     if glcm_max > 0:
-        norm_img = np.uint8((glcm / glcm_max) * 255)
+        norm_img = np.uint8((glcm_media / glcm_max) * 255)
     else:
         norm_img = np.zeros((niveis, niveis), dtype=np.uint8)
     heatmap = cv2.resize(norm_img, (320, 320), interpolation=cv2.INTER_NEAREST)
     heatmap_rgb = cv2.cvtColor(cv2.applyColorMap(heatmap, cv2.COLORMAP_VIRIDIS), cv2.COLOR_BGR2RGB)
 
     return {
-        "glcm": glcm,
-        "metricas": {
-            "Contraste": contraste,
-            "Dissimilaridade": dissimilaridade,
-            "Homogeneidade": homogeneidade,
-            "Energia": energia,
-            "ASM": asm,
-            "Correlacao": correlacao,
-        },
+        "glcm": glcm_media,
+        "metricas": metricas_media,
         "img_heatmap": heatmap_rgb,
     }
 
@@ -429,20 +461,197 @@ def gerar_histograma_lbp_10bins(img_bgr, mask_binaria, sem_bitwise_previo=True):
     return hist10, img_hist
 
 
+def extrair_excentricidade(mask_binaria) -> float:
+    """
+    Calcula a excentricidade [0, 1] do maior contorno externo via cv2.fitEllipse
+    (com fallback para momentos centrais quando há menos de 5 pontos).
+    """
+    mask_u8 = np.where(mask_binaria > 0, 255, 0).astype(np.uint8)
+    contornos, _ = cv2.findContours(mask_u8, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
+    if not contornos:
+        return 0.0
+    maior = max(contornos, key=cv2.contourArea)
+    if len(maior) >= 5:
+        try:
+            _, (d1, d2), _ = cv2.fitEllipse(maior)
+            a = max(float(d1), float(d2)) / 2.0
+            b = min(float(d1), float(d2)) / 2.0
+            if a > 1e-6:
+                ratio_sq = min(1.0, (b / a) ** 2)
+                return float(np.sqrt(max(0.0, 1.0 - ratio_sq)))
+        except cv2.error:
+            pass
+
+    m = cv2.moments(maior)
+    if m["m00"] <= 1e-6:
+        return 0.0
+    mu20, mu02, mu11 = m["mu20"], m["mu02"], m["mu11"]
+    comum = np.sqrt(max(0.0, (mu20 - mu02) ** 2 + 4.0 * (mu11 ** 2)))
+    lam1 = (mu20 + mu02 + comum) / 2.0
+    lam2 = max(0.0, (mu20 + mu02 - comum) / 2.0)
+    if lam1 <= 1e-8:
+        return 0.0
+    return float(np.clip(np.sqrt(max(0.0, 1.0 - lam2 / lam1)), 0.0, 1.0))
+
+
+def extrair_descritores_fourier(mask_binaria, n_descritores: int = 12) -> np.ndarray:
+    """
+    Extrai Descritores de Fourier invariantes à translação (DC=0), rotação (|F_k|)
+    e escala (divisão por |F_1|) a partir do contorno externo z = x + jy.
+    Retorna as primeiras `n_descritores` frequências não-triviais (k = 2 .. n_descritores + 1).
+    """
+    mask_u8 = np.where(mask_binaria > 0, 255, 0).astype(np.uint8)
+    contornos, _ = cv2.findContours(mask_u8, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
+    if not contornos:
+        return np.zeros(n_descritores, dtype=np.float32)
+
+    maior = max(contornos, key=cv2.contourArea)
+    pts = maior.reshape(-1, 2).astype(np.float64)
+    if len(pts) < 4:
+        return np.zeros(n_descritores, dtype=np.float32)
+
+    z = pts[:, 0] + 1j * pts[:, 1]
+    F = np.fft.fft(z)
+    F[0] = 0.0  # Invariância à translação
+    mag = np.abs(F)
+
+    denom = float(mag[1]) if len(mag) > 1 and mag[1] > 1e-8 else float(np.max(mag[1:]))
+    if denom <= 1e-8:
+        return np.zeros(n_descritores, dtype=np.float32)
+
+    mag_norm = mag / denom
+    # k=0 é 0 e k=1 é 1.0; seleciona frequências de baixa ordem k=2..n_descritores+1
+    # (combinando harmônicas positivas k e negativas N-k para capturar simetria/curvatura)
+    vetor = np.zeros(n_descritores, dtype=np.float32)
+    n_pts = len(mag_norm)
+    for idx in range(n_descritores):
+        k = idx + 2
+        if k < n_pts:
+            vetor[idx] = float(mag_norm[k])
+    return vetor
+
+
+def extrair_hog(
+    img_gray: np.ndarray,
+    resize_shape: tuple[int, int] = (64, 64),
+    orientations: int = 9,
+    pixels_per_cell: tuple[int, int] = (16, 16),
+    cells_per_block: tuple[int, int] = (2, 2),
+) -> np.ndarray:
+    """
+    Calcula Histogram of Oriented Gradients (HOG) sobre a ROI em tons de cinza redimensionada.
+    Para 64x64, cell=16x16, block=2x2, orientations=9 -> 324 dimensões.
+    """
+    if img_gray is None or img_gray.size == 0:
+        return np.zeros(324, dtype=np.float32)
+    h, w = img_gray.shape[:2]
+    interp = cv2.INTER_AREA if (h > resize_shape[0] or w > resize_shape[1]) else cv2.INTER_LINEAR
+    roi_res = cv2.resize(img_gray, resize_shape, interpolation=interp)
+    feat = skimage_hog(
+        roi_res,
+        orientations=orientations,
+        pixels_per_cell=pixels_per_cell,
+        cells_per_block=cells_per_block,
+        block_norm="L2-Hys",
+        feature_vector=True,
+    )
+    return np.asarray(feat, dtype=np.float32)
+
+
+def extrair_gabor(
+    img_gray: np.ndarray,
+    mask_binaria: np.ndarray,
+    orientacoes_graus: tuple[float, ...] = (0.0, 45.0, 90.0, 135.0),
+    frequencias: tuple[float, ...] = (0.10, 0.25),
+) -> np.ndarray:
+    """
+    Aplica banco leve de filtros de Gabor (4 orientações x 2 frequências = 8 filtros em quadratura)
+    sobre a ROI em cinza e extrai média e desvio padrão da magnitude apenas onde mask > 0 (16 dims).
+    """
+    n_filtros = len(orientacoes_graus) * len(frequencias)
+    if img_gray is None or mask_binaria is None or img_gray.size == 0:
+        return np.zeros(n_filtros * 2, dtype=np.float32)
+
+    mask_bool = mask_binaria > 0
+    if not np.any(mask_bool):
+        return np.zeros(n_filtros * 2, dtype=np.float32)
+
+    gray_f = img_gray.astype(np.float32) / 255.0
+    feats = []
+    for freq in frequencias:
+        lambd = 1.0 / max(freq, 1e-4)
+        sigma = 0.56 * lambd
+        ksize = max(7, int(round(sigma * 3.0)) * 2 + 1)
+        ksize = min(ksize, 31)
+        for ang in orientacoes_graus:
+            theta = np.deg2rad(ang)
+            k_real = cv2.getGaborKernel((ksize, ksize), sigma, theta, lambd, 0.5, 0.0, ktype=cv2.CV_32F)
+            k_imag = cv2.getGaborKernel((ksize, ksize), sigma, theta, lambd, 0.5, np.pi / 2.0, ktype=cv2.CV_32F)
+            r_real = cv2.filter2D(gray_f, cv2.CV_32F, k_real)
+            r_imag = cv2.filter2D(gray_f, cv2.CV_32F, k_imag)
+            mag = np.sqrt(r_real * r_real + r_imag * r_imag)
+            vals = mag[mask_bool]
+            feats.append(float(np.mean(vals)))
+            feats.append(float(np.std(vals)))
+    return np.array(feats, dtype=np.float32)
+
+
+def extrair_hu_invariante(mask_binaria) -> dict:
+    """
+    Versão enriquecida dos Momentos de Hu (11 dimensões invariantes à escala e rotação):
+      - 7 Momentos de Hu em escala logarítmica
+      - Compacidade (P² / A)
+      - Solidez (Área / Área ConvexHull)
+      - AspectRatio do minAreaRect (min/max)
+      - Excentricidade [0, 1]
+    """
+    hu_log = extrair_momentos_hu(mask_binaria)["log"]
+    forma = extrair_forma_invariante(mask_binaria)
+    exc = extrair_excentricidade(mask_binaria)
+    vetor = np.array(
+        list(hu_log) + [forma["compacidade"], forma["solidez"], forma["aspect_ratio"], exc],
+        dtype=np.float32,
+    )
+    return {
+        "vetor": vetor,
+        "hu_log": hu_log,
+        "compacidade": forma["compacidade"],
+        "solidez": forma["solidez"],
+        "aspect_ratio": forma["aspect_ratio"],
+        "excentricidade": exc,
+    }
+
+
 def extrair_vetor_caracteristicas(img_bgr, mask_binaria, extratores=("chain", "lbp")):
     """
     Retorna vetor fixo concatenando os extratores selecionados:
       - "chain": 8 dirs + 8 diff1 + 3 escalares (19 dims) — legado/controle
       - "forma_inv": 8 diff1 + Compacidade (P²/A) + Solidez + AspectRatio minAreaRect (11 dims) — Pipeline C
+      - "excentricidade": Excentricidade da elipse/momentos do maior contorno (1 dim)
+      - "fourier": 12 Descritores de Fourier invariantes à translação/escala/rotação (12 dims)
       - "lbp": LBP uniforme 10 bins sobre imagem já mascarada com bitwise_and (10 dims) — legado/controle
       - "lbp_roi": LBP uniforme 10 bins sobre ROI cinza intacta filtrando mask > 0 no histograma (10 dims) — Pipeline C
       - "hu": 7 Momentos de Hu em escala log (7 dims)
       - "haralick": 4 propriedades GLCM (4 dims)
+      - "hog": Histogram of Oriented Gradients sobre ROI cinza 64x64 (324 dims)
+      - "gabor": Banco de 8 filtros de Gabor (4 orientações x 2 frequências), média+dp em mask > 0 (16 dims)
     """
     bif = aplicar_bifurcacao(img_bgr, mask_binaria)
     partes = []
     if bif is None:
-        dims = {"chain": 19, "forma_inv": 11, "lbp": 10, "lbp_roi": 10, "hu": 7, "haralick": 4}
+        dims = {
+            "chain": 19,
+            "forma_inv": 11,
+            "excentricidade": 1,
+            "fourier": 12,
+            "lbp": 10,
+            "lbp_roi": 10,
+            "hu": 7,
+            "hu_inv": 11,
+            "haralick": 4,
+            "hog": 324,
+            "gabor": 16,
+        }
         return np.zeros(sum(dims[e] for e in extratores), dtype=np.float32)
 
     if "chain" in extratores:
@@ -472,6 +681,12 @@ def extrair_vetor_caracteristicas(img_bgr, mask_binaria, extratores=("chain", "l
     if "forma_inv" in extratores:
         partes.append(extrair_forma_invariante(bif["entrada_forma"])["vetor"])
 
+    if "excentricidade" in extratores:
+        partes.append(np.array([extrair_excentricidade(bif["entrada_forma"])], dtype=np.float32))
+
+    if "fourier" in extratores:
+        partes.append(extrair_descritores_fourier(bif["entrada_forma"], n_descritores=12))
+
     if "lbp" in extratores:
         partes.append(_lbp_uniforme_10bins(bif["entrada_textura"], bif["entrada_forma"]))
 
@@ -482,8 +697,17 @@ def extrair_vetor_caracteristicas(img_bgr, mask_binaria, extratores=("chain", "l
         hu_log = extrair_momentos_hu(bif["entrada_forma"])["log"]
         partes.append(np.array(hu_log, dtype=np.float32))
 
+    if "hu_inv" in extratores:
+        partes.append(extrair_hu_invariante(bif["entrada_forma"])["vetor"])
+
     if "haralick" in extratores:
         m = extrair_haralick_glcm(bif["entrada_textura"], bif["entrada_forma"])["metricas"]
         partes.append(np.array([m["Contraste"], m["Homogeneidade"], m["Energia"], m["Correlacao"]], dtype=np.float32))
+
+    if "hog" in extratores:
+        partes.append(extrair_hog(bif["img_gray"]))
+
+    if "gabor" in extratores:
+        partes.append(extrair_gabor(bif["img_gray"], bif["entrada_forma"]))
 
     return np.concatenate(partes).astype(np.float32) if partes else np.zeros(0, dtype=np.float32)

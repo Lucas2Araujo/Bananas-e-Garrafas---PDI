@@ -1,0 +1,1550 @@
+{
+  "n_imagens": 268,
+  "n_garrafas": 164,
+  "n_bananas": 104,
+  "n_variantes_aug": 804,
+  "iou_medio": 0.7402,
+  "dice_medio": 0.8276,
+  "resultados": {
+    "svm": {
+      "baseline": {
+        "nome": "1. Baseline (binario)",
+        "acc_mean": 96.27,
+        "acc_std": 1.19,
+        "f1_mean": 96.09,
+        "f1_std": 1.25,
+        "rec_gar_mean": 96.34,
+        "rec_ban_mean": 96.14,
+        "cm": [
+          [
+            158,
+            6
+          ],
+          [
+            4,
+            100
+          ]
+        ],
+        "por_subclasse": {
+          "banana_inteira": {
+            "n": 84,
+            "erros": 3,
+            "acc": 96.4
+          },
+          "casca_banana": {
+            "n": 20,
+            "erros": 1,
+            "acc": 95.0
+          },
+          "garrafa_amassada": {
+            "n": 27,
+            "erros": 2,
+            "acc": 92.6
+          },
+          "garrafa_inteira": {
+            "n": 137,
+            "erros": 4,
+            "acc": 97.1
+          }
+        },
+        "por_origem": {
+          "propria": {
+            "n": 111,
+            "erros": 3,
+            "acc": 97.3
+          },
+          "web": {
+            "n": 157,
+            "erros": 7,
+            "acc": 95.5
+          }
+        },
+        "erros": [
+          {
+            "filepath": "organico/002047.jpg",
+            "real": "Banana",
+            "predito": "Garrafa",
+            "subclasse": "banana_inteira",
+            "origem": "web",
+            "iou": 0.2256
+          },
+          {
+            "filepath": "reciclavel/20261209_090608.jpg",
+            "real": "Garrafa",
+            "predito": "Banana",
+            "subclasse": "garrafa_inteira",
+            "origem": "propria",
+            "iou": 0.5039
+          },
+          {
+            "filepath": "reciclavel/002042.jpg",
+            "real": "Garrafa",
+            "predito": "Banana",
+            "subclasse": "garrafa_inteira",
+            "origem": "web",
+            "iou": 0.5875
+          },
+          {
+            "filepath": "reciclavel/20261209_083406.jpg",
+            "real": "Garrafa",
+            "predito": "Banana",
+            "subclasse": "garrafa_inteira",
+            "origem": "propria",
+            "iou": 0.6623
+          },
+          {
+            "filepath": "reciclavel/001502.jpg",
+            "real": "Garrafa",
+            "predito": "Banana",
+            "subclasse": "garrafa_inteira",
+            "origem": "web",
+            "iou": 0.7266
+          },
+          {
+            "filepath": "organico/002030.jpg",
+            "real": "Banana",
+            "predito": "Garrafa",
+            "subclasse": "casca_banana",
+            "origem": "web",
+            "iou": 0.8107
+          },
+          {
+            "filepath": "reciclavel/002035.jpg",
+            "real": "Garrafa",
+            "predito": "Banana",
+            "subclasse": "garrafa_amassada",
+            "origem": "web",
+            "iou": 0.9346
+          },
+          {
+            "filepath": "organico/20261209_082036.jpg",
+            "real": "Banana",
+            "predito": "Garrafa",
+            "subclasse": "banana_inteira",
+            "origem": "propria",
+            "iou": 0.9667
+          },
+          {
+            "filepath": "reciclavel/002034.jpg",
+            "real": "Garrafa",
+            "predito": "Banana",
+            "subclasse": "garrafa_amassada",
+            "origem": "web",
+            "iou": 0.9693
+          },
+          {
+            "filepath": "organico/002038.jpg",
+            "real": "Banana",
+            "predito": "Garrafa",
+            "subclasse": "banana_inteira",
+            "origem": "web",
+            "iou": 0.9777
+          }
+        ]
+      },
+      "aug3": {
+        "nome": "2. + Aug fotometrico (n_aug=3)",
+        "acc_mean": 96.25,
+        "acc_std": 2.08,
+        "f1_mean": 96.07,
+        "f1_std": 2.17,
+        "rec_gar_mean": 96.33,
+        "rec_ban_mean": 96.14,
+        "cm": [
+          [
+            158,
+            6
+          ],
+          [
+            4,
+            100
+          ]
+        ],
+        "por_subclasse": {
+          "banana_inteira": {
+            "n": 84,
+            "erros": 3,
+            "acc": 96.4
+          },
+          "casca_banana": {
+            "n": 20,
+            "erros": 1,
+            "acc": 95.0
+          },
+          "garrafa_amassada": {
+            "n": 27,
+            "erros": 1,
+            "acc": 96.3
+          },
+          "garrafa_inteira": {
+            "n": 137,
+            "erros": 5,
+            "acc": 96.4
+          }
+        },
+        "por_origem": {
+          "propria": {
+            "n": 111,
+            "erros": 4,
+            "acc": 96.4
+          },
+          "web": {
+            "n": 157,
+            "erros": 6,
+            "acc": 96.2
+          }
+        },
+        "erros": [
+          {
+            "filepath": "organico/002047.jpg",
+            "real": "Banana",
+            "predito": "Garrafa",
+            "subclasse": "banana_inteira",
+            "origem": "web",
+            "iou": 0.2256
+          },
+          {
+            "filepath": "reciclavel/20261209_090608.jpg",
+            "real": "Garrafa",
+            "predito": "Banana",
+            "subclasse": "garrafa_inteira",
+            "origem": "propria",
+            "iou": 0.5039
+          },
+          {
+            "filepath": "reciclavel/20261209_083406.jpg",
+            "real": "Garrafa",
+            "predito": "Banana",
+            "subclasse": "garrafa_inteira",
+            "origem": "propria",
+            "iou": 0.6623
+          },
+          {
+            "filepath": "reciclavel/001502.jpg",
+            "real": "Garrafa",
+            "predito": "Banana",
+            "subclasse": "garrafa_inteira",
+            "origem": "web",
+            "iou": 0.7266
+          },
+          {
+            "filepath": "reciclavel/002016.jpg",
+            "real": "Garrafa",
+            "predito": "Banana",
+            "subclasse": "garrafa_inteira",
+            "origem": "web",
+            "iou": 0.7643
+          },
+          {
+            "filepath": "organico/002030.jpg",
+            "real": "Banana",
+            "predito": "Garrafa",
+            "subclasse": "casca_banana",
+            "origem": "web",
+            "iou": 0.8107
+          },
+          {
+            "filepath": "reciclavel/20261209_083606.jpg",
+            "real": "Garrafa",
+            "predito": "Banana",
+            "subclasse": "garrafa_inteira",
+            "origem": "propria",
+            "iou": 0.824
+          },
+          {
+            "filepath": "reciclavel/002035.jpg",
+            "real": "Garrafa",
+            "predito": "Banana",
+            "subclasse": "garrafa_amassada",
+            "origem": "web",
+            "iou": 0.9346
+          },
+          {
+            "filepath": "organico/20261209_082036.jpg",
+            "real": "Banana",
+            "predito": "Garrafa",
+            "subclasse": "banana_inteira",
+            "origem": "propria",
+            "iou": 0.9667
+          },
+          {
+            "filepath": "organico/002038.jpg",
+            "real": "Banana",
+            "predito": "Garrafa",
+            "subclasse": "banana_inteira",
+            "origem": "web",
+            "iou": 0.9777
+          }
+        ]
+      },
+      "sub_clip": {
+        "nome": "3. + Subclasses CLIP (4 -> 2)",
+        "acc_mean": 94.03,
+        "acc_std": 1.39,
+        "f1_mean": 93.76,
+        "f1_std": 1.44,
+        "rec_gar_mean": 93.92,
+        "rec_ban_mean": 94.24,
+        "cm": [
+          [
+            154,
+            10
+          ],
+          [
+            6,
+            98
+          ]
+        ],
+        "por_subclasse": {
+          "banana_inteira": {
+            "n": 84,
+            "erros": 5,
+            "acc": 94.0
+          },
+          "casca_banana": {
+            "n": 20,
+            "erros": 1,
+            "acc": 95.0
+          },
+          "garrafa_amassada": {
+            "n": 27,
+            "erros": 1,
+            "acc": 96.3
+          },
+          "garrafa_inteira": {
+            "n": 137,
+            "erros": 9,
+            "acc": 93.4
+          }
+        },
+        "por_origem": {
+          "propria": {
+            "n": 111,
+            "erros": 8,
+            "acc": 92.8
+          },
+          "web": {
+            "n": 157,
+            "erros": 8,
+            "acc": 94.9
+          }
+        },
+        "erros": [
+          {
+            "filepath": "organico/001810.jpg",
+            "real": "Banana",
+            "predito": "Garrafa",
+            "subclasse": "banana_inteira",
+            "origem": "web",
+            "iou": 0.0374
+          },
+          {
+            "filepath": "organico/002047.jpg",
+            "real": "Banana",
+            "predito": "Garrafa",
+            "subclasse": "banana_inteira",
+            "origem": "web",
+            "iou": 0.2256
+          },
+          {
+            "filepath": "reciclavel/20261209_084242.jpg",
+            "real": "Garrafa",
+            "predito": "Banana",
+            "subclasse": "garrafa_inteira",
+            "origem": "propria",
+            "iou": 0.37
+          },
+          {
+            "filepath": "reciclavel/20261209_083336.jpg",
+            "real": "Garrafa",
+            "predito": "Banana",
+            "subclasse": "garrafa_inteira",
+            "origem": "propria",
+            "iou": 0.4825
+          },
+          {
+            "filepath": "reciclavel/20261209_090608.jpg",
+            "real": "Garrafa",
+            "predito": "Banana",
+            "subclasse": "garrafa_inteira",
+            "origem": "propria",
+            "iou": 0.5039
+          },
+          {
+            "filepath": "reciclavel/002042.jpg",
+            "real": "Garrafa",
+            "predito": "Banana",
+            "subclasse": "garrafa_inteira",
+            "origem": "web",
+            "iou": 0.5875
+          },
+          {
+            "filepath": "reciclavel/20261209_083406.jpg",
+            "real": "Garrafa",
+            "predito": "Banana",
+            "subclasse": "garrafa_inteira",
+            "origem": "propria",
+            "iou": 0.6623
+          },
+          {
+            "filepath": "reciclavel/001502.jpg",
+            "real": "Garrafa",
+            "predito": "Banana",
+            "subclasse": "garrafa_inteira",
+            "origem": "web",
+            "iou": 0.7266
+          },
+          {
+            "filepath": "reciclavel/20261209_091445.jpg",
+            "real": "Garrafa",
+            "predito": "Banana",
+            "subclasse": "garrafa_inteira",
+            "origem": "propria",
+            "iou": 0.7652
+          },
+          {
+            "filepath": "organico/002030.jpg",
+            "real": "Banana",
+            "predito": "Garrafa",
+            "subclasse": "casca_banana",
+            "origem": "web",
+            "iou": 0.8107
+          },
+          {
+            "filepath": "organico/002003.jpg",
+            "real": "Banana",
+            "predito": "Garrafa",
+            "subclasse": "banana_inteira",
+            "origem": "web",
+            "iou": 0.8836
+          },
+          {
+            "filepath": "reciclavel/002035.jpg",
+            "real": "Garrafa",
+            "predito": "Banana",
+            "subclasse": "garrafa_amassada",
+            "origem": "web",
+            "iou": 0.9346
+          },
+          {
+            "filepath": "reciclavel/20261209_083456.jpg",
+            "real": "Garrafa",
+            "predito": "Banana",
+            "subclasse": "garrafa_inteira",
+            "origem": "propria",
+            "iou": 0.9604
+          },
+          {
+            "filepath": "organico/20261209_082036.jpg",
+            "real": "Banana",
+            "predito": "Garrafa",
+            "subclasse": "banana_inteira",
+            "origem": "propria",
+            "iou": 0.9667
+          },
+          {
+            "filepath": "reciclavel/20261209_084342.jpg",
+            "real": "Garrafa",
+            "predito": "Banana",
+            "subclasse": "garrafa_inteira",
+            "origem": "propria",
+            "iou": 0.9775
+          },
+          {
+            "filepath": "organico/002038.jpg",
+            "real": "Banana",
+            "predito": "Garrafa",
+            "subclasse": "banana_inteira",
+            "origem": "web",
+            "iou": 0.9777
+          }
+        ]
+      },
+      "aug3_sub_clip": {
+        "nome": "4. + Aug (n_aug=3) + Subclasses CLIP",
+        "acc_mean": 94.39,
+        "acc_std": 3.97,
+        "f1_mean": 94.04,
+        "f1_std": 4.3,
+        "rec_gar_mean": 95.72,
+        "rec_ban_mean": 92.33,
+        "cm": [
+          [
+            157,
+            7
+          ],
+          [
+            8,
+            96
+          ]
+        ],
+        "por_subclasse": {
+          "banana_inteira": {
+            "n": 84,
+            "erros": 7,
+            "acc": 91.7
+          },
+          "casca_banana": {
+            "n": 20,
+            "erros": 1,
+            "acc": 95.0
+          },
+          "garrafa_amassada": {
+            "n": 27,
+            "erros": 1,
+            "acc": 96.3
+          },
+          "garrafa_inteira": {
+            "n": 137,
+            "erros": 6,
+            "acc": 95.6
+          }
+        },
+        "por_origem": {
+          "propria": {
+            "n": 111,
+            "erros": 7,
+            "acc": 93.7
+          },
+          "web": {
+            "n": 157,
+            "erros": 8,
+            "acc": 94.9
+          }
+        },
+        "erros": [
+          {
+            "filepath": "organico/001810.jpg",
+            "real": "Banana",
+            "predito": "Garrafa",
+            "subclasse": "banana_inteira",
+            "origem": "web",
+            "iou": 0.0374
+          },
+          {
+            "filepath": "organico/002047.jpg",
+            "real": "Banana",
+            "predito": "Garrafa",
+            "subclasse": "banana_inteira",
+            "origem": "web",
+            "iou": 0.2256
+          },
+          {
+            "filepath": "organico/001228.jpg",
+            "real": "Banana",
+            "predito": "Garrafa",
+            "subclasse": "banana_inteira",
+            "origem": "web",
+            "iou": 0.4554
+          },
+          {
+            "filepath": "reciclavel/20261209_090608.jpg",
+            "real": "Garrafa",
+            "predito": "Banana",
+            "subclasse": "garrafa_inteira",
+            "origem": "propria",
+            "iou": 0.5039
+          },
+          {
+            "filepath": "reciclavel/20261209_083652.jpg",
+            "real": "Garrafa",
+            "predito": "Banana",
+            "subclasse": "garrafa_inteira",
+            "origem": "propria",
+            "iou": 0.6265
+          },
+          {
+            "filepath": "reciclavel/20261209_083406.jpg",
+            "real": "Garrafa",
+            "predito": "Banana",
+            "subclasse": "garrafa_inteira",
+            "origem": "propria",
+            "iou": 0.6623
+          },
+          {
+            "filepath": "reciclavel/001502.jpg",
+            "real": "Garrafa",
+            "predito": "Banana",
+            "subclasse": "garrafa_inteira",
+            "origem": "web",
+            "iou": 0.7266
+          },
+          {
+            "filepath": "reciclavel/20261209_091445.jpg",
+            "real": "Garrafa",
+            "predito": "Banana",
+            "subclasse": "garrafa_inteira",
+            "origem": "propria",
+            "iou": 0.7652
+          },
+          {
+            "filepath": "organico/002030.jpg",
+            "real": "Banana",
+            "predito": "Garrafa",
+            "subclasse": "casca_banana",
+            "origem": "web",
+            "iou": 0.8107
+          },
+          {
+            "filepath": "reciclavel/20261209_083606.jpg",
+            "real": "Garrafa",
+            "predito": "Banana",
+            "subclasse": "garrafa_inteira",
+            "origem": "propria",
+            "iou": 0.824
+          },
+          {
+            "filepath": "reciclavel/002035.jpg",
+            "real": "Garrafa",
+            "predito": "Banana",
+            "subclasse": "garrafa_amassada",
+            "origem": "web",
+            "iou": 0.9346
+          },
+          {
+            "filepath": "organico/002022.jpg",
+            "real": "Banana",
+            "predito": "Garrafa",
+            "subclasse": "banana_inteira",
+            "origem": "web",
+            "iou": 0.9392
+          },
+          {
+            "filepath": "organico/20261209_091957.jpg",
+            "real": "Banana",
+            "predito": "Garrafa",
+            "subclasse": "banana_inteira",
+            "origem": "propria",
+            "iou": 0.9422
+          },
+          {
+            "filepath": "organico/20261209_082036.jpg",
+            "real": "Banana",
+            "predito": "Garrafa",
+            "subclasse": "banana_inteira",
+            "origem": "propria",
+            "iou": 0.9667
+          },
+          {
+            "filepath": "organico/002038.jpg",
+            "real": "Banana",
+            "predito": "Garrafa",
+            "subclasse": "banana_inteira",
+            "origem": "web",
+            "iou": 0.9777
+          }
+        ]
+      }
+    },
+    "rf": {
+      "baseline": {
+        "nome": "1. Baseline (binario)",
+        "acc_mean": 91.77,
+        "acc_std": 3.9,
+        "f1_mean": 91.34,
+        "f1_std": 4.1,
+        "rec_gar_mean": 92.65,
+        "rec_ban_mean": 90.43,
+        "cm": [
+          [
+            152,
+            12
+          ],
+          [
+            10,
+            94
+          ]
+        ],
+        "por_subclasse": {
+          "banana_inteira": {
+            "n": 84,
+            "erros": 8,
+            "acc": 90.5
+          },
+          "casca_banana": {
+            "n": 20,
+            "erros": 2,
+            "acc": 90.0
+          },
+          "garrafa_amassada": {
+            "n": 27,
+            "erros": 2,
+            "acc": 92.6
+          },
+          "garrafa_inteira": {
+            "n": 137,
+            "erros": 10,
+            "acc": 92.7
+          }
+        },
+        "por_origem": {
+          "propria": {
+            "n": 111,
+            "erros": 9,
+            "acc": 91.9
+          },
+          "web": {
+            "n": 157,
+            "erros": 13,
+            "acc": 91.7
+          }
+        },
+        "erros": [
+          {
+            "filepath": "reciclavel/002013.jpg",
+            "real": "Garrafa",
+            "predito": "Banana",
+            "subclasse": "garrafa_inteira",
+            "origem": "web",
+            "iou": 0.2166
+          },
+          {
+            "filepath": "organico/002047.jpg",
+            "real": "Banana",
+            "predito": "Garrafa",
+            "subclasse": "banana_inteira",
+            "origem": "web",
+            "iou": 0.2256
+          },
+          {
+            "filepath": "reciclavel/20261209_091555.jpg",
+            "real": "Garrafa",
+            "predito": "Banana",
+            "subclasse": "garrafa_inteira",
+            "origem": "propria",
+            "iou": 0.3287
+          },
+          {
+            "filepath": "organico/001213.jpg",
+            "real": "Banana",
+            "predito": "Garrafa",
+            "subclasse": "casca_banana",
+            "origem": "web",
+            "iou": 0.3742
+          },
+          {
+            "filepath": "organico/001513.jpg",
+            "real": "Banana",
+            "predito": "Garrafa",
+            "subclasse": "banana_inteira",
+            "origem": "web",
+            "iou": 0.4744
+          },
+          {
+            "filepath": "reciclavel/20261209_090608.jpg",
+            "real": "Garrafa",
+            "predito": "Banana",
+            "subclasse": "garrafa_inteira",
+            "origem": "propria",
+            "iou": 0.5039
+          },
+          {
+            "filepath": "reciclavel/20261209_091039.jpg",
+            "real": "Garrafa",
+            "predito": "Banana",
+            "subclasse": "garrafa_inteira",
+            "origem": "propria",
+            "iou": 0.5137
+          },
+          {
+            "filepath": "reciclavel/20261209_083231.jpg",
+            "real": "Garrafa",
+            "predito": "Banana",
+            "subclasse": "garrafa_inteira",
+            "origem": "propria",
+            "iou": 0.5313
+          },
+          {
+            "filepath": "reciclavel/20261209_091534.jpg",
+            "real": "Garrafa",
+            "predito": "Banana",
+            "subclasse": "garrafa_inteira",
+            "origem": "propria",
+            "iou": 0.5996
+          },
+          {
+            "filepath": "organico/000909.jpg",
+            "real": "Banana",
+            "predito": "Garrafa",
+            "subclasse": "banana_inteira",
+            "origem": "web",
+            "iou": 0.6175
+          },
+          {
+            "filepath": "reciclavel/20261209_083652.jpg",
+            "real": "Garrafa",
+            "predito": "Banana",
+            "subclasse": "garrafa_inteira",
+            "origem": "propria",
+            "iou": 0.6265
+          },
+          {
+            "filepath": "organico/002050.jpg",
+            "real": "Banana",
+            "predito": "Garrafa",
+            "subclasse": "banana_inteira",
+            "origem": "web",
+            "iou": 0.657
+          },
+          {
+            "filepath": "reciclavel/20261209_083406.jpg",
+            "real": "Garrafa",
+            "predito": "Banana",
+            "subclasse": "garrafa_inteira",
+            "origem": "propria",
+            "iou": 0.6623
+          },
+          {
+            "filepath": "reciclavel/001502.jpg",
+            "real": "Garrafa",
+            "predito": "Banana",
+            "subclasse": "garrafa_inteira",
+            "origem": "web",
+            "iou": 0.7266
+          },
+          {
+            "filepath": "reciclavel/000302.jpg",
+            "real": "Garrafa",
+            "predito": "Banana",
+            "subclasse": "garrafa_inteira",
+            "origem": "web",
+            "iou": 0.752
+          },
+          {
+            "filepath": "organico/002030.jpg",
+            "real": "Banana",
+            "predito": "Garrafa",
+            "subclasse": "casca_banana",
+            "origem": "web",
+            "iou": 0.8107
+          },
+          {
+            "filepath": "organico/20261209_103407.jpg",
+            "real": "Banana",
+            "predito": "Garrafa",
+            "subclasse": "banana_inteira",
+            "origem": "propria",
+            "iou": 0.8207
+          },
+          {
+            "filepath": "reciclavel/002035.jpg",
+            "real": "Garrafa",
+            "predito": "Banana",
+            "subclasse": "garrafa_amassada",
+            "origem": "web",
+            "iou": 0.9346
+          },
+          {
+            "filepath": "organico/002032.jpg",
+            "real": "Banana",
+            "predito": "Garrafa",
+            "subclasse": "banana_inteira",
+            "origem": "web",
+            "iou": 0.9348
+          },
+          {
+            "filepath": "organico/20261209_082036.jpg",
+            "real": "Banana",
+            "predito": "Garrafa",
+            "subclasse": "banana_inteira",
+            "origem": "propria",
+            "iou": 0.9667
+          },
+          {
+            "filepath": "reciclavel/002034.jpg",
+            "real": "Garrafa",
+            "predito": "Banana",
+            "subclasse": "garrafa_amassada",
+            "origem": "web",
+            "iou": 0.9693
+          },
+          {
+            "filepath": "organico/002038.jpg",
+            "real": "Banana",
+            "predito": "Garrafa",
+            "subclasse": "banana_inteira",
+            "origem": "web",
+            "iou": 0.9777
+          }
+        ]
+      },
+      "aug3": {
+        "nome": "2. + Aug fotometrico (n_aug=3)",
+        "acc_mean": 92.53,
+        "acc_std": 2.66,
+        "f1_mean": 92.23,
+        "f1_std": 2.79,
+        "rec_gar_mean": 91.46,
+        "rec_ban_mean": 94.24,
+        "cm": [
+          [
+            150,
+            14
+          ],
+          [
+            6,
+            98
+          ]
+        ],
+        "por_subclasse": {
+          "banana_inteira": {
+            "n": 84,
+            "erros": 4,
+            "acc": 95.2
+          },
+          "casca_banana": {
+            "n": 20,
+            "erros": 2,
+            "acc": 90.0
+          },
+          "garrafa_amassada": {
+            "n": 27,
+            "erros": 3,
+            "acc": 88.9
+          },
+          "garrafa_inteira": {
+            "n": 137,
+            "erros": 11,
+            "acc": 92.0
+          }
+        },
+        "por_origem": {
+          "propria": {
+            "n": 111,
+            "erros": 8,
+            "acc": 92.8
+          },
+          "web": {
+            "n": 157,
+            "erros": 12,
+            "acc": 92.4
+          }
+        },
+        "erros": [
+          {
+            "filepath": "reciclavel/000611.jpg",
+            "real": "Garrafa",
+            "predito": "Banana",
+            "subclasse": "garrafa_amassada",
+            "origem": "web",
+            "iou": 0.0765
+          },
+          {
+            "filepath": "reciclavel/002013.jpg",
+            "real": "Garrafa",
+            "predito": "Banana",
+            "subclasse": "garrafa_inteira",
+            "origem": "web",
+            "iou": 0.2166
+          },
+          {
+            "filepath": "organico/002047.jpg",
+            "real": "Banana",
+            "predito": "Garrafa",
+            "subclasse": "banana_inteira",
+            "origem": "web",
+            "iou": 0.2256
+          },
+          {
+            "filepath": "reciclavel/20261209_091555.jpg",
+            "real": "Garrafa",
+            "predito": "Banana",
+            "subclasse": "garrafa_inteira",
+            "origem": "propria",
+            "iou": 0.3287
+          },
+          {
+            "filepath": "organico/001213.jpg",
+            "real": "Banana",
+            "predito": "Garrafa",
+            "subclasse": "casca_banana",
+            "origem": "web",
+            "iou": 0.3742
+          },
+          {
+            "filepath": "reciclavel/20261209_090608.jpg",
+            "real": "Garrafa",
+            "predito": "Banana",
+            "subclasse": "garrafa_inteira",
+            "origem": "propria",
+            "iou": 0.5039
+          },
+          {
+            "filepath": "reciclavel/20261209_091246.jpg",
+            "real": "Garrafa",
+            "predito": "Banana",
+            "subclasse": "garrafa_inteira",
+            "origem": "propria",
+            "iou": 0.5127
+          },
+          {
+            "filepath": "reciclavel/20261209_091039.jpg",
+            "real": "Garrafa",
+            "predito": "Banana",
+            "subclasse": "garrafa_inteira",
+            "origem": "propria",
+            "iou": 0.5137
+          },
+          {
+            "filepath": "reciclavel/20261209_083231.jpg",
+            "real": "Garrafa",
+            "predito": "Banana",
+            "subclasse": "garrafa_inteira",
+            "origem": "propria",
+            "iou": 0.5313
+          },
+          {
+            "filepath": "reciclavel/002042.jpg",
+            "real": "Garrafa",
+            "predito": "Banana",
+            "subclasse": "garrafa_inteira",
+            "origem": "web",
+            "iou": 0.5875
+          },
+          {
+            "filepath": "reciclavel/20261209_083652.jpg",
+            "real": "Garrafa",
+            "predito": "Banana",
+            "subclasse": "garrafa_inteira",
+            "origem": "propria",
+            "iou": 0.6265
+          },
+          {
+            "filepath": "reciclavel/20261209_083406.jpg",
+            "real": "Garrafa",
+            "predito": "Banana",
+            "subclasse": "garrafa_inteira",
+            "origem": "propria",
+            "iou": 0.6623
+          },
+          {
+            "filepath": "reciclavel/001502.jpg",
+            "real": "Garrafa",
+            "predito": "Banana",
+            "subclasse": "garrafa_inteira",
+            "origem": "web",
+            "iou": 0.7266
+          },
+          {
+            "filepath": "reciclavel/002016.jpg",
+            "real": "Garrafa",
+            "predito": "Banana",
+            "subclasse": "garrafa_inteira",
+            "origem": "web",
+            "iou": 0.7643
+          },
+          {
+            "filepath": "organico/002030.jpg",
+            "real": "Banana",
+            "predito": "Garrafa",
+            "subclasse": "casca_banana",
+            "origem": "web",
+            "iou": 0.8107
+          },
+          {
+            "filepath": "reciclavel/002020.jpg",
+            "real": "Garrafa",
+            "predito": "Banana",
+            "subclasse": "garrafa_amassada",
+            "origem": "web",
+            "iou": 0.9055
+          },
+          {
+            "filepath": "reciclavel/002035.jpg",
+            "real": "Garrafa",
+            "predito": "Banana",
+            "subclasse": "garrafa_amassada",
+            "origem": "web",
+            "iou": 0.9346
+          },
+          {
+            "filepath": "organico/002032.jpg",
+            "real": "Banana",
+            "predito": "Garrafa",
+            "subclasse": "banana_inteira",
+            "origem": "web",
+            "iou": 0.9348
+          },
+          {
+            "filepath": "organico/20261209_082036.jpg",
+            "real": "Banana",
+            "predito": "Garrafa",
+            "subclasse": "banana_inteira",
+            "origem": "propria",
+            "iou": 0.9667
+          },
+          {
+            "filepath": "organico/002038.jpg",
+            "real": "Banana",
+            "predito": "Garrafa",
+            "subclasse": "banana_inteira",
+            "origem": "web",
+            "iou": 0.9777
+          }
+        ]
+      },
+      "sub_clip": {
+        "nome": "3. + Subclasses CLIP (4 -> 2)",
+        "acc_mean": 91.79,
+        "acc_std": 1.93,
+        "f1_mean": 91.46,
+        "f1_std": 2.02,
+        "rec_gar_mean": 90.85,
+        "rec_ban_mean": 93.29,
+        "cm": [
+          [
+            149,
+            15
+          ],
+          [
+            7,
+            97
+          ]
+        ],
+        "por_subclasse": {
+          "banana_inteira": {
+            "n": 84,
+            "erros": 6,
+            "acc": 92.9
+          },
+          "casca_banana": {
+            "n": 20,
+            "erros": 1,
+            "acc": 95.0
+          },
+          "garrafa_amassada": {
+            "n": 27,
+            "erros": 2,
+            "acc": 92.6
+          },
+          "garrafa_inteira": {
+            "n": 137,
+            "erros": 13,
+            "acc": 90.5
+          }
+        },
+        "por_origem": {
+          "propria": {
+            "n": 111,
+            "erros": 11,
+            "acc": 90.1
+          },
+          "web": {
+            "n": 157,
+            "erros": 11,
+            "acc": 93.0
+          }
+        },
+        "erros": [
+          {
+            "filepath": "reciclavel/000611.jpg",
+            "real": "Garrafa",
+            "predito": "Banana",
+            "subclasse": "garrafa_amassada",
+            "origem": "web",
+            "iou": 0.0765
+          },
+          {
+            "filepath": "reciclavel/002013.jpg",
+            "real": "Garrafa",
+            "predito": "Banana",
+            "subclasse": "garrafa_inteira",
+            "origem": "web",
+            "iou": 0.2166
+          },
+          {
+            "filepath": "organico/002047.jpg",
+            "real": "Banana",
+            "predito": "Garrafa",
+            "subclasse": "banana_inteira",
+            "origem": "web",
+            "iou": 0.2256
+          },
+          {
+            "filepath": "reciclavel/001806.jpg",
+            "real": "Garrafa",
+            "predito": "Banana",
+            "subclasse": "garrafa_inteira",
+            "origem": "web",
+            "iou": 0.408
+          },
+          {
+            "filepath": "reciclavel/20261209_090544.jpg",
+            "real": "Garrafa",
+            "predito": "Banana",
+            "subclasse": "garrafa_inteira",
+            "origem": "propria",
+            "iou": 0.4295
+          },
+          {
+            "filepath": "reciclavel/20261209_090608.jpg",
+            "real": "Garrafa",
+            "predito": "Banana",
+            "subclasse": "garrafa_inteira",
+            "origem": "propria",
+            "iou": 0.5039
+          },
+          {
+            "filepath": "reciclavel/20261209_091246.jpg",
+            "real": "Garrafa",
+            "predito": "Banana",
+            "subclasse": "garrafa_inteira",
+            "origem": "propria",
+            "iou": 0.5127
+          },
+          {
+            "filepath": "reciclavel/20261209_091039.jpg",
+            "real": "Garrafa",
+            "predito": "Banana",
+            "subclasse": "garrafa_inteira",
+            "origem": "propria",
+            "iou": 0.5137
+          },
+          {
+            "filepath": "reciclavel/20261209_083231.jpg",
+            "real": "Garrafa",
+            "predito": "Banana",
+            "subclasse": "garrafa_inteira",
+            "origem": "propria",
+            "iou": 0.5313
+          },
+          {
+            "filepath": "reciclavel/002042.jpg",
+            "real": "Garrafa",
+            "predito": "Banana",
+            "subclasse": "garrafa_inteira",
+            "origem": "web",
+            "iou": 0.5875
+          },
+          {
+            "filepath": "reciclavel/20261209_091534.jpg",
+            "real": "Garrafa",
+            "predito": "Banana",
+            "subclasse": "garrafa_inteira",
+            "origem": "propria",
+            "iou": 0.5996
+          },
+          {
+            "filepath": "organico/000909.jpg",
+            "real": "Banana",
+            "predito": "Garrafa",
+            "subclasse": "banana_inteira",
+            "origem": "web",
+            "iou": 0.6175
+          },
+          {
+            "filepath": "reciclavel/20261209_083652.jpg",
+            "real": "Garrafa",
+            "predito": "Banana",
+            "subclasse": "garrafa_inteira",
+            "origem": "propria",
+            "iou": 0.6265
+          },
+          {
+            "filepath": "reciclavel/20261209_083406.jpg",
+            "real": "Garrafa",
+            "predito": "Banana",
+            "subclasse": "garrafa_inteira",
+            "origem": "propria",
+            "iou": 0.6623
+          },
+          {
+            "filepath": "reciclavel/20261209_083351.jpg",
+            "real": "Garrafa",
+            "predito": "Banana",
+            "subclasse": "garrafa_inteira",
+            "origem": "propria",
+            "iou": 0.7052
+          },
+          {
+            "filepath": "reciclavel/001502.jpg",
+            "real": "Garrafa",
+            "predito": "Banana",
+            "subclasse": "garrafa_inteira",
+            "origem": "web",
+            "iou": 0.7266
+          },
+          {
+            "filepath": "organico/002030.jpg",
+            "real": "Banana",
+            "predito": "Garrafa",
+            "subclasse": "casca_banana",
+            "origem": "web",
+            "iou": 0.8107
+          },
+          {
+            "filepath": "organico/20261209_103407.jpg",
+            "real": "Banana",
+            "predito": "Garrafa",
+            "subclasse": "banana_inteira",
+            "origem": "propria",
+            "iou": 0.8207
+          },
+          {
+            "filepath": "reciclavel/002035.jpg",
+            "real": "Garrafa",
+            "predito": "Banana",
+            "subclasse": "garrafa_amassada",
+            "origem": "web",
+            "iou": 0.9346
+          },
+          {
+            "filepath": "organico/002032.jpg",
+            "real": "Banana",
+            "predito": "Garrafa",
+            "subclasse": "banana_inteira",
+            "origem": "web",
+            "iou": 0.9348
+          },
+          {
+            "filepath": "organico/20261209_082036.jpg",
+            "real": "Banana",
+            "predito": "Garrafa",
+            "subclasse": "banana_inteira",
+            "origem": "propria",
+            "iou": 0.9667
+          },
+          {
+            "filepath": "organico/002038.jpg",
+            "real": "Banana",
+            "predito": "Garrafa",
+            "subclasse": "banana_inteira",
+            "origem": "web",
+            "iou": 0.9777
+          }
+        ]
+      },
+      "aug3_sub_clip": {
+        "nome": "4. + Aug (n_aug=3) + Subclasses CLIP",
+        "acc_mean": 91.77,
+        "acc_std": 2.87,
+        "f1_mean": 91.5,
+        "f1_std": 2.92,
+        "rec_gar_mean": 89.6,
+        "rec_ban_mean": 95.19,
+        "cm": [
+          [
+            147,
+            17
+          ],
+          [
+            5,
+            99
+          ]
+        ],
+        "por_subclasse": {
+          "banana_inteira": {
+            "n": 84,
+            "erros": 4,
+            "acc": 95.2
+          },
+          "casca_banana": {
+            "n": 20,
+            "erros": 1,
+            "acc": 95.0
+          },
+          "garrafa_amassada": {
+            "n": 27,
+            "erros": 3,
+            "acc": 88.9
+          },
+          "garrafa_inteira": {
+            "n": 137,
+            "erros": 14,
+            "acc": 89.8
+          }
+        },
+        "por_origem": {
+          "propria": {
+            "n": 111,
+            "erros": 11,
+            "acc": 90.1
+          },
+          "web": {
+            "n": 157,
+            "erros": 11,
+            "acc": 93.0
+          }
+        },
+        "erros": [
+          {
+            "filepath": "reciclavel/000611.jpg",
+            "real": "Garrafa",
+            "predito": "Banana",
+            "subclasse": "garrafa_amassada",
+            "origem": "web",
+            "iou": 0.0765
+          },
+          {
+            "filepath": "reciclavel/002013.jpg",
+            "real": "Garrafa",
+            "predito": "Banana",
+            "subclasse": "garrafa_inteira",
+            "origem": "web",
+            "iou": 0.2166
+          },
+          {
+            "filepath": "organico/002047.jpg",
+            "real": "Banana",
+            "predito": "Garrafa",
+            "subclasse": "banana_inteira",
+            "origem": "web",
+            "iou": 0.2256
+          },
+          {
+            "filepath": "reciclavel/20261209_091555.jpg",
+            "real": "Garrafa",
+            "predito": "Banana",
+            "subclasse": "garrafa_inteira",
+            "origem": "propria",
+            "iou": 0.3287
+          },
+          {
+            "filepath": "reciclavel/20261209_090544.jpg",
+            "real": "Garrafa",
+            "predito": "Banana",
+            "subclasse": "garrafa_inteira",
+            "origem": "propria",
+            "iou": 0.4295
+          },
+          {
+            "filepath": "reciclavel/002015.jpg",
+            "real": "Garrafa",
+            "predito": "Banana",
+            "subclasse": "garrafa_inteira",
+            "origem": "web",
+            "iou": 0.4695
+          },
+          {
+            "filepath": "reciclavel/20261209_090608.jpg",
+            "real": "Garrafa",
+            "predito": "Banana",
+            "subclasse": "garrafa_inteira",
+            "origem": "propria",
+            "iou": 0.5039
+          },
+          {
+            "filepath": "reciclavel/20261209_091246.jpg",
+            "real": "Garrafa",
+            "predito": "Banana",
+            "subclasse": "garrafa_inteira",
+            "origem": "propria",
+            "iou": 0.5127
+          },
+          {
+            "filepath": "reciclavel/20261209_091039.jpg",
+            "real": "Garrafa",
+            "predito": "Banana",
+            "subclasse": "garrafa_inteira",
+            "origem": "propria",
+            "iou": 0.5137
+          },
+          {
+            "filepath": "reciclavel/20261209_090900.jpg",
+            "real": "Garrafa",
+            "predito": "Banana",
+            "subclasse": "garrafa_inteira",
+            "origem": "propria",
+            "iou": 0.5279
+          },
+          {
+            "filepath": "reciclavel/20261209_083231.jpg",
+            "real": "Garrafa",
+            "predito": "Banana",
+            "subclasse": "garrafa_inteira",
+            "origem": "propria",
+            "iou": 0.5313
+          },
+          {
+            "filepath": "reciclavel/20261209_091534.jpg",
+            "real": "Garrafa",
+            "predito": "Banana",
+            "subclasse": "garrafa_inteira",
+            "origem": "propria",
+            "iou": 0.5996
+          },
+          {
+            "filepath": "organico/000909.jpg",
+            "real": "Banana",
+            "predito": "Garrafa",
+            "subclasse": "banana_inteira",
+            "origem": "web",
+            "iou": 0.6175
+          },
+          {
+            "filepath": "reciclavel/20261209_083652.jpg",
+            "real": "Garrafa",
+            "predito": "Banana",
+            "subclasse": "garrafa_inteira",
+            "origem": "propria",
+            "iou": 0.6265
+          },
+          {
+            "filepath": "reciclavel/20261209_083406.jpg",
+            "real": "Garrafa",
+            "predito": "Banana",
+            "subclasse": "garrafa_inteira",
+            "origem": "propria",
+            "iou": 0.6623
+          },
+          {
+            "filepath": "reciclavel/001502.jpg",
+            "real": "Garrafa",
+            "predito": "Banana",
+            "subclasse": "garrafa_inteira",
+            "origem": "web",
+            "iou": 0.7266
+          },
+          {
+            "filepath": "reciclavel/002016.jpg",
+            "real": "Garrafa",
+            "predito": "Banana",
+            "subclasse": "garrafa_inteira",
+            "origem": "web",
+            "iou": 0.7643
+          },
+          {
+            "filepath": "organico/002030.jpg",
+            "real": "Banana",
+            "predito": "Garrafa",
+            "subclasse": "casca_banana",
+            "origem": "web",
+            "iou": 0.8107
+          },
+          {
+            "filepath": "reciclavel/002020.jpg",
+            "real": "Garrafa",
+            "predito": "Banana",
+            "subclasse": "garrafa_amassada",
+            "origem": "web",
+            "iou": 0.9055
+          },
+          {
+            "filepath": "reciclavel/002035.jpg",
+            "real": "Garrafa",
+            "predito": "Banana",
+            "subclasse": "garrafa_amassada",
+            "origem": "web",
+            "iou": 0.9346
+          },
+          {
+            "filepath": "organico/20261209_082036.jpg",
+            "real": "Banana",
+            "predito": "Garrafa",
+            "subclasse": "banana_inteira",
+            "origem": "propria",
+            "iou": 0.9667
+          },
+          {
+            "filepath": "organico/002038.jpg",
+            "real": "Banana",
+            "predito": "Garrafa",
+            "subclasse": "banana_inteira",
+            "origem": "web",
+            "iou": 0.9777
+          }
+        ]
+      }
+    }
+  }
+}

@@ -1,3 +1,4 @@
+import csv
 import json
 import logging
 import shutil
@@ -11,7 +12,10 @@ from PySide6.QtCore import QPoint, QThread, Qt, Signal
 from PySide6.QtGui import QColor, QFont, QImage, QKeySequence, QPainter, QPixmap, QShortcut
 from PySide6.QtWidgets import (
     QApplication,
+    QCheckBox,
     QComboBox,
+    QDialog,
+    QFileDialog,
     QFrame,
     QHBoxLayout,
     QLabel,
@@ -27,7 +31,9 @@ from PySide6.QtWidgets import (
 )
 
 from download_datasets import (
+    HAS_REMBG,
     VALID_EXTS,
+    compose_on_custom_background,
     compute_dhash,
     compute_md5,
     deduplicate_all,
@@ -41,6 +47,8 @@ STAGING_DIR = Path("dataset_staging")
 DATASET_DIR = Path("dataset")
 MASKS_DIR = DATASET_DIR / "masks"
 REJECTED_FILE = STAGING_DIR / "rejected_hashes.txt"
+DEFAULT_BG_PATH = DATASET_DIR / "Fundos" / "20261213_172040.jpg"
+CLIP_AUDIT_JSON = Path("resultados/auditoria_clip.json")
 
 CLASS_TO_LABEL = {
     "organico": "Banana",
@@ -50,8 +58,10 @@ CLASS_TO_LABEL = {
 TARGET_MAP = {
     "Ambas": "ambas",
     "Só Bananas": "organico",
+    "Bananas Maduras/Escuras": "bananas_maduras",
     "Só Cascas (Banana)": "cascas",
     "Só Garrafas": "reciclavel",
+    "Garrafas Amassadas (PET)": "garrafas_amassadas",
 }
 
 
@@ -105,12 +115,37 @@ def get_dataset_balance() -> dict[str, tuple[int, int, int]]:
             else 0
         )
         total_stg = (
-            sum(1 for p in stg_dir.iterdir() if p.is_file() and p.suffix.lower() in VALID_EXTS)
+            sum(
+                1
+                for p in stg_dir.iterdir()
+                if p.is_file() and p.suffix.lower() in VALID_EXTS and not p.name.endswith(".rembg_mask.png")
+            )
             if stg_dir.exists()
             else 0
         )
         stats[cls_name] = (total_masks, total_imgs, total_stg)
     return stats
+
+
+def get_subclass_counts() -> dict[str, int]:
+    """Lê dataset/catalog.csv e retorna a contagem de imagens por subclasse CLIP."""
+    counts: dict[str, int] = {}
+    catalog_path = DATASET_DIR / "catalog.csv"
+    if not catalog_path.exists():
+        return counts
+    try:
+        with open(catalog_path, newline="", encoding="utf-8") as f:
+            for row in csv.DictReader(f):
+                sub = (row.get("subclass") or "").strip()
+                cls_name = (row.get("class") or "").strip()
+                if sub:
+                    counts[sub] = counts.get(sub, 0) + 1
+                elif cls_name:
+                    key = f"sem_clip_{cls_name}"
+                    counts[key] = counts.get(key, 0) + 1
+    except Exception:
+        pass
+    return counts
 
 
 def get_next_index(cls_dir: Path) -> int:
@@ -182,16 +217,195 @@ def save_labelme_json(
     json_path.write_text(json.dumps(data, indent=2), encoding="utf-8")
 
 
+class DuplicatesDialog(QDialog):
+    """Visualizador lado a lado de quase-duplicatas detectadas pelo CLIP."""
+
+    def __init__(self, pairs: list[dict], parent=None):
+        super().__init__(parent)
+        self.setWindowTitle("Quase-Duplicatas Visuais (CLIP)")
+        self.resize(980, 620)
+        self.pairs = [
+            p for p in pairs
+            if (DATASET_DIR / p["img_a"]).exists() and (DATASET_DIR / p["img_b"]).exists()
+        ]
+        self.idx = 0
+        self.removed_count = 0
+
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(16, 14, 16, 14)
+        layout.setSpacing(10)
+
+        self.lbl_header = QLabel("")
+        self.lbl_header.setStyleSheet("font-size: 15px; font-weight: bold; color: #ffd54f;")
+        layout.addWidget(self.lbl_header)
+
+        imgs_row = QHBoxLayout()
+        imgs_row.setSpacing(14)
+
+        col_a = QVBoxLayout()
+        self.lbl_name_a = QLabel("")
+        self.lbl_name_a.setAlignment(Qt.AlignCenter)
+        self.lbl_img_a = QLabel("")
+        self.lbl_img_a.setAlignment(Qt.AlignCenter)
+        self.lbl_img_a.setMinimumSize(420, 380)
+        self.lbl_img_a.setStyleSheet("background-color: #141414; border: 1px solid #333; border-radius: 10px;")
+        col_a.addWidget(self.lbl_name_a)
+        col_a.addWidget(self.lbl_img_a, 1)
+        imgs_row.addLayout(col_a, 1)
+
+        col_b = QVBoxLayout()
+        self.lbl_name_b = QLabel("")
+        self.lbl_name_b.setAlignment(Qt.AlignCenter)
+        self.lbl_img_b = QLabel("")
+        self.lbl_img_b.setAlignment(Qt.AlignCenter)
+        self.lbl_img_b.setMinimumSize(420, 380)
+        self.lbl_img_b.setStyleSheet("background-color: #141414; border: 1px solid #333; border-radius: 10px;")
+        col_b.addWidget(self.lbl_name_b)
+        col_b.addWidget(self.lbl_img_b, 1)
+        imgs_row.addLayout(col_b, 1)
+
+        layout.addLayout(imgs_row, 1)
+
+        btn_row = QHBoxLayout()
+        btn_row.setSpacing(10)
+
+        self.btn_del_a = QPushButton("🗑 Excluir Esquerda (A)")
+        self.btn_del_a.setObjectName("btnReject")
+        self.btn_del_a.setMinimumHeight(52)
+        self.btn_del_a.clicked.connect(lambda: self._delete_side("img_a"))
+        btn_row.addWidget(self.btn_del_a)
+
+        self.btn_keep = QPushButton("⏭ Manter Ambas")
+        self.btn_keep.setObjectName("btnNeutral")
+        self.btn_keep.setMinimumHeight(52)
+        self.btn_keep.clicked.connect(self._next_pair)
+        btn_row.addWidget(self.btn_keep)
+
+        self.btn_del_b = QPushButton("🗑 Excluir Direita (B)")
+        self.btn_del_b.setObjectName("btnReject")
+        self.btn_del_b.setMinimumHeight(52)
+        self.btn_del_b.clicked.connect(lambda: self._delete_side("img_b"))
+        btn_row.addWidget(self.btn_del_b)
+
+        layout.addLayout(btn_row)
+        self._show_pair()
+
+    def _load_pix(self, path: Path) -> QPixmap:
+        pix = QPixmap(str(path))
+        if pix.isNull():
+            return pix
+        return pix.scaled(410, 370, Qt.KeepAspectRatio, Qt.SmoothTransformation)
+
+    def _show_pair(self):
+        while self.idx < len(self.pairs):
+            p = self.pairs[self.idx]
+            pa = DATASET_DIR / p["img_a"]
+            pb = DATASET_DIR / p["img_b"]
+            if pa.exists() and pb.exists():
+                sim = p.get("similaridade", 0.0)
+                aviso = "" if p.get("mesma_classe", True) else "   ⚠ CLASSES DIFERENTES!"
+                self.lbl_header.setText(
+                    f"Par {self.idx + 1}/{len(self.pairs)}   •   Similaridade CLIP: {sim:.4f}{aviso}   •   Excluídas: {self.removed_count}"
+                )
+                self.lbl_name_a.setText(f"A: {p['img_a']}")
+                self.lbl_name_b.setText(f"B: {p['img_b']}")
+                self.lbl_img_a.setPixmap(self._load_pix(pa))
+                self.lbl_img_b.setPixmap(self._load_pix(pb))
+                return
+            self.idx += 1
+
+        QMessageBox.information(
+            self,
+            "Revisão concluída",
+            f"Todos os pares foram revisados.\nImagens excluídas: {self.removed_count}",
+        )
+        self.accept()
+
+    def _delete_side(self, key: str):
+        if self.idx >= len(self.pairs):
+            return
+        rel_fp = self.pairs[self.idx][key]
+        img_path = DATASET_DIR / rel_fp
+        if img_path.exists():
+            img = cv2.imread(str(img_path))
+            dh = compute_dhash(img) if img is not None else None
+            md5 = compute_md5(img_path)
+            record_rejected_hash(STAGING_DIR, dh, md5)
+            cls_name = img_path.parent.name
+            img_path.unlink(missing_ok=True)
+            (DATASET_DIR / cls_name / f"{img_path.stem}.json").unlink(missing_ok=True)
+            (MASKS_DIR / cls_name / f"{img_path.stem}.png").unlink(missing_ok=True)
+            self.removed_count += 1
+        self._next_pair()
+
+    def _next_pair(self):
+        self.idx += 1
+        self._show_pair()
+
+
+class ClipAuditWorker(QThread):
+    finished_ok = Signal(dict)
+    failed = Signal(str)
+
+    def run(self):
+        try:
+            script_path = Path(__file__).resolve().parent / "rotular_subclasses_clip.py"
+            proc = subprocess.run(
+                [sys.executable, str(script_path)],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            if proc.returncode != 0:
+                err = (proc.stderr or proc.stdout or f"Código de saída {proc.returncode}").strip()
+                self.failed.emit(err[-600:])
+                return
+            self.finished_ok.emit(get_subclass_counts())
+        except Exception as exc:
+            self.failed.emit(str(exc))
+
+
+class RembgWorker(QThread):
+    finished_ok = Signal(Path, bool)
+    failed = Signal(str)
+
+    def __init__(self, img_path: Path, bg_path: Path | None):
+        super().__init__()
+        self.img_path = img_path
+        self.bg_path = bg_path
+
+    def run(self):
+        try:
+            ok, _ = compose_on_custom_background(
+                self.img_path,
+                bg_path=self.bg_path,
+                feather_px=2,
+                save_mask=True,
+            )
+            self.finished_ok.emit(self.img_path, ok)
+        except Exception as exc:
+            self.failed.emit(str(exc))
+
+
 class DownloadWorker(QThread):
     progress = Signal(str)
     finished_ok = Signal(int, int)
     failed = Signal(str)
 
-    def __init__(self, target: str, custom_query: str, samples_per_query: int):
+    def __init__(
+        self,
+        target: str,
+        custom_query: str,
+        samples_per_query: int,
+        allow_any_bg: bool = False,
+        custom_bg_path: Path | None = None,
+    ):
         super().__init__()
         self.target = target
         self.custom_query = custom_query
         self.samples_per_query = samples_per_query
+        self.allow_any_bg = allow_any_bg
+        self.custom_bg_path = custom_bg_path
 
     def run(self):
         class QtLogHandler(logging.Handler):
@@ -214,6 +428,8 @@ class DownloadWorker(QThread):
                 custom_query=self.custom_query,
                 samples_per_query=self.samples_per_query,
                 progress_cb=self.progress.emit,
+                allow_any_bg=self.allow_any_bg,
+                custom_bg_path=self.custom_bg_path,
             )
             self.finished_ok.emit(org_kept, rec_kept)
         except Exception as exc:
@@ -328,7 +544,10 @@ class TinderRotuladorWindow(QMainWindow):
         self.current_points: list[list[float]] = []
         self.current_mask: np.ndarray | None = None
         self.download_worker: DownloadWorker | None = None
+        self.rembg_worker: RembgWorker | None = None
+        self.clip_worker: ClipAuditWorker | None = None
         self.qty_value = 10
+        self.custom_bg_path: Path | None = DEFAULT_BG_PATH if DEFAULT_BG_PATH.exists() else None
 
         self._cleanup_undo_files()
         self._load_queue()
@@ -360,7 +579,12 @@ class TinderRotuladorWindow(QMainWindow):
             cls_staging = STAGING_DIR / cls_name
             if cls_staging.exists():
                 for p in sorted(cls_staging.iterdir()):
-                    if p.is_file() and p.suffix.lower() in VALID_EXTS and p not in existing_paths:
+                    if (
+                        p.is_file()
+                        and p.suffix.lower() in VALID_EXTS
+                        and not p.name.endswith(".rembg_mask.png")
+                        and p not in existing_paths
+                    ):
                         self.queue.append((p, cls_name))
 
     def _build_ui(self):
@@ -378,6 +602,20 @@ class TinderRotuladorWindow(QMainWindow):
         self.lbl_balance.setObjectName("balancePill")
         self.lbl_balance.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Preferred)
         top_bar.addWidget(self.lbl_balance)
+
+        self.btn_clip = QPushButton("🔍 CLIP Subclasses")
+        self.btn_clip.setObjectName("btnNeutral")
+        self.btn_clip.setMinimumHeight(52)
+        self.btn_clip.setToolTip("Atualiza a contagem de subclasses (banana inteira/madura/casca e garrafa inteira/amassada) via CLIP")
+        self.btn_clip.clicked.connect(self.run_clip_audit)
+        top_bar.addWidget(self.btn_clip)
+
+        self.btn_clip_dups = QPushButton("👯 Ver Repetidas")
+        self.btn_clip_dups.setObjectName("btnNeutral")
+        self.btn_clip_dups.setMinimumHeight(52)
+        self.btn_clip_dups.setToolTip("Mostra lado a lado as imagens quase-duplicadas detectadas pelo CLIP para exclusão")
+        self.btn_clip_dups.clicked.connect(self.open_clip_duplicates)
+        top_bar.addWidget(self.btn_clip_dups)
 
         self.btn_labelme = QPushButton("🏷 Labelme")
         self.btn_labelme.setObjectName("btnPurple")
@@ -421,6 +659,7 @@ class TinderRotuladorWindow(QMainWindow):
         self.combo_target.addItems(list(TARGET_MAP.keys()))
         self.combo_target.setMinimumHeight(50)
         self.combo_target.setMinimumWidth(220)
+        self.combo_target.currentTextChanged.connect(self._on_target_changed)
         row_dl.addWidget(self.combo_target)
 
         self.entry_query = QLineEdit()
@@ -454,6 +693,34 @@ class TinderRotuladorWindow(QMainWindow):
 
         drawer_layout.addLayout(row_dl)
 
+        # Linha de Fundo Real / rembg (para baixar imagens gerais e compor na foto da estante/esteira)
+        row_bg = QHBoxLayout()
+        row_bg.setSpacing(10)
+
+        self.chk_any_bg = QCheckBox("Qualquer fundo (compor com rembg)")
+        self.chk_any_bg.setStyleSheet("font-size: 14px; font-weight: bold; color: #e0e0e0;")
+        self.chk_any_bg.setChecked(False)
+        row_bg.addWidget(self.chk_any_bg)
+
+        self.btn_pick_bg = QPushButton("🖼 Foto de Fundo...")
+        self.btn_pick_bg.setObjectName("btnNeutral")
+        self.btn_pick_bg.setMinimumHeight(42)
+        self.btn_pick_bg.clicked.connect(self._choose_custom_bg)
+        row_bg.addWidget(self.btn_pick_bg)
+
+        self.lbl_bg_name = QLabel("")
+        row_bg.addWidget(self.lbl_bg_name, 1)
+        self._refresh_bg_label()
+
+        self.btn_clear_bg = QPushButton("↺")
+        self.btn_clear_bg.setObjectName("btnStep")
+        self.btn_clear_bg.setFixedSize(40, 40)
+        self.btn_clear_bg.setToolTip("Restaurar fundo padrão (20261213_172040.jpg)")
+        self.btn_clear_bg.clicked.connect(self._clear_custom_bg)
+        row_bg.addWidget(self.btn_clear_bg)
+
+        drawer_layout.addLayout(row_bg)
+
         row_prog = QHBoxLayout()
         self.lbl_dl_status = QLabel("Pronto para baixar.")
         self.lbl_dl_status.setStyleSheet("color: #90caf9; font-size: 13px;")
@@ -478,6 +745,13 @@ class TinderRotuladorWindow(QMainWindow):
         info_bar.addWidget(self.lbl_status)
 
         info_bar.addStretch()
+
+        self.btn_swap_bg = QPushButton("✨ Trocar Fundo (rembg)")
+        self.btn_swap_bg.setObjectName("btnNeutral")
+        self.btn_swap_bg.setMinimumHeight(44)
+        self.btn_swap_bg.setToolTip("Remove o fundo desta foto com rembg e aplica a foto de fundo escolhida")
+        self.btn_swap_bg.clicked.connect(self.apply_rembg_to_current)
+        info_bar.addWidget(self.btn_swap_bg)
 
         self.btn_class_pill = QPushButton("")
         self.btn_class_pill.setObjectName("classPill")
@@ -682,11 +956,94 @@ class TinderRotuladorWindow(QMainWindow):
         else:
             bal_txt = "Dataset equilibrado!"
             color = "#81c784"
+        subs = get_subclass_counts()
+        sub_org = (
+            f"Inteira: {subs.get('banana_inteira', 0)} | "
+            f"Madura: {subs.get('banana_madura', 0)} | "
+            f"Casca: {subs.get('casca_banana', 0)}"
+        )
+        if subs.get("sem_clip_organico", 0) > 0:
+            sub_org += f" | s/CLIP: {subs['sem_clip_organico']}"
+
+        sub_rec = (
+            f"Inteira: {subs.get('garrafa_inteira', 0)} | "
+            f"Amassada: {subs.get('garrafa_amassada', 0)}"
+        )
+        if subs.get("sem_clip_reciclavel", 0) > 0:
+            sub_rec += f" | s/CLIP: {subs['sem_clip_reciclavel']}"
+
         self.lbl_balance.setText(
-            f"Bananas: {org_m} rot. ({org_sem} sem másc. | {org_s} na fila)   •   "
-            f"Garrafas: {rec_m} rot. ({rec_sem} sem másc. | {rec_s} na fila)   •   {bal_txt}"
+            f"Bananas: {org_m} rot. ({org_sem} sem másc. | {org_s} fila) [{sub_org}]\n"
+            f"Garrafas: {rec_m} rot. ({rec_sem} sem másc. | {rec_s} fila) [{sub_rec}]   •   {bal_txt}"
         )
         self.lbl_balance.setStyleSheet(f"color: {color};")
+
+    def run_clip_audit(self):
+        if self.clip_worker and self.clip_worker.isRunning():
+            return
+        self.btn_clip.setEnabled(False)
+        self.btn_clip.setText("⏳ CLIP...")
+        self.clip_worker = ClipAuditWorker()
+        self.clip_worker.finished_ok.connect(self._on_clip_done)
+        self.clip_worker.failed.connect(self._on_clip_error)
+        self.clip_worker.start()
+
+    def _on_clip_done(self, counts: dict):
+        self.btn_clip.setEnabled(True)
+        self.btn_clip.setText("🔍 CLIP Subclasses")
+        self._update_balance_bar()
+        resumo = "\n".join(f"• {k}: {v}" for k, v in sorted(counts.items()) if not k.startswith("sem_clip_"))
+        n_dups = 0
+        if CLIP_AUDIT_JSON.exists():
+            try:
+                audit = json.loads(CLIP_AUDIT_JSON.read_text(encoding="utf-8"))
+                n_dups = len(audit.get("quase_duplicatas", []))
+            except Exception:
+                pass
+        extra = f"\n\nQuase-duplicatas encontradas: {n_dups} pares (clique em '👯 Ver Repetidas' para revisar)." if n_dups else ""
+        QMessageBox.information(
+            self,
+            "CLIP atualizado",
+            f"Subclasses atualizadas no catalog.csv:\n\n{resumo or 'Nenhuma imagem encontrada.'}{extra}",
+        )
+
+    def open_clip_duplicates(self):
+        if not CLIP_AUDIT_JSON.exists():
+            QMessageBox.information(
+                self,
+                "Sem auditoria CLIP",
+                "Clique primeiro em '🔍 CLIP Subclasses' para gerar a análise de quase-duplicatas.",
+            )
+            return
+        try:
+            audit = json.loads(CLIP_AUDIT_JSON.read_text(encoding="utf-8"))
+            pairs = audit.get("quase_duplicatas", [])
+        except Exception as exc:
+            QMessageBox.critical(self, "Erro ao ler auditoria CLIP", str(exc))
+            return
+
+        active_pairs = [
+            p for p in pairs
+            if (DATASET_DIR / p["img_a"]).exists() and (DATASET_DIR / p["img_b"]).exists()
+        ]
+        if not active_pairs:
+            QMessageBox.information(
+                self,
+                "Sem repetidas",
+                "Nenhuma quase-duplicata pendente no dataset atual.",
+            )
+            return
+
+        dlg = DuplicatesDialog(active_pairs, self)
+        dlg.exec()
+        if dlg.removed_count > 0:
+            generate_catalog(DATASET_DIR)
+            self._update_balance_bar()
+
+    def _on_clip_error(self, err: str):
+        self.btn_clip.setEnabled(True)
+        self.btn_clip.setText("🔍 CLIP Subclasses")
+        QMessageBox.critical(self, "Erro ao executar CLIP", err)
 
     def start_balance_download(self):
         if self.download_worker and self.download_worker.isRunning():
@@ -711,18 +1068,101 @@ class TinderRotuladorWindow(QMainWindow):
         self.btn_toggle_dl.setChecked(True)
         self.start_download()
 
+    def _on_target_changed(self, text: str):
+        if TARGET_MAP.get(text) == "garrafas_amassadas":
+            self.chk_any_bg.setChecked(True)
+
+    def _refresh_bg_label(self):
+        if self.custom_bg_path is not None and self.custom_bg_path.exists():
+            is_default = self.custom_bg_path.resolve() == DEFAULT_BG_PATH.resolve()
+            suffix = " (padrão)" if is_default else ""
+            self.lbl_bg_name.setText(f"Fundo: {self.custom_bg_path.name}{suffix}")
+            self.lbl_bg_name.setStyleSheet("color: #81c784; font-size: 13px; font-weight: bold;")
+        else:
+            self.lbl_bg_name.setText("Fundo: padrão escuro natural")
+            self.lbl_bg_name.setStyleSheet("color: #b0bec5; font-size: 13px;")
+
+    def _choose_custom_bg(self):
+        start_dir = DEFAULT_BG_PATH.parent if DEFAULT_BG_PATH.parent.exists() else Path.cwd()
+        fname, _ = QFileDialog.getOpenFileName(
+            self,
+            "Escolher foto real de fundo (estante / esteira)",
+            str(start_dir),
+            "Imagens (*.jpg *.jpeg *.png *.webp)",
+        )
+        if fname:
+            self.custom_bg_path = Path(fname)
+            self._refresh_bg_label()
+            self.chk_any_bg.setChecked(True)
+
+    def _clear_custom_bg(self):
+        self.custom_bg_path = DEFAULT_BG_PATH if DEFAULT_BG_PATH.exists() else None
+        self._refresh_bg_label()
+
+    def apply_rembg_to_current(self):
+        if not self.queue or self.current_img_bgr is None:
+            return
+        if self.rembg_worker and self.rembg_worker.isRunning():
+            return
+        if not HAS_REMBG:
+            QMessageBox.warning(
+                self,
+                "rembg não instalado",
+                "Instale o rembg no .venv para usar troca de fundo automática:\n.venv/bin/pip install rembg",
+            )
+            return
+        img_path, _ = self.queue[0]
+        self.btn_swap_bg.setEnabled(False)
+        self.lbl_status.setText(f"⏳ Removendo fundo (isnet-general-use) em {img_path.name}...")
+        self.rembg_worker = RembgWorker(img_path, self.custom_bg_path)
+        self.rembg_worker.finished_ok.connect(self._on_rembg_done)
+        self.rembg_worker.failed.connect(self._on_rembg_error)
+        self.rembg_worker.start()
+
+    def _on_rembg_done(self, img_path: Path, ok: bool):
+        self.btn_swap_bg.setEnabled(True)
+        if not self.queue or self.queue[0][0] != img_path:
+            return
+        if ok:
+            self.current_img_bgr = cv2.imread(str(img_path))
+            self.lbl_status.setText(f"Restantes: {len(self.queue)}   •   {img_path.name} (fundo composto)")
+            self._update_preview()
+        else:
+            self.lbl_status.setText(f"Restantes: {len(self.queue)}   •   {img_path.name}")
+            QMessageBox.warning(self, "Falha no rembg", "Não foi possível isolar o objeto nesta imagem.")
+
+    def _on_rembg_error(self, err: str):
+        self.btn_swap_bg.setEnabled(True)
+        QMessageBox.critical(self, "Erro no rembg", err)
+
     def start_download(self):
         if self.download_worker and self.download_worker.isRunning():
             return
         target = TARGET_MAP[self.combo_target.currentText()]
         custom_q = self.entry_query.text().strip()
+        allow_any_bg = self.chk_any_bg.isChecked()
+        bg_for_download = self.custom_bg_path if allow_any_bg else None
+
+        if allow_any_bg and not HAS_REMBG:
+            QMessageBox.warning(
+                self,
+                "rembg não disponível",
+                "O modo 'Qualquer fundo' depende do rembg para remover o fundo original.\n"
+                "As imagens serão baixadas sem troca de fundo até o rembg ser instalado.",
+            )
 
         self.btn_start_dl.setEnabled(False)
         self.btn_balance.setEnabled(False)
         self.progress.setVisible(True)
         self.lbl_dl_status.setText(f"Iniciando download ({self.combo_target.currentText()})...")
 
-        self.download_worker = DownloadWorker(target, custom_q, self.qty_value)
+        self.download_worker = DownloadWorker(
+            target,
+            custom_q,
+            self.qty_value,
+            allow_any_bg=allow_any_bg,
+            custom_bg_path=bg_for_download,
+        )
         self.download_worker.progress.connect(self.lbl_dl_status.setText)
         self.download_worker.finished_ok.connect(self._on_download_done)
         self.download_worker.failed.connect(self._on_download_error)
@@ -773,8 +1213,50 @@ class TinderRotuladorWindow(QMainWindow):
     def _update_preview(self):
         if self.current_img_bgr is None:
             return
-        thresh = self.slider_thresh.value()
-        self.current_points, self.current_mask = extract_auto_polygon(self.current_img_bgr, thresh)
+        mask_rembg_path = None
+        if self.queue:
+            p_cur = self.queue[0][0]
+            cand = p_cur.with_name(f"{p_cur.stem}.rembg_mask.png")
+            if cand.exists():
+                mask_rembg_path = cand
+
+        if mask_rembg_path is not None:
+            rmask = cv2.imread(str(mask_rembg_path), cv2.IMREAD_GRAYSCALE)
+            if rmask is not None and rmask.shape[:2] == self.current_img_bgr.shape[:2]:
+                thresh = self.slider_thresh.value()
+                alpha_cut = int(np.clip(thresh * 2.4, 5, 250))
+                _, rmask_bin = cv2.threshold(rmask, alpha_cut, 255, cv2.THRESH_BINARY)
+
+                # Ajuste fino morfológico para o slider responder bem tanto em máscaras suaves quanto binárias antigas
+                delta = (thresh - 25) // 8
+                if delta != 0:
+                    k = abs(delta) * 2 + 1
+                    kern = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (k, k))
+                    if delta > 0:
+                        rmask_bin = cv2.erode(rmask_bin, kern, iterations=1)
+                    else:
+                        rmask_bin = cv2.dilate(rmask_bin, kern, iterations=1)
+
+                contours, _ = cv2.findContours(rmask_bin, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+                if contours:
+                    largest = max(contours, key=cv2.contourArea)
+                    eps = 0.003 * cv2.arcLength(largest, True)
+                    approx = cv2.approxPolyDP(largest, eps, True)
+                    self.current_points = [[float(pt[0][0]), float(pt[0][1])] for pt in approx]
+                    clean_mask = np.zeros_like(rmask_bin)
+                    cv2.drawContours(clean_mask, [largest], -1, 255, thickness=cv2.FILLED)
+                    self.current_mask = clean_mask
+                else:
+                    self.current_points, self.current_mask = extract_auto_polygon(
+                        self.current_img_bgr, thresh
+                    )
+            else:
+                self.current_points, self.current_mask = extract_auto_polygon(
+                    self.current_img_bgr, self.slider_thresh.value()
+                )
+        else:
+            thresh = self.slider_thresh.value()
+            self.current_points, self.current_mask = extract_auto_polygon(self.current_img_bgr, thresh)
 
         vis = self.current_img_bgr.copy()
         if self.current_points:
@@ -870,6 +1352,7 @@ class TinderRotuladorWindow(QMainWindow):
 
         backup_path = STAGING_DIR / f".undo_{img_path.name}"
         shutil.move(str(img_path), str(backup_path))
+        img_path.with_name(f"{img_path.stem}.rembg_mask.png").unlink(missing_ok=True)
 
         self.history.append({
             "action": "approve",
@@ -894,6 +1377,7 @@ class TinderRotuladorWindow(QMainWindow):
 
         backup_path = STAGING_DIR / f".undo_{img_path.name}"
         shutil.move(str(img_path), str(backup_path))
+        img_path.with_name(f"{img_path.stem}.rembg_mask.png").unlink(missing_ok=True)
 
         self.history.append({
             "action": "reject",

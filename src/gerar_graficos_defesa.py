@@ -6,6 +6,7 @@ Gera os 4 gráficos PNG em alta resolução (300 DPI) para a apresentação e de
   4. 04_heatmap_correlacao_features.png — Heatmap de Correlação (32 features nos 4 blocos)
 """
 
+import argparse
 import csv
 import json
 from pathlib import Path
@@ -13,7 +14,14 @@ from pathlib import Path
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
+from matplotlib.colors import ListedColormap
 import numpy as np
+from sklearn.decomposition import PCA
+from sklearn.ensemble import RandomForestClassifier
+from sklearn.metrics import roc_auc_score
+from sklearn.pipeline import Pipeline
+from sklearn.preprocessing import StandardScaler
+from sklearn.svm import SVC
 
 RAIZ = Path(__file__).resolve().parents[1]
 RES_DIR = RAIZ / "resultados"
@@ -109,25 +117,98 @@ def grafico_02_ablacao_extratores():
 
     y = np.arange(len(labels))
     h = 0.36
-    fig, ax = plt.subplots(figsize=(10.5, 6.8), dpi=300)
+    fig, ax = plt.subplots(figsize=(11.0, 7.2), dpi=300)
     ax.barh(y - h / 2, rf_m, h, xerr=rf_s, capsize=3, label="Random Forest (F1-Macro ± DP)", color="#2563eb", edgecolor="white")
     ax.barh(y + h / 2, svm_m, h, xerr=svm_s, capsize=3, label="SVM RBF + Scaler (F1-Macro ± DP)", color="#9333ea", edgecolor="white")
 
-    for i, (rv, sv) in enumerate(zip(rf_m, svm_m)):
-        ax.text(rv + 0.8, i - h / 2, f"{rv:.1f}%", va="center", fontsize=8, fontweight="bold", color="#1e3a8a")
-        ax.text(sv + 0.8, i + h / 2, f"{sv:.1f}%", va="center", fontsize=8, fontweight="bold", color="#581c87")
+    for i, (rv, rs, sv, ss) in enumerate(zip(rf_m, rf_s, svm_m, svm_s)):
+        ax.text(rv + rs + 0.9, i - h / 2, f"{rv:.1f}%", va="center", ha="left", fontsize=8, fontweight="bold", color="#1e3a8a")
+        ax.text(sv + ss + 0.9, i + h / 2, f"{sv:.1f}%", va="center", ha="left", fontsize=8, fontweight="bold", color="#581c87")
 
+    max_x = max(max(v + s for v, s in zip(rf_m, rf_s)), max(v + s for v, s in zip(svm_m, svm_s)))
     ax.set_yticks(y)
     ax.set_yticklabels(labels, fontsize=9, fontweight="bold")
     ax.invert_yaxis()
     ax.set_xlabel("F1-Macro (%) — Stratified 5-Fold CV (YOLO+Fallback, GRAY, γ=2.0, 256px)", fontweight="bold")
-    ax.set_title("Estudo de Ablação dos 4 Extratores: Forma Invariante, Hu, LBP e Haralick GLCM", fontweight="bold", pad=12)
-    ax.set_xlim(40, 104)
+    ax.set_title("Estudo de Ablação dos 4 Extratores: Forma Invariante, Hu, LBP e Haralick GLCM", fontweight="bold", pad=32)
+    ax.set_xlim(40, max(108, max_x + 7.0))
     ax.grid(axis="x", linestyle="--", alpha=0.35)
-    ax.legend(loc="lower right", frameon=True, facecolor="white")
+    ax.legend(
+        loc="upper center",
+        bbox_to_anchor=(0.5, 1.075),
+        ncol=2,
+        frameon=True,
+        facecolor="white",
+        edgecolor="#cbd5e1",
+        fontsize=9,
+    )
     fig.tight_layout()
     out = GRAF_DIR / "02_ablacao_extratores.png"
-    fig.savefig(out, dpi=300)
+    fig.savefig(out, dpi=300, bbox_inches="tight")
+    plt.close(fig)
+    print(f"✅ Gerado: {out}")
+
+
+def grafico_02b_novos_extratores():
+    caminho = RES_DIR / "novos_extratores.csv"
+    if not caminho.exists():
+        print("⚠️ novos_extratores.csv não encontrado; pulando gráfico 02b.")
+        return
+    rows = _ler_csv(caminho)
+    combos_ordem = []
+    label_map, rf_map, svm_map = {}, {}, {}
+    for r in rows:
+        c = r["combinacao"]
+        if c not in combos_ordem:
+            combos_ordem.append(c)
+            label_map[c] = r["label"]
+        if r["modelo"] == "RF":
+            rf_map[c] = (float(r["f1_mean"]), float(r["f1_std"]))
+        else:
+            svm_map[c] = (float(r["f1_mean"]), float(r["f1_std"]))
+
+    labels = [label_map[c] for c in combos_ordem]
+    rf_m = [rf_map[c][0] for c in combos_ordem]
+    rf_s = [rf_map[c][1] for c in combos_ordem]
+    svm_m = [svm_map[c][0] for c in combos_ordem]
+    svm_s = [svm_map[c][1] for c in combos_ordem]
+
+    y = np.arange(len(labels))
+    h = 0.36
+    fig, ax = plt.subplots(figsize=(11.5, 8.2), dpi=300)
+    ax.barh(y - h / 2, rf_m, h, xerr=rf_s, capsize=3, label="Random Forest (F1-Macro ± DP)", color="#2563eb", edgecolor="white")
+    ax.barh(y + h / 2, svm_m, h, xerr=svm_s, capsize=3, label="SVM RBF + Scaler (F1-Macro ± DP)", color="#9333ea", edgecolor="white")
+
+    for i, (rv, rs, sv, ss) in enumerate(zip(rf_m, rf_s, svm_m, svm_s)):
+        ax.text(rv + rs + 0.9, i - h / 2, f"{rv:.1f}%", va="center", ha="left", fontsize=8, fontweight="bold", color="#1e3a8a")
+        ax.text(sv + ss + 0.9, i + h / 2, f"{sv:.1f}%", va="center", ha="left", fontsize=8, fontweight="bold", color="#581c87")
+
+    # Linha vertical tracejada marcando o F1-Macro da referência FormaInv+Haralick
+    ref_idx = next((i for i, c in enumerate(combos_ordem) if c == "R1_Campeao_FormaInv_Haralick"), 0)
+    ref_svm = svm_m[ref_idx] if svm_m else 95.0
+    ax.axvline(ref_svm, color="#9333ea", linestyle=":", linewidth=1.3, alpha=0.65)
+
+    max_x = max(max(v + s for v, s in zip(rf_m, rf_s)), max(v + s for v, s in zip(svm_m, svm_s)))
+    min_x = min(min(rf_m), min(svm_m))
+    ax.set_yticks(y)
+    ax.set_yticklabels(labels, fontsize=8.5, fontweight="bold")
+    ax.invert_yaxis()
+    ax.set_xlabel("F1-Macro (%) — Stratified 5-Fold CV (YOLO+Fallback, Canal V HSV, γ=1.5, 256px)", fontweight="bold")
+    ax.set_title("Comparativo Geral de Extratores (Clássicos + Novos) no Padrão Canal V (HSV)", fontweight="bold", pad=32)
+    ax.set_xlim(max(0, min(40, min_x - 8)), max(108, max_x + 7.5))
+    ax.grid(axis="x", linestyle="--", alpha=0.35)
+    ax.legend(
+        loc="upper center",
+        bbox_to_anchor=(0.5, 1.065),
+        ncol=2,
+        frameon=True,
+        facecolor="white",
+        edgecolor="#cbd5e1",
+        fontsize=9,
+    )
+    fig.tight_layout()
+    out = GRAF_DIR / "02b_novos_extratores.png"
+    fig.savefig(out, dpi=300, bbox_inches="tight")
     plt.close(fig)
     print(f"✅ Gerado: {out}")
 
@@ -216,12 +297,240 @@ def grafico_04_heatmap_correlacao():
     print(f"✅ Gerado: {out}")
 
 
+def _carregar_features_completas():
+    """Carrega arquivos, rótulos (0=Garrafa PET, 1=Banana), nomes e matriz X de features_32_YOLO_Fix_g2.0.csv."""
+    feat_csv = RES_DIR / "features_32_YOLO_Fix_g2.0.csv"
+    if not feat_csv.exists():
+        return None
+    arquivos, y, data = [], [], []
+    with open(feat_csv, encoding="utf-8") as f:
+        reader = csv.reader(f)
+        header = next(reader)
+        nomes = header[5:]
+        for row in reader:
+            arquivos.append(row[0])
+            y.append(int(row[2]))
+            data.append([float(x) for x in row[5:]])
+    return arquivos, np.array(y, dtype=np.int32), nomes, np.array(data, dtype=np.float64)
+
+
+def _selecionar_melhor_feature_forma(X: np.ndarray, y: np.ndarray, nomes: list[str]) -> tuple[int, str, float]:
+    """Seleciona a feature de Forma mais discriminativa (maior |AUC - 0.5|) entre descritores interpretáveis."""
+    candidatas = [
+        "Solidez", "Compacidade", "AspectRatio_MinRect",
+        "Hu_1", "Hu_2", "Hu_3", "Hu_4", "Hu_5", "Hu_6", "Hu_7",
+    ]
+    melhor_idx, melhor_nome, melhor_auc = 0, nomes[0], 0.5
+    for nm in candidatas:
+        if nm not in nomes:
+            continue
+        idx = nomes.index(nm)
+        col = X[:, idx]
+        if np.std(col) < 1e-12:
+            continue
+        auc = float(roc_auc_score(y, col))
+        auc_sym = max(auc, 1.0 - auc)
+        if auc_sym > melhor_auc:
+            melhor_auc = auc_sym
+            melhor_idx = idx
+            melhor_nome = nm
+    return melhor_idx, melhor_nome, melhor_auc
+
+
+def grafico_05_fronteira_2features(feature_forma: str | None = None):
+    """
+    Gráfico 05 (Didático — 2 Features Reais):
+      Eixo X: feature de Forma mais discriminativa (ex: Solidez ou Hu_3)
+      Eixo Y: GLCM Contraste (Har_Contraste)
+      Compara lado a lado SVM (RBF + StandardScaler) vs. Random Forest.
+    """
+    carregado = _carregar_features_completas()
+    if carregado is None:
+        print("⚠️ features_32_YOLO_Fix_g2.0.csv não encontrado; pulando gráfico 05.")
+        return None
+    _, y, nomes, X = carregado
+
+    if feature_forma and feature_forma in nomes:
+        idx_x = nomes.index(feature_forma)
+        nome_x = feature_forma
+        auc_x = max(float(roc_auc_score(y, X[:, idx_x])), 1.0 - float(roc_auc_score(y, X[:, idx_x])))
+    else:
+        idx_x, nome_x, auc_x = _selecionar_melhor_feature_forma(X, y, nomes)
+
+    idx_y = nomes.index("Har_Contraste")
+    X2 = X[:, [idx_x, idx_y]]
+
+    svm_clf = Pipeline([
+        ("scaler", StandardScaler()),
+        ("svm", SVC(kernel="rbf", C=10.0, gamma="scale", random_state=42)),
+    ])
+    rf_clf = RandomForestClassifier(n_estimators=200, random_state=42, n_jobs=-1)
+    svm_clf.fit(X2, y)
+    rf_clf.fit(X2, y)
+
+    pad_x = (X2[:, 0].max() - X2[:, 0].min()) * 0.08
+    pad_y = (X2[:, 1].max() - X2[:, 1].min()) * 0.08
+    xx, yy = np.meshgrid(
+        np.linspace(X2[:, 0].min() - pad_x, X2[:, 0].max() + pad_x, 300),
+        np.linspace(X2[:, 1].min() - pad_y, X2[:, 1].max() + pad_y, 300),
+    )
+    grid = np.c_[xx.ravel(), yy.ravel()]
+
+    cmap_bg = ListedColormap(["#dbeafe", "#fef3c7"])
+    fig, axes = plt.subplots(1, 2, figsize=(12.2, 5.2), dpi=300, sharey=True)
+
+    paineis = [
+        (axes[0], svm_clf, "SVM (RBF + StandardScaler)\nFronteira curva e suave"),
+        (axes[1], rf_clf, "Random Forest (200 árvores)\nCortes ortogonais em degraus"),
+    ]
+    for ax, clf, titulo in paineis:
+        Z = clf.predict(grid).reshape(xx.shape)
+        ax.contourf(xx, yy, Z, alpha=0.55, cmap=cmap_bg)
+        ax.contour(xx, yy, Z, levels=[0.5], colors="#0f172a", linewidths=1.4, linestyles="--")
+
+        m_gar = y == 0
+        m_ban = y == 1
+        ax.scatter(X2[m_gar, 0], X2[m_gar, 1], c="#2563eb", edgecolors="white", s=34, linewidth=0.6, label="Garrafa PET (0)", zorder=3)
+        ax.scatter(X2[m_ban, 0], X2[m_ban, 1], c="#d97706", edgecolors="white", s=34, linewidth=0.6, label="Banana (1)", zorder=3)
+
+        acc_2d = float((clf.predict(X2) == y).mean() * 100.0)
+        ax.set_title(f"{titulo}\n(Acurácia no plano 2D: {acc_2d:.1f}%)", fontsize=10, fontweight="bold", pad=8)
+        ax.set_xlabel(f"Forma: {nome_x} (AUC={auc_x:.3f})", fontweight="bold")
+        ax.grid(True, linestyle=":", alpha=0.4)
+        ax.legend(loc="upper right", frameon=True, facecolor="white", fontsize=8.5)
+
+    axes[0].set_ylabel("Textura: GLCM Contraste (4 direções)", fontweight="bold")
+    fig.suptitle(
+        f"Fronteira de Decisão Didática (2 Features Reais: {nome_x} × GLCM Contraste)",
+        fontsize=12, fontweight="bold", y=1.01,
+    )
+    fig.tight_layout()
+    out = GRAF_DIR / "grafico_05_fronteira_2features.png"
+    fig.savefig(out, dpi=300, bbox_inches="tight")
+    plt.close(fig)
+    print(f"✅ Gerado: {out} (Forma={nome_x}, AUC={auc_x:.3f})")
+    return {"out": str(out), "feature_x": nome_x, "auc_x": auc_x, "feature_y": "Har_Contraste"}
+
+
+def grafico_06_fronteira_pca2d(destacar_arquivos: list[str] | None = None):
+    """
+    Gráfico 06 (Técnico — PCA 2D do Vetor Completo):
+      StandardScaler + PCA(n_components=2) sobre as 32 features (Forma + Textura).
+      Compara fronteiras SVM (destacando vetores de suporte) vs. Random Forest.
+      Destaca opcionalmente 2 imagens específicas (ou auto-seleciona 1 caso fácil e 1 difícil).
+    """
+    carregado = _carregar_features_completas()
+    if carregado is None:
+        print("⚠️ features_32_YOLO_Fix_g2.0.csv não encontrado; pulando gráfico 06.")
+        return None
+    arquivos, y, nomes, X = carregado
+
+    scaler = StandardScaler()
+    X_std = scaler.fit_transform(X)
+    pca = PCA(n_components=2, random_state=42)
+    X_pca = pca.fit_transform(X_std)
+    var1, var2 = pca.explained_variance_ratio_ * 100.0
+
+    svm_clf = SVC(kernel="rbf", C=10.0, gamma="scale", random_state=42)
+    rf_clf = RandomForestClassifier(n_estimators=200, random_state=42, n_jobs=-1)
+    svm_clf.fit(X_pca, y)
+    rf_clf.fit(X_pca, y)
+
+    # Seleção de 2 imagens para destaque (caso fácil e caso difícil)
+    destaques: list[tuple[int, str]] = []
+    if destacar_arquivos:
+        for arq in destacar_arquivos[:2]:
+            if arq in arquivos:
+                destaques.append((arquivos.index(arq), arq))
+    else:
+        margens = np.abs(svm_clf.decision_function(X_pca))
+        idx_facil = int(np.argmax(margens))
+        idx_dificil = int(np.argmin(margens))
+        destaques = [
+            (idx_facil, f"Fácil: {arquivos[idx_facil]}"),
+            (idx_dificil, f"Difícil: {arquivos[idx_dificil]}"),
+        ]
+
+    pad_x = (X_pca[:, 0].max() - X_pca[:, 0].min()) * 0.08
+    pad_y = (X_pca[:, 1].max() - X_pca[:, 1].min()) * 0.08
+    xx, yy = np.meshgrid(
+        np.linspace(X_pca[:, 0].min() - pad_x, X_pca[:, 0].max() + pad_x, 300),
+        np.linspace(X_pca[:, 1].min() - pad_y, X_pca[:, 1].max() + pad_y, 300),
+    )
+    grid = np.c_[xx.ravel(), yy.ravel()]
+
+    cmap_bg = ListedColormap(["#dbeafe", "#fef3c7"])
+    fig, axes = plt.subplots(1, 2, figsize=(12.4, 5.4), dpi=300, sharey=True)
+
+    paineis = [
+        (axes[0], svm_clf, True, f"SVM RBF no espaço PCA 2D\n({len(svm_clf.support_)} vetores de suporte destacados)"),
+        (axes[1], rf_clf, False, "Random Forest (200 árvores) no espaço PCA 2D\nParticionamento por eixos PC1/PC2"),
+    ]
+    for ax, clf, is_svm, titulo in paineis:
+        Z = clf.predict(grid).reshape(xx.shape)
+        ax.contourf(xx, yy, Z, alpha=0.52, cmap=cmap_bg)
+        ax.contour(xx, yy, Z, levels=[0.5], colors="#0f172a", linewidths=1.4, linestyles="--")
+
+        m_gar = y == 0
+        m_ban = y == 1
+        ax.scatter(X_pca[m_gar, 0], X_pca[m_gar, 1], c="#2563eb", edgecolors="white", s=32, linewidth=0.5, label="Garrafa PET (0)", zorder=3)
+        ax.scatter(X_pca[m_ban, 0], X_pca[m_ban, 1], c="#d97706", edgecolors="white", s=32, linewidth=0.5, label="Banana (1)", zorder=3)
+
+        if is_svm:
+            sv = clf.support_vectors_
+            ax.scatter(sv[:, 0], sv[:, 1], s=110, facecolors="none", edgecolors="#dc2626", linewidths=1.3, label="Vetores de Suporte", zorder=4)
+
+        marcadores = [("*", "#16a34a"), ("D", "#9333ea")]
+        for k, (idx_pt, rotulo) in enumerate(destaques):
+            mk, cor = marcadores[k % len(marcadores)]
+            px, py = X_pca[idx_pt, 0], X_pca[idx_pt, 1]
+            ax.scatter([px], [py], marker=mk, s=160, c=cor, edgecolors="#0f172a", linewidths=1.1, zorder=6)
+            ax.annotate(
+                rotulo,
+                xy=(px, py),
+                xytext=(10, 10 if k == 0 else -18),
+                textcoords="offset points",
+                fontsize=7.8,
+                fontweight="bold",
+                color="#0f172a",
+                bbox=dict(boxstyle="round,pad=0.25", fc="white", ec=cor, lw=1.0, alpha=0.92),
+                arrowprops=dict(arrowstyle="->", color=cor, lw=1.0),
+                zorder=7,
+            )
+
+        acc_pca = float((clf.predict(X_pca) == y).mean() * 100.0)
+        ax.set_title(f"{titulo}\n(Acurácia em PCA 2D: {acc_pca:.1f}%)", fontsize=9.8, fontweight="bold", pad=8)
+        ax.set_xlabel(f"PC1 ({var1:.1f}% da variância explicada)", fontweight="bold")
+        ax.grid(True, linestyle=":", alpha=0.4)
+        ax.legend(loc="upper right", frameon=True, facecolor="white", fontsize=8.0)
+
+    axes[0].set_ylabel(f"PC2 ({var2:.1f}% da variância explicada)", fontweight="bold")
+    fig.suptitle(
+        f"Fronteira de Decisão Técnica — PCA 2D sobre Vetor Completo ({len(nomes)} Features | Variância Acumulada: {var1 + var2:.1f}%)",
+        fontsize=11.5, fontweight="bold", y=1.01,
+    )
+    fig.tight_layout()
+    out = GRAF_DIR / "grafico_06_fronteira_pca2d.png"
+    fig.savefig(out, dpi=300, bbox_inches="tight")
+    plt.close(fig)
+    print(f"✅ Gerado: {out} (PC1={var1:.1f}%, PC2={var2:.1f}%, destaques={[d[1] for d in destaques]})")
+    return {"out": str(out), "var_pc1": var1, "var_pc2": var2, "destaques": [d[1] for d in destaques]}
+
+
 def main():
+    parser = argparse.ArgumentParser(description="Gera os gráficos de alta resolução para a defesa.")
+    parser.add_argument("--destacar", nargs="*", default=None, help="Nomes de até 2 arquivos para destacar no gráfico PCA 2D.")
+    parser.add_argument("--feature-forma", default=None, help="Nome da feature de Forma para o eixo X do gráfico 05.")
+    args = parser.parse_args()
+
     GRAF_DIR.mkdir(parents=True, exist_ok=True)
     grafico_01_evolucao_pipelines()
     grafico_02_ablacao_extratores()
+    grafico_02b_novos_extratores()
     grafico_03_heatmap_cm()
     grafico_04_heatmap_correlacao()
+    grafico_05_fronteira_2features(feature_forma=args.feature_forma)
+    grafico_06_fronteira_pca2d(destacar_arquivos=args.destacar)
 
 
 if __name__ == "__main__":

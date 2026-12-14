@@ -6,6 +6,9 @@ from collections import deque
 from pathlib import Path
 
 import cv2
+import matplotlib
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
 import numpy as np
 from PySide6.QtCore import Qt, QThread, QTimer, Signal
 from PySide6.QtGui import QFont, QImage, QPixmap
@@ -18,6 +21,7 @@ from PySide6.QtWidgets import (
     QGridLayout,
     QGroupBox,
     QHBoxLayout,
+    QHeaderView,
     QLabel,
     QListWidget,
     QListWidgetItem,
@@ -29,6 +33,8 @@ from PySide6.QtWidgets import (
     QSlider,
     QSplitter,
     QTabWidget,
+    QTableWidget,
+    QTableWidgetItem,
     QTextEdit,
     QVBoxLayout,
     QWidget,
@@ -44,6 +50,7 @@ from caracteristicas import (
     extrair_codigo_cadeia,
     extrair_haralick_glcm,
     extrair_lbp,
+    extrair_momentos_hu,
     extrair_vetor_caracteristicas,
     gerar_histograma_lbp_10bins,
     gerar_visualizacao_forma_invariante,
@@ -311,7 +318,9 @@ class EstudioPDIWindow(QMainWindow):
         self.gt_mask_atual: np.ndarray | None = None
         self.ultimo_res: dict | None = None
         self.etapa_selecionada: str = "entrada_rf"
-        self.modo_inspetor: str = "visual"  # "visual", "hist", "features"
+        self.modo_inspetor: str = "visual"  # "visual", "hist", "geom", "heatmap", "features", "hu", "vetor"
+        self._ultima_img_inspetor: np.ndarray | None = None
+        self._ultimo_titulo_export: str = ""
 
         # Modelo Classificador (RF ou SVM)
         self.rf_modelo = None
@@ -652,14 +661,18 @@ class EstudioPDIWindow(QMainWindow):
         self.btn_m_vis = QPushButton("🔍 Visual")
         self.btn_m_hist = QPushButton("📊 Histograma")
         self.btn_m_geom = QPushButton("📐 Geometria")
-        self.btn_m_heat = QPushButton("🔥 Mapa LBP + GLCM")
-        self.btn_m_feat = QPushButton("🧬 Gráficos Chain/LBP")
+        self.btn_m_heat = QPushButton("🔥 LBP + GLCM")
+        self.btn_m_feat = QPushButton("🧬 Chain/LBP")
+        self.btn_m_hu = QPushButton("🌀 Momentos Hu")
+        self.btn_m_vec = QPushButton("📦 Vetor Final")
         for b, m in [
             (self.btn_m_vis, "visual"),
             (self.btn_m_hist, "hist"),
             (self.btn_m_geom, "geom"),
             (self.btn_m_heat, "heatmap"),
             (self.btn_m_feat, "features"),
+            (self.btn_m_hu, "hu"),
+            (self.btn_m_vec, "vetor"),
         ]:
             b.setProperty("variant", "secondary")
             b.clicked.connect(lambda _=False, modo=m: self._mudar_modo_inspetor(modo))
@@ -667,11 +680,32 @@ class EstudioPDIWindow(QMainWindow):
         modo_row.addStretch()
         insp_lay.addLayout(modo_row)
 
+        export_row = QHBoxLayout()
+        self.btn_export_slide = QPushButton("💾 Exportar figura para slide (PNG)")
+        self.btn_export_slide.setProperty("variant", "primary")
+        self.btn_export_slide.clicked.connect(self._exportar_figura_slide)
+        export_row.addWidget(self.btn_export_slide)
+        self.lbl_export_status = QLabel("")
+        self.lbl_export_status.setStyleSheet("color: #047857; font-size: 11px; font-weight: 600;")
+        export_row.addWidget(self.lbl_export_status, stretch=1)
+        insp_lay.addLayout(export_row)
+
         self.lbl_insp_img = QLabel("Selecione ou abra uma imagem")
         self.lbl_insp_img.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.lbl_insp_img.setMinimumHeight(250)
         self.lbl_insp_img.setStyleSheet("background-color: #0f172a; color: #94a3b8; border-radius: 8px;")
         insp_lay.addWidget(self.lbl_insp_img, stretch=1)
+
+        self.tbl_vetor = QTableWidget(0, 3)
+        self.tbl_vetor.setHorizontalHeaderLabels(["Feature", "Grupo", "Valor"])
+        self.tbl_vetor.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
+        self.tbl_vetor.horizontalHeader().setSectionResizeMode(1, QHeaderView.ResizeMode.ResizeToContents)
+        self.tbl_vetor.horizontalHeader().setSectionResizeMode(2, QHeaderView.ResizeMode.ResizeToContents)
+        self.tbl_vetor.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
+        self.tbl_vetor.setAlternatingRowColors(True)
+        self.tbl_vetor.setMinimumHeight(250)
+        self.tbl_vetor.setVisible(False)
+        insp_lay.addWidget(self.tbl_vetor, stretch=1)
 
         self.lbl_math = QLabel("Fórmula e dados matemáticos da etapa selecionada aparecerão aqui.")
         self.lbl_math.setWordWrap(True)
@@ -1105,13 +1139,102 @@ class EstudioPDIWindow(QMainWindow):
         self.modo_inspetor = modo
         self._atualizar_inspetor()
 
+    def _classificar_grupo_feature(self, nome: str) -> str:
+        n = nome.lower()
+        if any(k in n for k in ("lbp", "glcm", "haralick", "contraste", "homogeneidade", "energia", "correlacao")):
+            return "Textura"
+        return "Forma"
+
+    def _renderizar_figura_hu(self, hu_log: list[float], titulo_img: str = "") -> np.ndarray:
+        """Gera imagem BGR de alta nitidez com barras dos 7 Momentos de Hu (escala log)."""
+        labels = ["φ1", "φ2", "φ3", "φ4", "φ5", "φ6", "φ7"]
+        cores = ["#2563eb", "#0891b2", "#7c3aed", "#7c3aed", "#7c3aed", "#7c3aed", "#dc2626"]
+        fig, ax = plt.subplots(figsize=(6.8, 3.4), dpi=160)
+        x = np.arange(7)
+        bars = ax.bar(x, hu_log, color=cores, edgecolor="white", width=0.62)
+        ax.axhline(0, color="#64748b", linewidth=0.9)
+        for bar, val in zip(bars, hu_log):
+            y_pos = val + (0.25 if val >= 0 else -0.25)
+            va = "bottom" if val >= 0 else "top"
+            ax.text(bar.get_x() + bar.get_width() / 2, y_pos, f"{val:.2f}",
+                    ha="center", va=va, fontsize=8, fontweight="bold", color="#0f172a")
+        ax.set_xticks(x)
+        ax.set_xticklabels(labels, fontsize=10, fontweight="bold")
+        ax.set_ylabel("-sign(h)·log10(|h|)", fontsize=9, fontweight="bold")
+        suf = f" — {titulo_img}" if titulo_img else ""
+        ax.set_title(f"7 Momentos Invariantes de Hu (Escala Log){suf}", fontsize=10, fontweight="bold")
+        ax.grid(axis="y", linestyle="--", alpha=0.35)
+        ax.margins(y=0.18)
+        fig.tight_layout()
+        fig.canvas.draw()
+        buf = np.asarray(fig.canvas.buffer_rgba(), dtype=np.uint8)
+        bgr = cv2.cvtColor(buf[:, :, :3], cv2.COLOR_RGB2BGR)
+        plt.close(fig)
+        return bgr
+
+    def _renderizar_figura_vetor(self, nomes: list[str], valores: np.ndarray, titulo_img: str = "") -> np.ndarray:
+        """Renderiza visualização horizontal compacta do vetor final concatenado (Forma + Textura) para exportação."""
+        n = len(nomes)
+        fig_h = max(3.6, min(10.0, 0.28 * n + 1.4))
+        fig, ax = plt.subplots(figsize=(7.2, fig_h), dpi=180)
+        y = np.arange(n)
+        cores = ["#2563eb" if self._classificar_grupo_feature(nm) == "Forma" else "#9333ea" for nm in nomes]
+        ax.barh(y, valores, color=cores, edgecolor="white", height=0.72)
+        ax.axvline(0, color="#64748b", linewidth=0.8)
+        ax.set_yticks(y)
+        ax.set_yticklabels(nomes, fontsize=7.5)
+        ax.invert_yaxis()
+        ax.set_xlabel("Valor da Feature (Vetor de Entrada do Classificador)", fontsize=8.5, fontweight="bold")
+        suf = f" — {titulo_img}" if titulo_img else ""
+        ax.set_title(f"Vetor Final Concatenado ({n} dims: Azul=Forma | Roxo=Textura){suf}", fontsize=9.5, fontweight="bold")
+        ax.grid(axis="x", linestyle="--", alpha=0.35)
+        fig.tight_layout()
+        fig.canvas.draw()
+        buf = np.asarray(fig.canvas.buffer_rgba(), dtype=np.uint8)
+        bgr = cv2.cvtColor(buf[:, :, :3], cv2.COLOR_RGB2BGR)
+        plt.close(fig)
+        return bgr
+
+    def _exportar_figura_slide(self):
+        """Salva a visualização atual do inspetor em alta resolução (300 DPI) em resultados/slides_export/."""
+        if self._ultima_img_inspetor is None:
+            QMessageBox.information(self, "Exportar", "Carregue uma imagem antes de exportar a figura.")
+            return
+
+        out_dir = Path(__file__).resolve().parents[1] / "resultados" / "slides_export"
+        out_dir.mkdir(parents=True, exist_ok=True)
+
+        stem = Path(self.caminho_atual).stem if self.caminho_atual else "webcam"
+        ts = time.strftime("%Y%m%d_%H%M%S")
+        out_path = out_dir / f"{stem}_{self.modo_inspetor}_{ts}.png"
+
+        img_rgb = cv2.cvtColor(self._ultima_img_inspetor, cv2.COLOR_BGR2RGB)
+        h, w = img_rgb.shape[:2]
+        fig_w = max(8.0, w / 100.0)
+        fig_h = max(4.5, fig_w * (h / max(w, 1)))
+        fig, ax = plt.subplots(figsize=(fig_w, fig_h), dpi=300)
+        ax.imshow(img_rgb)
+        ax.axis("off")
+        if self._ultimo_titulo_export:
+            ax.set_title(self._ultimo_titulo_export, fontsize=11, fontweight="bold", pad=8)
+        fig.tight_layout(pad=0.3)
+        fig.savefig(out_path, dpi=300, bbox_inches="tight", facecolor="white")
+        plt.close(fig)
+
+        self.lbl_export_status.setText(f"✅ Salvo (300 DPI): resultados/slides_export/{out_path.name}")
+
     def _atualizar_inspetor(self):
         if self.ultimo_res is None:
             return
         res = self.ultimo_res
         cfg = self._cfg_pipeline_atual()
+        nome_arq = Path(self.caminho_atual).name if self.caminho_atual else "Webcam"
 
-        # Imagem do Inspetor
+        # Alterna visibilidade entre imagem e tabela de vetor
+        self.lbl_insp_img.setVisible(self.modo_inspetor != "vetor")
+        self.tbl_vetor.setVisible(self.modo_inspetor == "vetor")
+
+        # Imagem / Conteúdo do Inspetor
         if self.modo_inspetor == "hist":
             hist_img = gerar_histograma_canal(
                 res["preproc_roi"],
@@ -1121,9 +1244,13 @@ class EstudioPDIWindow(QMainWindow):
                 mostrar_otsu=True,
             )
             hist_bgr = cv2.cvtColor(hist_img, cv2.COLOR_RGB2BGR)
+            self._ultima_img_inspetor = hist_bgr
+            self._ultimo_titulo_export = f"Histograma Canal {cfg['canal']} — {nome_arq}"
             self.lbl_insp_img.setPixmap(cv2_to_qpixmap(hist_bgr, 600, 320))
         elif self.modo_inspetor == "geom":
             geom_bgr, g_info, _ = gerar_visualizacao_forma_invariante(res["mask_feat"])
+            self._ultima_img_inspetor = geom_bgr
+            self._ultimo_titulo_export = f"Geometria Invariante — {nome_arq}"
             self.lbl_insp_img.setPixmap(cv2_to_qpixmap(geom_bgr, 620, 320))
             self.lbl_math.setText(
                 f"<b>📐 Explicabilidade Geométrica (Pipeline C — Invariante à Escala e Rotação):</b><br>"
@@ -1144,17 +1271,20 @@ class EstudioPDIWindow(QMainWindow):
             mapa_bgr = cv2.resize(cv2.cvtColor(lbp_res["mapa_lbp"], cv2.COLOR_RGB2BGR), (300, 240))
             glcm_bgr = cv2.resize(cv2.cvtColor(har_res["img_heatmap"], cv2.COLOR_RGB2BGR), (240, 240))
             cv2.putText(mapa_bgr, "Mapa Espacial LBP (INFERNO)", (8, 20), cv2.FONT_HERSHEY_SIMPLEX, 0.48, (255, 255, 255), 1, cv2.LINE_AA)
-            cv2.putText(glcm_bgr, "Heatmap GLCM (VIRIDIS)", (8, 20), cv2.FONT_HERSHEY_SIMPLEX, 0.48, (255, 255, 255), 1, cv2.LINE_AA)
+            cv2.putText(glcm_bgr, "GLCM Media 4-dir (VIRIDIS)", (8, 20), cv2.FONT_HERSHEY_SIMPLEX, 0.46, (255, 255, 255), 1, cv2.LINE_AA)
             sep = np.full((240, 8, 3), 15, dtype=np.uint8)
             combo = np.hstack([mapa_bgr, sep, glcm_bgr])
+            self._ultima_img_inspetor = combo
+            self._ultimo_titulo_export = f"Textura LBP + GLCM 4 Direcoes — {nome_arq}"
             self.lbl_insp_img.setPixmap(cv2_to_qpixmap(combo, 640, 300))
             m = har_res["metricas"]
             self.lbl_math.setText(
-                f"<b>🔥 Mapas de Calor de Textura (LBP Espacial + Matriz GLCM):</b><br>"
-                f"• <b>Mapa LBP (esquerda)</b>: cada pixel codifica micro-bordas/vincos/reflexos na vizinhança 3×3 (garrafas plásticas têm reflexos especulares e vincos; bananas têm casca mais uniforme).<br>"
-                f"• <b>Heatmap GLCM (direita)</b>: concentração na diagonal = superfície homogênea. "
-                f"<b>Contraste</b>={m['Contraste']:.2f} | <b>Homogeneidade</b>={m['Homogeneidade']:.3f} | "
-                f"<b>Energia</b>={m['Energia']:.3f} | <b>Correlação</b>={m['Correlacao']:.3f}."
+                f"<b>🔥 Mapas de Calor de Textura (LBP Espacial + GLCM Invariante à Rotação — 4 direções: 0°, 45°, 90°, 135°):</b><br>"
+                f"• <b>Mapa LBP (esquerda)</b>: cada pixel codifica micro-bordas/vincos/reflexos na vizinhança 3×3.<br>"
+                f"• <b>Heatmap GLCM média (direita)</b>: concentração na diagonal = superfície homogênea. "
+                f"<b>Contraste</b>={m['Contraste']:.2f} | <b>Dissim.</b>={m['Dissimilaridade']:.2f} | "
+                f"<b>Homog.</b>={m['Homogeneidade']:.3f} | <b>Energia</b>={m['Energia']:.3f} | "
+                f"<b>ASM</b>={m['ASM']:.4f} | <b>Correlação</b>={m['Correlacao']:.3f}."
             )
             return
         elif self.modo_inspetor == "features":
@@ -1173,9 +1303,59 @@ class EstudioPDIWindow(QMainWindow):
                 h_img = cv2.resize(cv2.cvtColor(cadeia["img_histograma"], cv2.COLOR_RGB2BGR), (310, 220))
                 l_img = cv2.resize(cv2.cvtColor(lbp["img_histograma"], cv2.COLOR_RGB2BGR), (310, 220))
             combo = np.hstack([h_img, l_img])
+            self._ultima_img_inspetor = combo
+            self._ultimo_titulo_export = f"Descritores Chain/LBP — {nome_arq}"
             self.lbl_insp_img.setPixmap(cv2_to_qpixmap(combo, 640, 300))
+        elif self.modo_inspetor == "hu":
+            hu_res = extrair_momentos_hu(res["mask_feat"])
+            hu_log = hu_res["log"]
+            hu_bgr = self._renderizar_figura_hu(hu_log, titulo_img=nome_arq)
+            self._ultima_img_inspetor = hu_bgr
+            self._ultimo_titulo_export = f"Momentos de Hu (Escala Log) — {nome_arq}"
+            self.lbl_insp_img.setPixmap(cv2_to_qpixmap(hu_bgr, 640, 320))
+            vals_str = " | ".join([f"<b>φ{i+1}</b>={v:.3f}" for i, v in enumerate(hu_log)])
+            self.lbl_math.setText(
+                f"<b>🌀 7 Momentos Invariantes de Hu (Escala Log — Invariantes a Translação, Escala e Rotação):</b><br>"
+                f"{vals_str}<br>"
+                f"<b>Legenda:</b> "
+                f"<span style='color:#2563eb'><b>φ₁</b>: espalhamento/inércia</span> · "
+                f"<span style='color:#0891b2'><b>φ₂</b>: alongamento</span> · "
+                f"<span style='color:#7c3aed'><b>φ₃–φ₆</b>: assimetria</span> · "
+                f"<span style='color:#dc2626'><b>φ₇</b>: reflexão (muda de sinal em espelhamento)</span>."
+            )
+            return
+        elif self.modo_inspetor == "vetor":
+            ativos = self._extratores_ativos()
+            nomes = nomes_features(ativos)
+            vetor = extrair_vetor_caracteristicas(res["roi_bgr_feat"], res["mask_feat"], extratores=ativos)
+            self.tbl_vetor.setRowCount(len(nomes))
+            n_forma, n_tex = 0, 0
+            for idx, (nm, val) in enumerate(zip(nomes, vetor)):
+                grp = self._classificar_grupo_feature(nm)
+                if grp == "Forma":
+                    n_forma += 1
+                else:
+                    n_tex += 1
+                self.tbl_vetor.setItem(idx, 0, QTableWidgetItem(nm))
+                self.tbl_vetor.setItem(idx, 1, QTableWidgetItem(grp))
+                it_val = QTableWidgetItem(f"{float(val):.5f}")
+                it_val.setTextAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+                self.tbl_vetor.setItem(idx, 2, it_val)
+            self._ultima_img_inspetor = self._renderizar_figura_vetor(nomes, vetor, titulo_img=nome_arq)
+            self._ultimo_titulo_export = f"Vetor Final ({len(nomes)} features) — {nome_arq}"
+            self.lbl_math.setText(
+                f"<b>📦 Vetor Final Concatenado (Entrada do Classificador):</b> "
+                f"<b>{len(nomes)} features</b> no total — "
+                f"<span style='color:#2563eb'><b>{n_forma} de Forma</b></span> + "
+                f"<span style='color:#9333ea'><b>{n_tex} de Textura</b></span> "
+                f"(Extratores ativos: <code>{', '.join(ativos)}</code>). "
+                f"Use o botão acima para exportar o gráfico completo deste vetor em 300 DPI."
+            )
+            return
         else:
             mat = res.get(self.etapa_selecionada)
+            self._ultima_img_inspetor = mat
+            self._ultimo_titulo_export = f"Etapa {self.etapa_selecionada} — {nome_arq}"
             self.lbl_insp_img.setPixmap(cv2_to_qpixmap(mat, 600, 320))
 
         # Explicação Matemática contextualizada pela etapa

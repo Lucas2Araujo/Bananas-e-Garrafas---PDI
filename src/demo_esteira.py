@@ -45,14 +45,35 @@ MODELO_PADRAO = RAIZ / "dataset" / "modelo_pdi.pkl"
 MODELOS_DEMO_DIR = RAIZ / "dataset" / "modelos_demo"
 
 PRESETS_DEMO: dict[str, dict] = {
+    "v_forma_glcm_gabor_svm": {
+        "titulo": "🏆 Novo Campeão — Canal V + Forma_Inv + GLCM + Gabor (SVM)",
+        "tipo_modelo": "svm",
+        "extratores": ("forma_inv", "haralick", "gabor"),
+        "cfg": {
+            "modo_roi": "YOLO + Fallback PDI",
+            "padding_roi": 10,
+            "canal": "V",
+            "gamma": 1.5,
+            "filtro": "Gaussiano",
+            "filtro_ksize": 5,
+            "ordem_preproc": "filtro_gamma",
+            "metodo_seg": "Otsu",
+            "orientacao": "Auto (Bordas)",
+            "morfologia": "Fechamento",
+            "morf_ksize": 5,
+            "region_filling": True,
+            "resize_max_lado": 256,
+            "resize_pos": "antes_seg",
+        },
+    },
     "forma_glcm_svm": {
-        "titulo": "🏆 Campeão 1 — Forma_Inv + GLCM (SVM)",
+        "titulo": "🥈 Campeão Clássico — Canal V + Forma_Inv + GLCM (SVM)",
         "tipo_modelo": "svm",
         "extratores": ("forma_inv", "haralick"),
         "cfg": {
             "modo_roi": "YOLO + Fallback PDI",
             "padding_roi": 10,
-            "canal": "GRAY",
+            "canal": "V",
             "gamma": 1.5,
             "filtro": "Gaussiano",
             "filtro_ksize": 5,
@@ -466,8 +487,8 @@ def processar_frame(
     cfg = {
         "modo_roi": "PDI Clássico",
         "padding_roi": 10,
-        "canal": "GRAY",
-        "gamma": 2.0,
+        "canal": "V",
+        "gamma": 1.5,
         "filtro": "Gaussiano",
         "filtro_ksize": 5,
         "ordem_preproc": "filtro_gamma",

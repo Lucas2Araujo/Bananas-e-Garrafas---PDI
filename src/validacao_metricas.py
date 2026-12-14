@@ -1,7 +1,10 @@
+import csv
 from pathlib import Path
 import time
 import cv2
 import numpy as np
+from sklearn.cluster import KMeans
+from sklearn.decomposition import PCA
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.metrics import accuracy_score, confusion_matrix, f1_score, precision_score, recall_score
 from sklearn.model_selection import StratifiedKFold, cross_val_predict
@@ -33,14 +36,26 @@ def nomes_features(extratores=("chain", "lbp")) -> list[str]:
     if "forma_inv" in extratores:
         nomes.extend([f"ChainDiff_{i}" for i in range(8)])
         nomes.extend(["Compacidade", "Solidez", "AspectRatio_MinRect"])
+    if "excentricidade" in extratores:
+        nomes.append("Excentricidade")
+    if "fourier" in extratores:
+        nomes.extend([f"Fourier_{i + 2}" for i in range(12)])
     if "lbp" in extratores:
         nomes.extend([f"LBP_{i}" for i in range(10)])
     if "lbp_roi" in extratores:
         nomes.extend([f"LBP_{i}" for i in range(10)])
     if "hu" in extratores:
         nomes.extend([f"Hu_{i + 1}" for i in range(7)])
+    if "hu_inv" in extratores:
+        nomes.extend([f"Hu_{i + 1}" for i in range(7)] + ["Compacidade", "Solidez", "AspectRatio_MinRect", "Excentricidade"])
     if "haralick" in extratores:
         nomes.extend(["Har_Contraste", "Har_Homog", "Har_Energia", "Har_Correl"])
+    if "hog" in extratores:
+        nomes.extend([f"HOG_{i}" for i in range(324)])
+    if "gabor" in extratores:
+        for freq in ("f010", "f025"):
+            for ang in ("0", "45", "90", "135"):
+                nomes.extend([f"Gabor_{freq}_{ang}_mean", f"Gabor_{freq}_{ang}_std"])
     return nomes
 
 
@@ -51,14 +66,24 @@ def grupos_features(extratores=("chain", "lbp")) -> list[str]:
         grupos.extend(["Forma"] * 19)
     if "forma_inv" in extratores:
         grupos.extend(["Forma"] * 11)
+    if "excentricidade" in extratores:
+        grupos.extend(["Forma"] * 1)
+    if "fourier" in extratores:
+        grupos.extend(["Forma"] * 12)
     if "lbp" in extratores:
         grupos.extend(["Textura"] * 10)
     if "lbp_roi" in extratores:
         grupos.extend(["Textura"] * 10)
     if "hu" in extratores:
         grupos.extend(["Forma"] * 7)
+    if "hu_inv" in extratores:
+        grupos.extend(["Forma"] * 11)
     if "haralick" in extratores:
         grupos.extend(["Textura"] * 4)
+    if "hog" in extratores:
+        grupos.extend(["Forma"] * 324)
+    if "gabor" in extratores:
+        grupos.extend(["Textura"] * 16)
     return grupos
 
 
@@ -97,19 +122,80 @@ def _preparar_par_gt_para_extracao(img_bgr, gt_mask, rect_roi, cfg_pipeline):
     return img_res, gt_res
 
 
-def _criar_classificador(tipo_modelo: str = "rf"):
+def _carregar_subclasses_catalog() -> dict[str, str]:
+    """Lê a coluna 'subclass' (ou 'subclasse') do dataset/catalog.csv, se disponível."""
+    catalog_path = DATASET_DIR / "catalog.csv"
+    if not catalog_path.exists():
+        return {}
+    mapa: dict[str, str] = {}
+    try:
+        with open(catalog_path, newline="", encoding="utf-8") as f:
+            for row in csv.DictReader(f):
+                fp = (row.get("filepath") or "").strip()
+                sub = (row.get("subclass") or row.get("subclasse") or "").strip()
+                if fp and sub:
+                    mapa[fp] = sub
+    except Exception:
+        return {}
+    return mapa
+
+
+def gerar_variantes_fotometricas(
+    img_bgr: np.ndarray,
+    n_variantes: int = 3,
+    seed: int = 42,
+) -> list[np.ndarray]:
+    """
+    Gera variantes fotométricas (brilho/contraste, gama e ruído gaussiano leve)
+    para aumento de dados compatível com PDI clássico (Otsu + Forma + Haralick).
+    """
+    if n_variantes <= 0:
+        return []
+    rng = np.random.default_rng(seed)
+    variantes: list[np.ndarray] = []
+
+    for _ in range(n_variantes):
+        # 1. Brilho e contraste leves (simula variação de iluminação na esteira)
+        alpha = float(rng.uniform(0.85, 1.18))
+        beta = float(rng.uniform(-18.0, 18.0))
+        aug = cv2.convertScaleAbs(img_bgr, alpha=alpha, beta=beta)
+
+        # 2. Correção gama leve (altera resposta de tons médios/escuros no Otsu)
+        gamma = float(rng.uniform(0.82, 1.25))
+        inv_g = 1.0 / gamma
+        lut = np.array([((i / 255.0) ** inv_g) * 255.0 for i in range(256)], dtype=np.uint8)
+        aug = cv2.LUT(aug, lut)
+
+        # 3. Ruído gaussiano leve (simula sensor de webcam)
+        sigma = float(rng.uniform(3.0, 7.0))
+        ruido = rng.normal(0.0, sigma, aug.shape).astype(np.float32)
+        aug = np.clip(aug.astype(np.float32) + ruido, 0, 255).astype(np.uint8)
+        variantes.append(aug)
+
+    return variantes
+
+
+def _criar_classificador(tipo_modelo: str = "rf", pca_componentes: int | None = None):
     if tipo_modelo == "svm":
-        return Pipeline([
-            ("scaler", StandardScaler()),
-            ("svm", SVC(kernel="rbf", class_weight="balanced", random_state=42)),
-        ])
-    return RandomForestClassifier(
+        steps = [("scaler", StandardScaler())]
+        if pca_componentes is not None and pca_componentes > 0:
+            steps.append(("pca", PCA(n_components=pca_componentes, random_state=42)))
+        steps.append(("svm", SVC(kernel="rbf", class_weight="balanced", random_state=42)))
+        return Pipeline(steps)
+    rf = RandomForestClassifier(
         n_estimators=100,
         max_depth=5,
         min_samples_leaf=2,
         class_weight="balanced",
         random_state=42,
     )
+    if pca_componentes is not None and pca_componentes > 0:
+        return Pipeline([
+            ("scaler", StandardScaler()),
+            ("pca", PCA(n_components=pca_componentes, random_state=42)),
+            ("rf", rf),
+        ])
+    return rf
 
 
 def avaliar_modelo_cv(
@@ -121,10 +207,19 @@ def avaliar_modelo_cv(
     tipo_modelo: str = "rf",
     X_grab_arr: np.ndarray | None = None,
     n_splits: int = 5,
+    X_aug_arr: np.ndarray | None = None,
+    y_aug_arr: np.ndarray | None = None,
+    orig_idx_aug: np.ndarray | None = None,
+    k_subclusters: int = 0,
+    subclasses_arr: np.ndarray | None = None,
+    pca_componentes: int | None = None,
 ) -> dict:
     """
     Avalia RF ou SVM (kernel RBF com StandardScaler dentro do fold) sob Stratified K-Fold CV.
-    Garante ausência de data leakage: versões GT e Pipeline da mesma imagem nunca se dividem entre treino e teste.
+    Garante ausência de data leakage: versões GT, Pipeline e Aumentadas da mesma imagem
+    nunca se dividem entre treino e teste.
+    Quando k_subclusters >= 2, descobre K sub-clusters por classe via KMeans apenas no treino
+    do fold, treina um classificador multiclasse e mapeia a predição de volta para {0, 1}.
     """
     cv = StratifiedKFold(n_splits=n_splits, shuffle=True, random_state=42)
     y_pred = np.zeros_like(y_arr)
@@ -151,9 +246,56 @@ def avaliar_modelo_cv(
             X_tr, y_tr = X_pipe_arr[train_idx], y_arr[train_idx]
             X_te = X_pipe_arr[test_idx]
 
-        clf = _criar_classificador(tipo_modelo)
-        clf.fit(X_tr, y_tr)
-        preds_fold = clf.predict(X_te)
+        # Data Augmentation fotométrico estritamente no fold de treino (zero data leakage)
+        sub_tr = subclasses_arr[train_idx] if subclasses_arr is not None else None
+        if (
+            X_aug_arr is not None
+            and y_aug_arr is not None
+            and orig_idx_aug is not None
+            and len(X_aug_arr) > 0
+            and modo_experimento in ("pipeline_para_pipeline", "gt_mais_pipeline_para_pipeline")
+        ):
+            mask_aug = np.isin(orig_idx_aug, train_idx)
+            if np.any(mask_aug):
+                X_tr = np.vstack([X_tr, X_aug_arr[mask_aug]])
+                y_tr = np.concatenate([y_tr, y_aug_arr[mask_aug]])
+                if sub_tr is not None:
+                    sub_tr = np.concatenate([sub_tr, subclasses_arr[orig_idx_aug[mask_aug]]])
+
+        clf = _criar_classificador(tipo_modelo, pca_componentes=pca_componentes)
+
+        # Opção A: subclasses semânticas explícitas (ex.: rotuladas via CLIP no catalog.csv)
+        if sub_tr is not None and len(np.unique(sub_tr)) > 2:
+            # Mapeia cada subclasse única para um ID inteiro e guarda sua classe binária pai
+            uniq_subs = sorted(set(sub_tr.tolist()))
+            sub_to_id = {s: idx for idx, s in enumerate(uniq_subs)}
+            id_to_bin = {}
+            for s in uniq_subs:
+                id_to_bin[sub_to_id[s]] = int(y_tr[sub_tr == s][0])
+            y_tr_sub = np.array([sub_to_id[s] for s in sub_tr], dtype=np.int64)
+            clf.fit(X_tr, y_tr_sub)
+            preds_sub = clf.predict(X_te)
+            preds_fold = np.array([id_to_bin[int(p)] for p in preds_sub], dtype=np.int64)
+        # Opção B: sub-clusters automáticos intra-classe via KMeans (sem precisar rotular)
+        elif k_subclusters >= 2:
+            scaler_k = StandardScaler()
+            X_tr_norm = scaler_k.fit_transform(X_tr)
+            y_tr_sub = np.zeros_like(y_tr)
+            for cls_id in (0, 1):
+                idx_c = np.where(y_tr == cls_id)[0]
+                if len(idx_c) >= k_subclusters:
+                    km = KMeans(n_clusters=k_subclusters, n_init=10, random_state=42)
+                    c_labels = km.fit_predict(X_tr_norm[idx_c])
+                    y_tr_sub[idx_c] = cls_id * k_subclusters + c_labels
+                else:
+                    y_tr_sub[idx_c] = cls_id * k_subclusters
+            clf.fit(X_tr, y_tr_sub)
+            preds_sub = clf.predict(X_te)
+            preds_fold = (preds_sub >= k_subclusters).astype(np.int64)
+        else:
+            clf.fit(X_tr, y_tr)
+            preds_fold = clf.predict(X_te)
+
         y_pred[test_idx] = preds_fold
 
         yt_f = y_arr[test_idx]
@@ -226,13 +368,17 @@ def extrair_dataset_pipeline(
     extratores=("chain", "lbp"),
     incluir_grabcut: bool = False,
     roi_cache: dict | None = None,
+    n_aug: int = 0,
+    aug_seed: int = 42,
 ) -> dict:
     """
     Executa o pipeline configurado sobre todas as imagens rotuladas (com máscara GT).
-    Retorna X_gt, X_pipe, X_grab (opcional), y, IoU/Dice, tempos e metadados.
+    Retorna X_gt, X_pipe, X_grab (opcional), X_pipe_aug (opcional), y, IoU/Dice, tempos e metadados.
     """
     X_gt, X_pipe, X_grab, y_list = [], [], [], []
+    X_pipe_aug, y_aug_list, orig_idx_aug = [], [], []
     ious, dices, tempos_ms, metadados = [], [], [], []
+    mapa_subclasses = _carregar_subclasses_catalog()
 
     for sub, label in CLASSES:
         img_dir = DATASET_DIR / sub
@@ -270,12 +416,14 @@ def extrair_dataset_pipeline(
             ious.append(iou)
             dices.append(dice)
             tempos_ms.append((t1 - t0) * 1000.0)
+            rel_fp = f"{sub}/{img_path.name}"
+            idx_atual = len(y_list)
             metadados.append({
                 "caminho": str(img_path),
                 "nome": img_path.name,
                 "classe_pasta": sub,
                 "classe_id": label,
-                "subclasse": "",
+                "subclasse": mapa_subclasses.get(rel_fp, ""),
                 "iou": iou,
                 "dice": dice,
             })
@@ -284,6 +432,26 @@ def extrair_dataset_pipeline(
             img_gt_feat, gt_feat = _preparar_par_gt_para_extracao(img, gt, res["rect_roi"], cfg_pipeline)
             X_gt.append(extrair_vetor_caracteristicas(img_gt_feat, gt_feat, extratores=extratores))
             X_pipe.append(extrair_vetor_caracteristicas(res["roi_bgr_feat"], res["mask_feat"], extratores=extratores))
+
+            if n_aug > 0:
+                rx, ry, rw, rh = res["rect_roi"]
+                roi_crop = img[ry : ry + rh, rx : rx + rw]
+                # Reduz ROI muito grande (ex.: 4080x3060) antes do ruído gaussiano para manter velocidade
+                max_lado_aug = cfg_pipeline.get("resize_max_lado") or 512
+                roi_base = redimensionar_proporcional(roi_crop, max_lado=int(max_lado_aug), eh_mascara=False)
+                h_b, w_b = roi_base.shape[:2]
+                cfg_aug = dict(cfg_pipeline)
+                cfg_aug["modo_roi"] = "Sem ROI"
+                cfg_aug["rect_roi_forcado"] = (0, 0, w_b, h_b)
+                cfg_aug["label_roi_forcado"] = res["label_roi"]
+                variantes = gerar_variantes_fotometricas(roi_base, n_variantes=n_aug, seed=aug_seed + idx_atual * 101)
+                for img_var in variantes:
+                    res_var = executar_pipeline_unificado(img_var, **cfg_aug)
+                    X_pipe_aug.append(
+                        extrair_vetor_caracteristicas(res_var["roi_bgr_feat"], res_var["mask_feat"], extratores=extratores)
+                    )
+                    y_aug_list.append(label)
+                    orig_idx_aug.append(idx_atual)
 
             if incluir_grabcut:
                 mask_gc = aplicar_grabcut(img, rect_xywh=res["rect_roi"] if cfg_pipeline.get("modo_roi") != "Sem ROI" else None)
@@ -299,6 +467,9 @@ def extrair_dataset_pipeline(
         "X_gt": np.vstack(X_gt).astype(np.float32),
         "X_pipe": np.vstack(X_pipe).astype(np.float32),
         "X_grab": np.vstack(X_grab).astype(np.float32) if incluir_grabcut and X_grab else None,
+        "X_pipe_aug": np.vstack(X_pipe_aug).astype(np.float32) if X_pipe_aug else None,
+        "y_aug": np.array(y_aug_list, dtype=np.int64) if y_aug_list else None,
+        "orig_idx_aug": np.array(orig_idx_aug, dtype=np.int64) if orig_idx_aug else None,
         "y": np.array(y_list, dtype=np.int64),
         "ious": ious,
         "dices": dices,
@@ -313,6 +484,9 @@ def executar_validacao_pipeline(
     modo_experimento: str = "gt_para_pipeline",
     tipo_modelo: str = "rf",
     roi_cache: dict | None = None,
+    n_aug: int = 0,
+    k_subclusters: int = 0,
+    usar_subclasses_csv: bool = False,
 ) -> dict:
     """
     Avalia o pipeline unificado em todo o dataset rotulado.
@@ -323,6 +497,7 @@ def executar_validacao_pipeline(
         extratores=extratores,
         incluir_grabcut=(modo_experimento == "grabcut_para_pipeline"),
         roi_cache=roi_cache,
+        n_aug=n_aug,
     )
     if "erro" in dados:
         return dados
@@ -331,6 +506,12 @@ def executar_validacao_pipeline(
     n_splits = min(5, int(np.bincount(y_arr).min()))
     if n_splits < 2:
         return {"erro": "É necessário ter pelo menos 2 amostras de cada classe."}
+
+    subclasses_arr = None
+    if usar_subclasses_csv:
+        subs = [m.get("subclasse", "") for m in dados["metadados"]]
+        if all(bool(s) for s in subs):
+            subclasses_arr = np.array(subs)
 
     res_cls = avaliar_modelo_cv(
         X_gt_arr=dados["X_gt"],
@@ -341,6 +522,11 @@ def executar_validacao_pipeline(
         tipo_modelo=tipo_modelo,
         X_grab_arr=dados["X_grab"],
         n_splits=n_splits,
+        X_aug_arr=dados.get("X_pipe_aug"),
+        y_aug_arr=dados.get("y_aug"),
+        orig_idx_aug=dados.get("orig_idx_aug"),
+        k_subclusters=k_subclusters,
+        subclasses_arr=subclasses_arr,
     )
 
     nomes_cls = {0: "Garrafa", 1: "Banana"}

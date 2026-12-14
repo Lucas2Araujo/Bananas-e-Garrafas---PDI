@@ -150,7 +150,7 @@ def _fallback_roi_pdi(img_bgr):
     """
     Fallback clássico de baixo custo em Escala de Cinza (GRAY — 100% independente de cor):
     resize (320px) -> GRAY -> distância absoluta em relação à mediana das bordas -> Gaussiano
-    -> Otsu relaxado (65% do limiar para preservar sombras/cabinhos) -> Morfologia -> maior contorno.
+    -> Otsu relaxado (65% do limiar para preservar sombras) -> Morfologia -> maior contorno.
     """
     h_img, w_img = img_bgr.shape[:2]
     escala = min(1.0, 320.0 / max(w_img, 1))
