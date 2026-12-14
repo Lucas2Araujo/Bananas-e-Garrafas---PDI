@@ -62,18 +62,27 @@ class _EsteiraShellPageState extends State<EsteiraShellPage> {
   ResolutionPreset _resolution = ResolutionPreset.low; // ~320p = super fluido
   bool _streamActive = false;
 
-  // Worker persistente (contém SVM + YOLO 256 + YOLO 320 fora da UI thread!)
+  // Worker persistente (contém todos os modelos do manifest + YOLO 256 + YOLO 320)
   PdiWorker? _worker;
-  final Map<ModelKind, ModelVizData?> _modelVizMap = {};
+  List<ModelDescriptor> _models = [];
+  final Map<String, ModelVizData?> _modelVizMap = {};
   final Esp32Service _esp32 = Esp32Service(initialIp: '192.168.4.1');
   final MovingAverageStabilizer _stabilizer = MovingAverageStabilizer(windowSize: 5);
   final TextEditingController _ipController = TextEditingController(text: '192.168.4.1');
 
   // Configurações do Modo Ao Vivo
   int _targetFps = 12; // 2, 4, 8, 12, 15, 20, 30
-  ModelKind _liveModel = ModelKind.classico;
+  String _liveModelId = 'estavel_6d_svm';
+  String _defaultValidationModelId = 'enxuto_13d_svm';
   PdiConfig _liveConfig = PdiConfig.padraoModelo;
   RoiMode _liveRoiMode = RoiMode.yolo256;
+
+  ModelDescriptor? _findModel(String id) {
+    for (final m in _models) {
+      if (m.id == id) return m;
+    }
+    return _models.isNotEmpty ? _models.first : null;
+  }
 
   // Controle de throttling + reconexão automática ESP32
   bool _isProcessing = false;
@@ -106,25 +115,35 @@ class _EsteiraShellPageState extends State<EsteiraShellPage> {
   }
 
   Future<void> _initAll() async {
-    final classicoJson = await rootBundle.loadString('assets/modelo_svm_classico.json');
-    String? enxutoJson;
-    try {
-      enxutoJson = await rootBundle.loadString('assets/modelo_svm_enxuto.json');
-    } catch (_) {
-      enxutoJson = null;
+    final manifestStr = await rootBundle.loadString('assets/modelos_manifest.json');
+    final models = ModelDescriptor.parseManifest(manifestStr);
+    final Map<String, String> modelJsons = {};
+
+    for (final m in models) {
+      try {
+        final jsonStr = await rootBundle.loadString(m.asset);
+        modelJsons[m.id] = jsonStr;
+        _modelVizMap[m.id] = SvmClassifier.fromJsonString(jsonStr).viz;
+      } catch (_) {
+        // Ignora modelo cujo asset não exista
+      }
     }
+
+    final loadedModels = models.where((m) => modelJsons.containsKey(m.id)).toList();
+    final liveDefault = loadedModels.firstWhere(
+      (m) => m.defaultLive,
+      orElse: () => loadedModels.first,
+    );
+    final valDefault = loadedModels.firstWhere(
+      (m) => m.defaultValidation,
+      orElse: () => loadedModels.first,
+    );
 
     final yolo256Bytes = await _tryLoadAssetBytes('assets/yolo26n_256_w8a32.tflite');
     final yolo320Bytes = await _tryLoadAssetBytes('assets/yolo26n_320_fp32.tflite');
 
-    _modelVizMap[ModelKind.classico] = SvmClassifier.fromJsonString(classicoJson).viz;
-    if (enxutoJson != null) {
-      _modelVizMap[ModelKind.enxuto] = SvmClassifier.fromJsonString(enxutoJson).viz;
-    }
-
     final worker = await PdiWorker.spawn(
-      classicoJson: classicoJson,
-      enxutoJson: enxutoJson,
+      modelJsons: modelJsons,
       yolo256Bytes: yolo256Bytes,
       yolo320Bytes: yolo320Bytes,
     );
@@ -132,6 +151,10 @@ class _EsteiraShellPageState extends State<EsteiraShellPage> {
     if (mounted) {
       setState(() {
         _worker = worker;
+        _models = loadedModels;
+        _liveModelId = liveDefault.id;
+        _defaultValidationModelId = valDefault.id;
+        _liveConfig = liveDefault.defaultPdiConfig;
         if (!worker.hasYolo256 && !worker.hasYolo320) {
           _liveRoiMode = RoiMode.pdiClassico;
           _roiSourceLabel = 'ROI PDI Clássico';
@@ -245,7 +268,7 @@ class _EsteiraShellPageState extends State<EsteiraShellPage> {
         sensorOrientation: camDesc.sensorOrientation,
         mirrorHorizontal: isFront,
         roiMode: _liveRoiMode,
-        model: _liveModel,
+        modelId: _liveModelId,
         config: _liveConfig,
       );
 
@@ -672,25 +695,32 @@ class _EsteiraShellPageState extends State<EsteiraShellPage> {
                       ),
                       const SizedBox(height: 12),
 
-                      // Modelo de classificação
+                      // Modelo de classificação (carregado dinamicamente de modelos_manifest.json)
                       const Text(
-                        'Modelo Classificador',
+                        'Modelo Classificador (pré-treinado)',
                         style: TextStyle(fontSize: 12, color: Color(0xFFA1A1AA)),
                       ),
                       const SizedBox(height: 6),
-                      SegmentedButton<ModelKind>(
-                        segments: const [
-                          ButtonSegment(value: ModelKind.classico, label: Text('Clássico 89% (leve)', style: TextStyle(fontSize: 11))),
-                          ButtonSegment(value: ModelKind.enxuto, label: Text('Enxuto+Gabor 93%', style: TextStyle(fontSize: 11))),
-                        ],
-                        selected: {_liveModel},
-                        onSelectionChanged: (s) {
-                          setState(() {
-                            _liveModel = s.first;
-                            _stabilizer.reset();
-                          });
-                          setSheetState(() {});
-                        },
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 4,
+                        children: _models.map((m) {
+                          return ChoiceChip(
+                            label: Text(
+                              '${m.label} (${m.f1Mean.toStringAsFixed(1)}%)',
+                              style: const TextStyle(fontSize: 11),
+                            ),
+                            selected: _liveModelId == m.id,
+                            onSelected: (_) {
+                              setState(() {
+                                _liveModelId = m.id;
+                                _liveConfig = m.defaultPdiConfig;
+                                _stabilizer.reset();
+                              });
+                              setSheetState(() {});
+                            },
+                          );
+                        }).toList(),
                       ),
                       const SizedBox(height: 12),
 
@@ -1016,7 +1046,7 @@ class _EsteiraShellPageState extends State<EsteiraShellPage> {
                     ),
                   ),
                   Text(
-                    _liveModel == ModelKind.classico ? 'Clássico 89%' : 'Enxuto+Gabor 93%',
+                    _findModel(_liveModelId)?.label ?? _liveModelId,
                     style: const TextStyle(
                       fontSize: 11,
                       color: Color(0xFF22C55E),
@@ -1043,10 +1073,10 @@ class _EsteiraShellPageState extends State<EsteiraShellPage> {
             _buildLiveTab(),
             ValidationTab(
               worker: _worker,
+              models: _models,
               modelVizMap: _modelVizMap,
               esp32: _esp32,
-              initialModel: ModelKind.enxuto,
-              initialConfig: PdiConfig.padraoModelo,
+              initialModelId: _defaultValidationModelId,
             ),
           ],
         ),

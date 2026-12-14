@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:isolate';
 import 'dart:math' as math;
 import 'dart:typed_data';
@@ -9,7 +10,61 @@ import '../services/yolo_service.dart';
 import 'pdi_pipeline.dart';
 import 'svm_classifier.dart';
 
-enum ModelKind { classico, enxuto }
+/// Metadados de um modelo treinado registrado em `assets/modelos_manifest.json`.
+class ModelDescriptor {
+  final String id;
+  final String asset;
+  final String label;
+  final String descricao;
+  final int nFeatures;
+  final double f1Mean;
+  final int resizeMaxLado;
+  final int morfKsize;
+  final bool defaultLive;
+  final bool defaultValidation;
+
+  const ModelDescriptor({
+    required this.id,
+    required this.asset,
+    required this.label,
+    required this.descricao,
+    required this.nFeatures,
+    required this.f1Mean,
+    required this.resizeMaxLado,
+    required this.morfKsize,
+    required this.defaultLive,
+    required this.defaultValidation,
+  });
+
+  PdiConfig get defaultPdiConfig => PdiConfig(
+        canal: PdiCanal.v,
+        gamma: 2.0,
+        filtro: PdiFiltro.mediana5,
+        morfologia: PdiMorfologia.fromKsize(morfKsize),
+        regionFilling: true,
+        orientacao: PdiOrientacao.auto,
+        maxLado: resizeMaxLado,
+      );
+
+  static List<ModelDescriptor> parseManifest(String jsonStr) {
+    final data = jsonDecode(jsonStr) as Map<String, dynamic>;
+    final list = (data['models'] as List).cast<Map<String, dynamic>>();
+    return list.map((m) {
+      return ModelDescriptor(
+        id: m['id'] as String,
+        asset: m['asset'] as String,
+        label: (m['label'] as String?) ?? (m['id'] as String),
+        descricao: (m['descricao'] as String?) ?? '',
+        nFeatures: (m['n_features'] as num?)?.toInt() ?? 0,
+        f1Mean: (m['f1_mean'] as num?)?.toDouble() ?? 0.0,
+        resizeMaxLado: (m['resize_max_lado'] as num?)?.toInt() ?? 256,
+        morfKsize: (m['morf_ksize'] as num?)?.toInt() ?? 5,
+        defaultLive: (m['default_live'] as bool?) ?? false,
+        defaultValidation: (m['default_validation'] as bool?) ?? false,
+      );
+    }).toList();
+  }
+}
 
 enum RoiMode {
   yolo256,     // YOLO26n 256x256 Leve (w8a32) + Fallback PDI
@@ -47,10 +102,10 @@ class LiveInferenceOutput {
 
 class DetailedValidationOutput {
   final SvmPrediction prediction;
-  final Uint8List stageAcquisitionPng; // Foto original com caixa verde da ROI desenhada
-  final Uint8List stagePreprocPng;     // ROI recortada após Canal + Filtro + Gama
-  final Uint8List stageOtsuPng;        // Máscara Otsu + Orientação
-  final Uint8List stageMorphPng;       // Máscara final após Fechamento + Region Filling
+  final Uint8List stageAcquisitionPng;
+  final Uint8List stagePreprocPng;
+  final Uint8List stageOtsuPng;
+  final Uint8List stageMorphPng;
   final int roiWidth;
   final int roiHeight;
   final int elapsedMs;
@@ -75,10 +130,9 @@ class DetailedValidationOutput {
   });
 }
 
-/// Worker em Isolate persistente:
-/// - Carrega modelos SVM JSON e YOLO TFLite (256 Leve + 320 Preciso) UMA ÚNICA VEZ.
-/// - Executa rotação 90°/270° da câmera Android, YUV→RGB, YOLO, PDI, SVM e PNG
-///   100% fora da thread de UI (zero travamentos).
+/// Worker em Isolate persistente e modular:
+/// - Carrega dinamicamente TODOS os modelos SVM registrados no manifest + YOLO TFLite (256/320).
+/// - Executa rotação 90°/270°, YUV→RGB, YOLO, PDI, LBP/GLCM/Hu/Gabor, SVM e PNG fora da UI thread.
 class PdiWorker {
   final Isolate _isolate;
   final SendPort _sendPort;
@@ -111,15 +165,14 @@ class PdiWorker {
   }
 
   static Future<PdiWorker> spawn({
-    required String classicoJson,
-    String? enxutoJson,
+    required Map<String, String> modelJsons,
     Uint8List? yolo256Bytes,
     Uint8List? yolo320Bytes,
   }) async {
     final initPort = ReceivePort();
     final isolate = await Isolate.spawn(
       _workerEntry,
-      [initPort.sendPort, classicoJson, enxutoJson, yolo256Bytes, yolo320Bytes],
+      [initPort.sendPort, modelJsons, yolo256Bytes, yolo320Bytes],
     );
     final initResp = await initPort.first as List<dynamic>;
     initPort.close();
@@ -136,7 +189,6 @@ class PdiWorker {
     );
   }
 
-  /// Processa frame YUV420 (Android): rotaciona para retrato, detecta ROI (YOLO/PDI/Fixa) e classifica.
   Future<LiveInferenceOutput> processLiveYuv({
     required Uint8List yBytes,
     required Uint8List uBytes,
@@ -149,7 +201,7 @@ class PdiWorker {
     required int sensorOrientation,
     required bool mirrorHorizontal,
     required RoiMode roiMode,
-    required ModelKind model,
+    required String modelId,
     required PdiConfig config,
   }) {
     final id = _nextId++;
@@ -169,17 +221,16 @@ class PdiWorker {
       sensorOrientation: sensorOrientation,
       mirrorHorizontal: mirrorHorizontal,
       roiMode: roiMode,
-      model: model,
+      modelId: modelId,
       config: config,
     ));
     return completer.future;
   }
 
-  /// Processa uma foto da câmera ou galeria com extração de ROI + 6 etapas completas.
   Future<DetailedValidationOutput> processEncodedImageDetailed({
     required Uint8List fileBytes,
     required RoiMode roiMode,
-    required ModelKind model,
+    required String modelId,
     required PdiConfig config,
   }) {
     final id = _nextId++;
@@ -190,7 +241,7 @@ class PdiWorker {
       replyTo: _responsePort.sendPort,
       fileBytes: fileBytes,
       roiMode: roiMode,
-      model: model,
+      modelId: modelId,
       config: config,
     ));
     return completer.future;
@@ -221,7 +272,7 @@ class _LiveYuvReq {
   final int sensorOrientation;
   final bool mirrorHorizontal;
   final RoiMode roiMode;
-  final ModelKind model;
+  final String modelId;
   final PdiConfig config;
 
   const _LiveYuvReq({
@@ -238,7 +289,7 @@ class _LiveYuvReq {
     required this.sensorOrientation,
     required this.mirrorHorizontal,
     required this.roiMode,
-    required this.model,
+    required this.modelId,
     required this.config,
   });
 }
@@ -248,7 +299,7 @@ class _EncodedImageReq {
   final SendPort replyTo;
   final Uint8List fileBytes;
   final RoiMode roiMode;
-  final ModelKind model;
+  final String modelId;
   final PdiConfig config;
 
   const _EncodedImageReq({
@@ -256,21 +307,22 @@ class _EncodedImageReq {
     required this.replyTo,
     required this.fileBytes,
     required this.roiMode,
-    required this.model,
+    required this.modelId,
     required this.config,
   });
 }
 
 void _workerEntry(List<dynamic> initArgs) {
   final SendPort mainPort = initArgs[0] as SendPort;
-  final String classicoJson = initArgs[1] as String;
-  final String? enxutoJson = initArgs[2] as String?;
-  final Uint8List? yolo256Bytes = initArgs[3] as Uint8List?;
-  final Uint8List? yolo320Bytes = initArgs[4] as Uint8List?;
+  final Map<String, String> modelJsons = (initArgs[1] as Map).cast<String, String>();
+  final Uint8List? yolo256Bytes = initArgs[2] as Uint8List?;
+  final Uint8List? yolo320Bytes = initArgs[3] as Uint8List?;
 
-  final SvmClassifier classico = SvmClassifier.fromJsonString(classicoJson);
-  final SvmClassifier? enxuto =
-      enxutoJson != null ? SvmClassifier.fromJsonString(enxutoJson) : null;
+  final Map<String, SvmClassifier> models = {};
+  for (final entry in modelJsons.entries) {
+    models[entry.key] = SvmClassifier.fromJsonString(entry.value);
+  }
+
   final YoloRunner? yolo256 =
       yolo256Bytes != null ? YoloRunner.fromBuffer(yolo256Bytes, threads: 4) : null;
   final YoloRunner? yolo320 =
@@ -279,9 +331,8 @@ void _workerEntry(List<dynamic> initArgs) {
   final port = ReceivePort();
   mainPort.send([port.sendPort, yolo256 != null, yolo320 != null]);
 
-  SvmClassifier selectModel(ModelKind kind) {
-    if (kind == ModelKind.enxuto && enxuto != null) return enxuto;
-    return classico;
+  SvmClassifier selectModel(String modelId) {
+    return models[modelId] ?? models.values.first;
   }
 
   ({double l, double t, double r, double b, String label}) resolveRoi(
@@ -312,7 +363,6 @@ void _workerEntry(List<dynamic> initArgs) {
           );
         }
       }
-      // Fallback automático para PDI Clássico se YOLO não detectar nada
       final pdiBox = PdiPipeline.detectarRoiPdi(rgb, w, h);
       if (pdiBox != null) {
         return (
@@ -326,7 +376,6 @@ void _workerEntry(List<dynamic> initArgs) {
       return (l: 0.20, t: 0.20, r: 0.80, b: 0.80, label: '$tag → Caixa Fixa');
     }
 
-    // RoiMode.pdiClassico
     final pdiBox = PdiPipeline.detectarRoiPdi(rgb, w, h);
     if (pdiBox != null) {
       return (
@@ -344,12 +393,9 @@ void _workerEntry(List<dynamic> initArgs) {
     if (msg is _LiveYuvReq) {
       try {
         final sw = Stopwatch()..start();
-        final clf = selectModel(msg.model);
-        // 1. Converte YUV420 -> RGB JÁ ROTACIONADO para retrato (0/90/180/270 + espelho frontal)
+        final clf = selectModel(msg.modelId);
         final upright = _yuv420ToUprightRgb(msg);
-        // 2. Detecta ROI (YOLO 256 / YOLO 320 / PDI Clássico / Caixa Fixa)
         final roi = resolveRoi(upright.rgb, upright.width, upright.height, msg.roiMode);
-        // 3. Recorta ROI e roda PDI + SVM
         final crop = _cropRgb(upright.rgb, upright.width, upright.height, roi.l, roi.t, roi.r, roi.b);
         final pdi = PdiPipeline.executar(
           crop.rgb,
@@ -402,10 +448,7 @@ void _workerEntry(List<dynamic> initArgs) {
           }
         }
 
-        // 1. Extrai ROI na foto completa (alinhado ao pipeline Python do PC!)
         final roi = resolveRoi(fullRgb, fullW, fullH, msg.roiMode);
-
-        // Desenha caixa verde da ROI sobre uma versão reduzida da Etapa 1 para visualização
         final acqSmall = PdiPipeline.redimensionarRgbProporcional(fullRgb, fullW, fullH, 360);
         final acqWithBox = _drawGreenBox(
           acqSmall.bytes,
@@ -417,9 +460,8 @@ void _workerEntry(List<dynamic> initArgs) {
           roi.b,
         );
 
-        // 2. Recorta a ROI e executa PDI + SVM completo
         final crop = _cropRgb(fullRgb, fullW, fullH, roi.l, roi.t, roi.r, roi.b);
-        final clf = selectModel(msg.model);
+        final clf = selectModel(msg.modelId);
         final pdi = PdiPipeline.executar(
           crop.rgb,
           crop.width,
@@ -460,7 +502,6 @@ void _workerEntry(List<dynamic> initArgs) {
   });
 }
 
-/// Converte YUV420 para RGB já na orientação retrato correta (90° traseira, 270° + espelho frontal).
 ({Uint8List rgb, int width, int height}) _yuv420ToUprightRgb(_LiveYuvReq req) {
   final int sw = req.width;
   final int sh = req.height;

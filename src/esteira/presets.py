@@ -13,7 +13,12 @@ MODELO_PADRAO = RAIZ / "dataset" / "modelo_pdi.pkl"
 MODELOS_DEMO_DIR = RAIZ / "dataset" / "modelos_demo"
 
 
-def _cfg_canal_v(filtro: str = "Mediana", gamma: float = 1.5) -> dict:
+def _cfg_canal_v(
+    filtro: str = "Mediana",
+    gamma: float = 1.5,
+    resize_max_lado: int = 256,
+    morf_ksize: int = 5,
+) -> dict:
     return {
         "modo_roi": "YOLO + Fallback PDI",
         "padding_roi": 10,
@@ -25,9 +30,9 @@ def _cfg_canal_v(filtro: str = "Mediana", gamma: float = 1.5) -> dict:
         "metodo_seg": "Otsu",
         "orientacao": "Auto (Bordas)",
         "morfologia": "Fechamento",
-        "morf_ksize": 5,
+        "morf_ksize": morf_ksize,
         "region_filling": True,
-        "resize_max_lado": 256,
+        "resize_max_lado": resize_max_lado,
         "resize_pos": "antes_seg",
     }
 
@@ -80,11 +85,46 @@ PRESETS_DEMO: dict[str, dict] = {
         "filtro_iou_treino": 0.25,
         "cfg": _cfg_canal_v(filtro="Gaussiano", gamma=2.0),
     },
+    "enxuto_13d_svm": {
+        "titulo": "🏆 Enxuto 13d — Canal V (384px, 9×9) + Forma + LBP + Hu + GLCM (SVM)",
+        "categoria": "Enxuto",
+        "tipo_modelo": "svm",
+        "extratores": ("solidez", "compacidade", "chain_inv", "haralick", "lbp_roi", "hu"),
+        "features_selecionadas": (
+            "Solidez", "Har_Correl", "ChainDiff_0", "ChainDiff_1", "ChainDiff_2", "ChainDiff_7",
+            "Compacidade", "LBP_2", "LBP_6", "Hu_1", "Hu_4", "Hu_5", "Har_Contraste",
+        ),
+        "hog_pca_n": None,
+        "svm_C": 1.0,
+        "svm_gamma": "scale",
+        "n_aug": 3,
+        "filtro_iou_treino": 0.25,
+        "cfg": _cfg_canal_v(filtro="Mediana", gamma=2.0, resize_max_lado=384, morf_ksize=9),
+    },
+    "estavel_6d_svm": {
+        "titulo": "⚡ Estável 6d — Canal V (256px, 7×7) + Forma + Chain + GLCM (SVM)",
+        "categoria": "Enxuto",
+        "tipo_modelo": "svm",
+        "extratores": ("solidez", "compacidade", "chain_inv", "haralick"),
+        "features_selecionadas": (
+            "Solidez", "Har_Correl", "ChainDiff_0", "ChainDiff_1", "ChainDiff_2", "Compacidade",
+        ),
+        "hog_pca_n": None,
+        "svm_C": 1.0,
+        "svm_gamma": "scale",
+        "n_aug": 3,
+        "filtro_iou_treino": 0.25,
+        "cfg": _cfg_canal_v(filtro="Mediana", gamma=2.0, resize_max_lado=256, morf_ksize=7),
+    },
 }
 
 
-def _construir_preprocessador(extratores: tuple[str, ...], hog_pca_n: int | None):
-    """Monta StandardScaler ou ColumnTransformer (com PCA exclusivo no bloco HOG)."""
+def _construir_preprocessador(
+    extratores: tuple[str, ...],
+    hog_pca_n: int | None,
+    features_selecionadas: tuple[str, ...] | None = None,
+):
+    """Monta StandardScaler ou ColumnTransformer (com seleção de features ou PCA no HOG)."""
     from sklearn.compose import ColumnTransformer
     from sklearn.decomposition import PCA
     from sklearn.pipeline import Pipeline
@@ -92,6 +132,11 @@ def _construir_preprocessador(extratores: tuple[str, ...], hog_pca_n: int | None
     from src.core.validacao_metricas import nomes_features
 
     nomes = nomes_features(extratores)
+    if features_selecionadas:
+        idx_map = {n: i for i, n in enumerate(nomes)}
+        sel_idxs = [idx_map[f] for f in features_selecionadas]
+        return ColumnTransformer([("sel", StandardScaler(), sel_idxs)])
+
     hog_idxs = [i for i, n in enumerate(nomes) if n.startswith("HOG_")]
     if hog_pca_n is not None and hog_idxs:
         outros = [i for i in range(len(nomes)) if i not in set(hog_idxs)]
@@ -119,8 +164,8 @@ def carregar_modelo(caminho: Path) -> tuple[object, tuple[str, ...], dict]:
     return obj, ("forma_inv", "lbp_roi"), {}
 
 
-def treinar_presets_demo(progresso_cb=None) -> dict[str, dict]:
-    """Treina e salva os 4 modelos oficiais em dataset/modelos_demo/*.pkl (e o Campeão 1 em modelo_pdi.pkl)."""
+def treinar_presets_demo(progresso_cb=None, chaves: tuple[str, ...] | None = None) -> dict[str, dict]:
+    """Treina e salva modelos oficiais em dataset/modelos_demo/*.pkl (sem apagar existentes)."""
     from sklearn.calibration import CalibratedClassifierCV
     from sklearn.ensemble import RandomForestClassifier
     from sklearn.metrics import accuracy_score, f1_score
@@ -130,16 +175,13 @@ def treinar_presets_demo(progresso_cb=None) -> dict[str, dict]:
     from src.core.validacao_metricas import extrair_dataset_pipeline
 
     MODELOS_DEMO_DIR.mkdir(parents=True, exist_ok=True)
-    # Remove .pkl legados que não pertencem aos 4 sabores oficiais
-    for antigo in MODELOS_DEMO_DIR.glob("*.pkl"):
-        if antigo.stem not in PRESETS_DEMO:
-            antigo.unlink(missing_ok=True)
+    alvo = {k: PRESETS_DEMO[k] for k in chaves} if chaves else PRESETS_DEMO
 
     roi_cache: dict = {}
     resumo: dict[str, dict] = {}
-    total = len(PRESETS_DEMO)
+    total = len(alvo)
 
-    for idx, (chave, spec) in enumerate(PRESETS_DEMO.items(), 1):
+    for idx, (chave, spec) in enumerate(alvo.items(), 1):
         if progresso_cb:
             progresso_cb(f"[{idx}/{total}] Treinando {spec['titulo']}...")
         n_aug = int(spec.get("n_aug", 0))
@@ -156,9 +198,10 @@ def treinar_presets_demo(progresso_cb=None) -> dict[str, dict]:
         orig_idx_aug = dados.get("orig_idx_aug")
         ious = np.array(dados["ious"], dtype=np.float32)
         hog_pca_n = spec.get("hog_pca_n")
+        feats_sel = spec.get("features_selecionadas")
 
         def _criar_clf(calibrado: bool = False):
-            prep = _construir_preprocessador(spec["extratores"], hog_pca_n)
+            prep = _construir_preprocessador(spec["extratores"], hog_pca_n, feats_sel)
             if spec["tipo_modelo"] == "svm":
                 svc = SVC(
                     kernel="rbf",
@@ -215,6 +258,7 @@ def treinar_presets_demo(progresso_cb=None) -> dict[str, dict]:
             "modelo": clf_final,
             "tipo_modelo": spec["tipo_modelo"],
             "extratores": spec["extratores"],
+            "features_selecionadas": spec.get("features_selecionadas"),
             "cfg": spec["cfg"],
             "acc_mean": round(float(np.mean(accs) * 100.0), 2),
             "acc_std": round(float(np.std(accs) * 100.0), 2),

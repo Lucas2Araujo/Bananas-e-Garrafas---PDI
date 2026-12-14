@@ -3,7 +3,40 @@ import 'dart:typed_data';
 
 enum PdiCanal { v, gray, s }
 enum PdiFiltro { mediana5, mediana3, gaussiano5, nenhum }
-enum PdiMorfologia { fechamento5, fechamento3, nenhum }
+enum PdiMorfologia {
+  fechamento3,
+  fechamento5,
+  fechamento7,
+  fechamento9,
+  fechamento11,
+  nenhum;
+
+  static PdiMorfologia fromKsize(int k) {
+    if (k <= 0) return PdiMorfologia.nenhum;
+    if (k <= 3) return PdiMorfologia.fechamento3;
+    if (k <= 5) return PdiMorfologia.fechamento5;
+    if (k <= 7) return PdiMorfologia.fechamento7;
+    if (k <= 9) return PdiMorfologia.fechamento9;
+    return PdiMorfologia.fechamento11;
+  }
+
+  int get ksize {
+    switch (this) {
+      case PdiMorfologia.fechamento3:
+        return 3;
+      case PdiMorfologia.fechamento5:
+        return 5;
+      case PdiMorfologia.fechamento7:
+        return 7;
+      case PdiMorfologia.fechamento9:
+        return 9;
+      case PdiMorfologia.fechamento11:
+        return 11;
+      case PdiMorfologia.nenhum:
+        return 0;
+    }
+  }
+}
 enum PdiOrientacao { auto, normal, inverter }
 
 /// Configuração ajustável do pipeline PDI (padrão = modelo treinado).
@@ -191,12 +224,11 @@ class PdiPipeline {
     }
     final orient = corrigirOrientacao(maskOtsu, w, h, cfg.orientacao);
 
-    // 5. Morfologia: Fechamento + Region Filling
+    // 5. Morfologia: Fechamento (elipse k×k) + Region Filling
     Uint8List maskMorph = orient.mask;
-    if (cfg.morfologia == PdiMorfologia.fechamento5) {
-      maskMorph = fechamentoElipse5x5(maskMorph, w, h);
-    } else if (cfg.morfologia == PdiMorfologia.fechamento3) {
-      maskMorph = fechamentoCruz3x3(maskMorph, w, h);
+    final int morfK = cfg.morfologia.ksize;
+    if (morfK >= 3) {
+      maskMorph = fechamentoElipse(maskMorph, w, h, morfK);
     }
     final Uint8List maskFinal =
         cfg.regionFilling ? regionFilling(maskMorph, w, h) : maskMorph;
@@ -207,8 +239,8 @@ class PdiPipeline {
     }
     final double fgRatio = maskFinal.isEmpty ? 0.0 : fgCount / maskFinal.length;
 
-    // 6. Extração modular na ordem canônica do Python:
-    //    chain_inv -> compacidade -> solidez -> aspect_ratio -> hu -> haralick -> gabor
+    // 6. Extração modular na ordem canônica exata do Python:
+    //    chain_inv -> compacidade -> solidez -> aspect_ratio -> lbp_roi -> hu -> haralick -> gabor
     final extSet = extratores.toSet();
     final features = <double>[];
 
@@ -221,6 +253,10 @@ class PdiPipeline {
       if (extSet.contains('compacidade')) features.add(forma.compacidade);
       if (extSet.contains('solidez')) features.add(forma.solidez);
       if (extSet.contains('aspect_ratio')) features.add(forma.aspectRatio);
+    }
+
+    if (extSet.contains('lbp_roi')) {
+      features.addAll(extrairLbpUniforme10(gray, maskFinal, w, h));
     }
 
     if (extSet.contains('hu')) {
@@ -466,24 +502,35 @@ class PdiPipeline {
     return (mask: mask, inverted: false);
   }
 
+  static final Map<int, List<List<int>>> _ellipseKernelCache = {};
+
+  /// Gera offsets idênticos a `cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (k, k))`.
+  static List<List<int>> _ellipseOffsets(int ksize) {
+    return _ellipseKernelCache.putIfAbsent(ksize, () {
+      final int r = ksize ~/ 2;
+      final double invR2 = r > 0 ? 1.0 / (r * r) : 1.0;
+      final offsets = <List<int>>[];
+      for (int dy = -r; dy <= r; dy++) {
+        final double dy2 = (dy * dy) * invR2;
+        final int dxMax = dy2 <= 1.0 ? (r * math.sqrt(1.0 - dy2) + 0.5).floor() : -1;
+        for (int dx = -dxMax; dx <= dxMax; dx++) {
+          offsets.add([dx, dy]);
+        }
+      }
+      return offsets;
+    });
+  }
+
+  static Uint8List fechamentoElipse(Uint8List mask, int w, int h, int ksize) {
+    return _fechamentoOffsets(mask, w, h, _ellipseOffsets(ksize));
+  }
+
   static Uint8List fechamentoElipse5x5(Uint8List mask, int w, int h) {
-    const offsets = <List<int>>[
-      [0, -2],
-      [-2, -1], [-1, -1], [0, -1], [1, -1], [2, -1],
-      [-2, 0], [-1, 0], [0, 0], [1, 0], [2, 0],
-      [-2, 1], [-1, 1], [0, 1], [1, 1], [2, 1],
-      [0, 2],
-    ];
-    return _fechamentoOffsets(mask, w, h, offsets);
+    return fechamentoElipse(mask, w, h, 5);
   }
 
   static Uint8List fechamentoCruz3x3(Uint8List mask, int w, int h) {
-    const offsets = <List<int>>[
-      [0, -1],
-      [-1, 0], [0, 0], [1, 0],
-      [0, 1],
-    ];
-    return _fechamentoOffsets(mask, w, h, offsets);
+    return fechamentoElipse(mask, w, h, 3);
   }
 
   static Uint8List _fechamentoOffsets(
@@ -801,6 +848,54 @@ class PdiPipeline {
       solidez: solidez,
       aspectRatio: aspectRatio,
     );
+  }
+
+  /// LBP Uniforme 10 bins (P=8, R=1, invariante à rotação), soma = 1.0.
+  /// Port exato de `_lbp_uniforme_10bins` em `src/core/caracteristicas.py` (L282-309).
+  static List<double> extrairLbpUniforme10(Uint8List gray, Uint8List mask, int w, int h) {
+    final hist = List<double>.filled(10, 0.0);
+    if (h < 3 || w < 3) return hist;
+
+    double total = 0.0;
+    for (int y = 1; y < h - 1; y++) {
+      final int rPrev = (y - 1) * w;
+      final int rCur = y * w;
+      final int rNext = (y + 1) * w;
+      for (int x = 1; x < w - 1; x++) {
+        if (mask[rCur + x] == 0) continue;
+        final int c = gray[rCur + x];
+        final int b0 = gray[rPrev + x - 1] >= c ? 1 : 0;
+        final int b1 = gray[rPrev + x] >= c ? 1 : 0;
+        final int b2 = gray[rPrev + x + 1] >= c ? 1 : 0;
+        final int b3 = gray[rCur + x + 1] >= c ? 1 : 0;
+        final int b4 = gray[rNext + x + 1] >= c ? 1 : 0;
+        final int b5 = gray[rNext + x] >= c ? 1 : 0;
+        final int b6 = gray[rNext + x - 1] >= c ? 1 : 0;
+        final int b7 = gray[rCur + x - 1] >= c ? 1 : 0;
+
+        final int transitions =
+            (b0 ^ b1) +
+            (b1 ^ b2) +
+            (b2 ^ b3) +
+            (b3 ^ b4) +
+            (b4 ^ b5) +
+            (b5 ^ b6) +
+            (b6 ^ b7) +
+            (b7 ^ b0);
+
+        final int bin =
+            transitions <= 2 ? (b0 + b1 + b2 + b3 + b4 + b5 + b6 + b7) : 9;
+        hist[bin] += 1.0;
+        total += 1.0;
+      }
+    }
+
+    if (total > 0.0) {
+      for (int i = 0; i < 10; i++) {
+        hist[i] /= total;
+      }
+    }
+    return hist;
   }
 
   static List<double> extrairMomentosHuLog(Uint8List mask, int w, int h) {

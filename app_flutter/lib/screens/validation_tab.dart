@@ -15,18 +15,18 @@ import '../widgets/feature_space_plot.dart';
 /// ajuste fino em tempo real do pré-processamento e gráfico 2D PCA do espaço de features.
 class ValidationTab extends StatefulWidget {
   final PdiWorker? worker;
-  final Map<ModelKind, ModelVizData?> modelVizMap;
+  final List<ModelDescriptor> models;
+  final Map<String, ModelVizData?> modelVizMap;
   final Esp32Service esp32;
-  final ModelKind initialModel;
-  final PdiConfig initialConfig;
+  final String initialModelId;
 
   const ValidationTab({
     super.key,
     required this.worker,
+    required this.models,
     required this.modelVizMap,
     required this.esp32,
-    required this.initialModel,
-    required this.initialConfig,
+    required this.initialModelId,
   });
 
   @override
@@ -37,19 +37,39 @@ class _ValidationTabState extends State<ValidationTab> {
   final ImagePicker _picker = ImagePicker();
 
   Uint8List? _sourceImageBytes;
-  late ModelKind _selectedModel;
-  late PdiConfig _config;
+  late String _selectedModelId;
+  PdiConfig _config = PdiConfig.padraoModelo;
   RoiMode _roiMode = RoiMode.yolo320;
   bool _isRunning = false;
   DetailedValidationOutput? _result;
   String? _errorMsg;
   Timer? _debounce;
 
+  ModelDescriptor? get _activeModel {
+    for (final m in widget.models) {
+      if (m.id == _selectedModelId) return m;
+    }
+    return widget.models.isNotEmpty ? widget.models.first : null;
+  }
+
   @override
   void initState() {
     super.initState();
-    _selectedModel = widget.initialModel;
-    _config = widget.initialConfig;
+    _selectedModelId = widget.initialModelId;
+    final m = _activeModel;
+    if (m != null) {
+      _config = m.defaultPdiConfig;
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant ValidationTab oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.models.isEmpty && widget.models.isNotEmpty) {
+      _selectedModelId = widget.initialModelId;
+      final m = _activeModel;
+      if (m != null) _config = m.defaultPdiConfig;
+    }
   }
 
   @override
@@ -105,7 +125,7 @@ class _ValidationTabState extends State<ValidationTab> {
       final out = await worker.processEncodedImageDetailed(
         fileBytes: bytes,
         roiMode: _roiMode,
-        model: _selectedModel,
+        modelId: _selectedModelId,
         config: _config,
       );
       if (mounted) {
@@ -142,7 +162,7 @@ class _ValidationTabState extends State<ValidationTab> {
   @override
   Widget build(BuildContext context) {
     final res = _result;
-    final viz = widget.modelVizMap[_selectedModel];
+    final viz = widget.modelVizMap[_selectedModelId];
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(14, 12, 14, 24),
@@ -197,32 +217,31 @@ class _ValidationTabState extends State<ValidationTab> {
         ),
         const SizedBox(height: 8),
 
-        // Seletor de Modelo (Clássico vs Campeão Enxuto)
-        Row(
-          children: [
-            const Text('Modelo:', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
-            const SizedBox(width: 10),
-            Expanded(
-              child: SegmentedButton<ModelKind>(
-                segments: const [
-                  ButtonSegment(
-                    value: ModelKind.classico,
-                    label: Text('Clássico 89%', style: TextStyle(fontSize: 11)),
-                  ),
-                  ButtonSegment(
-                    value: ModelKind.enxuto,
-                    label: Text('Enxuto+Gabor 93%', style: TextStyle(fontSize: 11)),
-                  ),
-                ],
-                selected: {_selectedModel},
-                onSelectionChanged: (s) {
-                  setState(() => _selectedModel = s.first);
+        // Seletor modular de Modelos (carregado dinamicamente de modelos_manifest.json)
+        if (widget.models.isNotEmpty) ...[
+          const Text('Modelo Treinado:', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: 6,
+            runSpacing: 4,
+            children: widget.models.map((m) {
+              return ChoiceChip(
+                label: Text(
+                  '${m.label} (${m.f1Mean.toStringAsFixed(1)}%)',
+                  style: const TextStyle(fontSize: 11),
+                ),
+                selected: _selectedModelId == m.id,
+                onSelected: (_) {
+                  setState(() {
+                    _selectedModelId = m.id;
+                    _config = m.defaultPdiConfig;
+                  });
                   if (_sourceImageBytes != null) _runPipeline();
                 },
-              ),
-            ),
-          ],
-        ),
+              );
+            }).toList(),
+          ),
+        ],
         const SizedBox(height: 10),
 
         // Painel expansível de Ajuste Fino de Pré-processamento
@@ -297,6 +316,9 @@ class _ValidationTabState extends State<ValidationTab> {
                   isDense: true,
                   dropdownColor: const Color(0xFF18181B),
                   items: const [
+                    DropdownMenuItem(value: PdiMorfologia.fechamento11, child: Text('Fechamento 11×11 (512px)', style: TextStyle(fontSize: 12))),
+                    DropdownMenuItem(value: PdiMorfologia.fechamento9, child: Text('Fechamento 9×9 (384px)', style: TextStyle(fontSize: 12))),
+                    DropdownMenuItem(value: PdiMorfologia.fechamento7, child: Text('Fechamento 7×7 (256px)', style: TextStyle(fontSize: 12))),
                     DropdownMenuItem(value: PdiMorfologia.fechamento5, child: Text('Fechamento 5×5', style: TextStyle(fontSize: 12))),
                     DropdownMenuItem(value: PdiMorfologia.fechamento3, child: Text('Fechamento 3×3', style: TextStyle(fontSize: 12))),
                     DropdownMenuItem(value: PdiMorfologia.nenhum, child: Text('Nenhuma', style: TextStyle(fontSize: 12))),
@@ -331,7 +353,10 @@ class _ValidationTabState extends State<ValidationTab> {
               Align(
                 alignment: Alignment.centerRight,
                 child: TextButton.icon(
-                  onPressed: () => _updateConfig(PdiConfig.padraoModelo, immediate: true),
+                  onPressed: () => _updateConfig(
+                    _activeModel?.defaultPdiConfig ?? PdiConfig.padraoModelo,
+                    immediate: true,
+                  ),
                   icon: const Icon(Icons.restore_rounded, size: 16),
                   label: const Text('Restaurar Padrão do Modelo', style: TextStyle(fontSize: 12)),
                 ),

@@ -1,0 +1,57 @@
+{
+  "version": 1,
+  "models": [
+    {
+      "id": "estavel_6d_svm",
+      "asset": "assets/modelo_svm_estavel6.json",
+      "label": "⚡ Estável 6d",
+      "descricao": "Ultra-rápido Ao Vivo (6 features, 256px)",
+      "n_features": 6,
+      "f1_mean": 87.47,
+      "acc_mean": 87.53,
+      "resize_max_lado": 256,
+      "morf_ksize": 7,
+      "default_live": true,
+      "default_validation": false
+    },
+    {
+      "id": "enxuto_13d_svm",
+      "asset": "assets/modelo_svm_enxuto13.json",
+      "label": "🏆 Enxuto 13d",
+      "descricao": "Padrão 100% Clássico + LBP (13 features, 384px)",
+      "n_features": 13,
+      "f1_mean": 92.43,
+      "acc_mean": 92.45,
+      "resize_max_lado": 384,
+      "morf_ksize": 9,
+      "default_live": false,
+      "default_validation": true
+    },
+    {
+      "id": "classico_glcm_hu_svm",
+      "asset": "assets/modelo_svm_classico.json",
+      "label": "📐 Clássico 22d",
+      "descricao": "GLCM + Hu + Forma (22 features, 256px)",
+      "n_features": 22,
+      "f1_mean": 88.95,
+      "acc_mean": 88.97,
+      "resize_max_lado": 256,
+      "morf_ksize": 5,
+      "default_live": false,
+      "default_validation": false
+    },
+    {
+      "id": "campeao_enxuto_svm",
+      "asset": "assets/modelo_svm_teto.json",
+      "label": "🔬 Teto Gabor 31d",
+      "descricao": "Referência Alta Acurácia c/ Gabor (31 features)",
+      "n_features": 31,
+      "f1_mean": 93.16,
+      "acc_mean": 93.17,
+      "resize_max_lado": 256,
+      "morf_ksize": 5,
+      "default_live": false,
+      "default_validation": false
+    }
+  ]
+}

@@ -12,7 +12,7 @@ class PcaPoint {
 
 class FeatureBarItem {
   final String label;
-  final double currentZ; // valor padronizado (z-score) da imagem atual
+  final double currentZ;
   final double garrafaMeanZ;
   final double bananaMeanZ;
 
@@ -73,6 +73,20 @@ class ModelVizData {
     }
     return items;
   }
+}
+
+class ModelPipelineDefaults {
+  final int resizeMaxLado;
+  final int morfKsize;
+  final double gamma;
+  final bool regionFilling;
+
+  const ModelPipelineDefaults({
+    this.resizeMaxLado = 256,
+    this.morfKsize = 5,
+    this.gamma = 2.0,
+    this.regionFilling = true,
+  });
 }
 
 class SvmPrediction {
@@ -140,13 +154,17 @@ class _CalibratedFold {
   }
 }
 
-/// Inferidor Dart puro para Pipeline(StandardScaler + CalibratedClassifierCV(SVC RBF))
-/// com suporte a múltiplos conjuntos de extratores e projeção PCA 2D.
+/// Inferidor Dart puro para Pipeline(StandardScaler / ColumnTransformer + CalibratedClassifierCV(SVC RBF))
+/// com suporte a `feature_indices`, `pipeline_cfg` dinâmico e projeção PCA 2D.
 class SvmClassifier {
   final String chave;
   final String titulo;
+  final String labelCurto;
   final List<String> extratores;
+  final List<int>? featureIndices;
+  final ModelPipelineDefaults pipelineDefaults;
   final double accMean;
+  final double f1Mean;
   final Float64List mean;
   final Float64List scale;
   final List<_CalibratedFold> _folds;
@@ -156,8 +174,12 @@ class SvmClassifier {
   SvmClassifier._({
     required this.chave,
     required this.titulo,
+    required this.labelCurto,
     required this.extratores,
+    required this.featureIndices,
+    required this.pipelineDefaults,
     required this.accMean,
+    required this.f1Mean,
     required this.mean,
     required this.scale,
     required List<_CalibratedFold> folds,
@@ -249,13 +271,32 @@ class SvmClassifier {
     final extr = ((data['extratores'] as List?) ??
             const ['chain_inv', 'compacidade', 'solidez', 'aspect_ratio', 'hu', 'haralick'])
         .cast<String>();
+
+    final rawIdx = data['feature_indices'] as List?;
+    final List<int>? featIndices =
+        rawIdx != null ? rawIdx.cast<num>().map((e) => e.toInt()).toList() : null;
+
+    final pCfg = (data['pipeline_cfg'] as Map<String, dynamic>?) ??
+        (data['cfg'] as Map<String, dynamic>?) ??
+        const {};
+    final defaults = ModelPipelineDefaults(
+      resizeMaxLado: (pCfg['resize_max_lado'] as num?)?.toInt() ?? 256,
+      morfKsize: (pCfg['morf_ksize'] as num?)?.toInt() ?? 5,
+      gamma: (pCfg['gamma'] as num?)?.toDouble() ?? 2.0,
+      regionFilling: (pCfg['region_filling'] as bool?) ?? true,
+    );
+
     final metricas = data['metricas_treino'] as Map<String, dynamic>?;
 
     return SvmClassifier._(
       chave: (data['chave'] as String?) ?? 'classico_glcm_hu_svm',
       titulo: (data['titulo'] as String?) ?? 'SVM RBF',
+      labelCurto: (data['label_curto'] as String?) ?? (data['chave'] as String? ?? 'SVM'),
       extratores: extr,
+      featureIndices: featIndices,
+      pipelineDefaults: defaults,
       accMean: (metricas?['acc_mean'] as num?)?.toDouble() ?? 0.0,
+      f1Mean: (metricas?['f1_mean'] as num?)?.toDouble() ?? 0.0,
       mean: mean,
       scale: scale,
       folds: folds,
@@ -264,7 +305,15 @@ class SvmClassifier {
     );
   }
 
-  SvmPrediction predict(List<double> features, {bool includeViz = false}) {
+  /// Aceita o vetor bruto dos extratores e aplica automaticamente `featureIndices` (se definido).
+  SvmPrediction predict(List<double> rawFeatures, {bool includeViz = false}) {
+    final List<double> features;
+    if (featureIndices != null && rawFeatures.length != nFeatures) {
+      features = [for (final idx in featureIndices!) rawFeatures[idx]];
+    } else {
+      features = rawFeatures;
+    }
+
     if (features.length != nFeatures) {
       throw ArgumentError('Esperado $nFeatures features, recebido ${features.length}');
     }
