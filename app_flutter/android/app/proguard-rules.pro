@@ -1,0 +1,2 @@
+-keep class org.tensorflow.lite.** { *; }
+-keep class dev.bessems.usbserial.** { *; }

@@ -4,7 +4,11 @@ on:
   workflow_dispatch:
     inputs:
       export_yolo:
-        description: "Exportar yolo26n.pt para TFLite (320x320 FP16) antes do build"
+        description: "Exportar yolo26n.pt para TFLite (320x320 FP16) antes do build (lento)"
+        type: boolean
+        default: false
+      arm64_only:
+        description: "Compilar apenas arm64-v8a (mais rápido e APK menor para smartphones modernos)"
         type: boolean
         default: true
       release_tag:
@@ -22,11 +26,14 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Setup uv (se exportar YOLO)
+        if: ${{ inputs.export_yolo }}
+        uses: astral-sh/setup-uv@v5
+
       - name: Exportar YOLO TFLite (opcional)
         if: ${{ inputs.export_yolo }}
         run: |
-          python3 -m pip install --upgrade pip
-          pip install ultralytics onnx onnx2tf tensorflow-cpu tf-keras sng4onnx onnx-graphsurgeon joblib scikit-learn opencv-python-headless
+          uv pip install --system ultralytics onnx onnx2tf tensorflow-cpu tf-keras sng4onnx onnx-graphsurgeon joblib scikit-learn opencv-python-headless
           python3 src/exportar_mobile.py --imgsz 320 || true
           if [ -f mobile_assets/yolo26n_fp16.tflite ]; then
             cp mobile_assets/yolo26n_fp16.tflite app_flutter/assets/
@@ -42,13 +49,17 @@ jobs:
         uses: subosito/flutter-action@v2
         with:
           channel: stable
-          cache: true
+          cache: false
 
       - name: Flutter pub get & build APK release
         working-directory: app_flutter
         run: |
           flutter pub get
-          flutter build apk --release
+          if [ "${{ inputs.arm64_only }}" = "true" ]; then
+            flutter build apk --release --target-platform android-arm64
+          else
+            flutter build apk --release
+          fi
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
@@ -75,6 +86,7 @@ jobs:
           body: |
             Build automático do app Flutter (Android) — Classificador Banana vs. Garrafa PET.
             - YOLO TFLite exportado: `${{ inputs.export_yolo }}`
+            - Arquitetura arm64-only: `${{ inputs.arm64_only }}`
             - Commit: `${{ github.sha }}`
           files: |
             esteira-pdi-${{ steps.release_meta.outputs.tag }}.apk
