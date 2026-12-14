@@ -1,2 +1,5 @@
 # Fotos aprovadas sem máscara (rotular manualmente depois)
-# Total: 0 (organico=0, reciclavel=0)
+# Total: 1 (organico=1, reciclavel=0)
+
+## organico (1)
+organico/002162.jpg
