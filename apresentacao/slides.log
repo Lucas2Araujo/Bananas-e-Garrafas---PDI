@@ -1,4 +1,4 @@
-This is LuaHBTeX, Version 1.24.0 (TeX Live 2026)  (format=lualatex 2026.12.2)  14 DEC 2026 21:35
+This is LuaHBTeX, Version 1.24.0 (TeX Live 2026)  (format=lualatex 2026.12.2)  15 DEC 2026 00:14
  restricted system commands enabled.
 **slides.tex
 (./slides.tex
@@ -1468,39 +1468,40 @@ File: ../resultados/graficos/slide_dataset_exemplos.png Graphic file (type png)
 
 <use ../resultados/graficos/slide_dataset_exemplos.png>
 Package luatex.def Info: ../resultados/graficos/slide_dataset_exemplos.png  use
-d on input line 247.
-(luatex.def)             Requested size: 294.14453pt x 159.69795pt.
+d on input line 237.
+(luatex.def)             Requested size: 311.82513pt x 169.29716pt.
  [3
 
 <../resultados/graficos/slide_dataset_exemplos.png>]
-<../resultados/graficos/slide_roi_exemplo.png, id=43, 726.0726pt x 440.847pt>
+<../resultados/graficos/slide_roi_exemplo.png, id=43, 649.2255pt x 431.9337pt>
 File: ../resultados/graficos/slide_roi_exemplo.png Graphic file (type png)
 <use ../resultados/graficos/slide_roi_exemplo.png>
 Package luatex.def Info: ../resultados/graficos/slide_roi_exemplo.png  used on 
-input line 278.
-(luatex.def)             Requested size: 256.84357pt x 155.94681pt.
+input line 269.
+(luatex.def)             Requested size: 240.279pt x 159.8591pt.
  [4
 
 <../resultados/graficos/slide_roi_exemplo.png>]
 LaTeX Font Info:    Font shape `TU/SourceCodePro(0)/m/n' will be
-(Font)              scaled to size 7.396pt on input line 312.
+(Font)              scaled to size 7.396pt on input line 303.
 LaTeX Font Info:    Font shape `TU/SourceCodePro(0)/b/n' will be
-(Font)              scaled to size 7.396pt on input line 312.
-LaTeX Font Info:    Calculating math sizes for size <7.5> on input line 312.
+(Font)              scaled to size 7.396pt on input line 303.
 LaTeX Font Info:    Font shape `TU/SourceCodePro(0)/b/n' will be
-(Font)              scaled to size 11.868pt on input line 312.
+(Font)              scaled to size 11.868pt on input line 303.
  [5
 
 ]
-<../resultados/graficos/slide_gray_vs_V_hist.png, id=57, 954.2049pt x 419.166pt
+<../resultados/graficos/slide_gray_vs_V_hist.png, id=57, 675.2427pt x 351.714pt
 >
 File: ../resultados/graficos/slide_gray_vs_V_hist.png Graphic file (type png)
 <use ../resultados/graficos/slide_gray_vs_V_hist.png>
 Package luatex.def Info: ../resultados/graficos/slide_gray_vs_V_hist.png  used 
-on input line 332.
-(luatex.def)             Requested size: 327.08984pt x 143.68501pt.
+on input line 323.
+(luatex.def)             Requested size: 275.86218pt x 143.68846pt.
 LaTeX Font Info:    Font shape `TU/SourceCodePro(0)/b/n' will be
-(Font)              scaled to size 6.88pt on input line 332.
+(Font)              scaled to size 6.88pt on input line 323.
+LaTeX Font Info:    Font shape `TU/SourceCodePro(0)/m/n' will be
+(Font)              scaled to size 6.88pt on input line 323.
  [6
 
 <../resultados/graficos/slide_gray_vs_V_hist.png>]
@@ -1510,33 +1511,30 @@ File: ../resultados/graficos/slide_filtros_comparativo.png Graphic file (type p
 ng)
 <use ../resultados/graficos/slide_filtros_comparativo.png>
 Package luatex.def Info: ../resultados/graficos/slide_filtros_comparativo.png  
-used on input line 356.
-(luatex.def)             Requested size: 348.55049pt x 98.16354pt.
-LaTeX Font Info:    Font shape `TU/SourceCodePro(0)/m/n' will be
-(Font)              scaled to size 6.88pt on input line 356.
+used on input line 348.
+(luatex.def)             Requested size: 323.28831pt x 91.04887pt.
  [7
 
 <../resultados/graficos/slide_filtros_comparativo.png>]
-LaTeX Font Info:    Calculating math sizes for size <9.8> on input line 382.
-LaTeX Font Info:    Calculating math sizes for size <7.7> on input line 382.
-LaTeX Font Info:    Calculating math sizes for size <9.6> on input line 382.
-<../resultados/graficos/slide_gama_hist_norm.png, id=75, 882.1758pt x 426.393pt
+LaTeX Font Info:    Calculating math sizes for size <9.4> on input line 374.
+LaTeX Font Info:    Calculating math sizes for size <9.6> on input line 374.
+<../resultados/graficos/slide_gama_hist_norm.png, id=74, 882.1758pt x 426.393pt
 >
 File: ../resultados/graficos/slide_gama_hist_norm.png Graphic file (type png)
 <use ../resultados/graficos/slide_gama_hist_norm.png>
 Package luatex.def Info: ../resultados/graficos/slide_gama_hist_norm.png  used 
-on input line 382.
+on input line 374.
 (luatex.def)             Requested size: 294.13416pt x 142.16751pt.
  [8
 
 <../resultados/graficos/slide_gama_hist_norm.png>]
-<../resultados/graficos/slide_4_segmentadores.png, id=90, 1076.823pt x 252.2223
-pt>
+<../resultados/graficos/slide_4_segmentadores.png, id=89, 884.103pt x 208.1376p
+t>
 File: ../resultados/graficos/slide_4_segmentadores.png Graphic file (type png)
 <use ../resultados/graficos/slide_4_segmentadores.png>
 Package luatex.def Info: ../resultados/graficos/slide_4_segmentadores.png  used
- on input line 393.
-(luatex.def)             Requested size: 410.13356pt x 96.06483pt.
+ on input line 385.
+(luatex.def)             Requested size: 410.13234pt x 96.5543pt.
  [9
 
 <../resultados/graficos/slide_4_segmentadores.png>]
@@ -1549,21 +1547,21 @@ File: ../resultados/graficos/15_morfologia_21_vs_5_regionfill.png Graphic file
 (type png)
 <use ../resultados/graficos/15_morfologia_21_vs_5_regionfill.png>
 Package luatex.def Info: ../resultados/graficos/15_morfologia_21_vs_5_regionfil
-l.png  used on input line 431.
+l.png  used on input line 423.
 (luatex.def)             Requested size: 410.12375pt x 139.67982pt.
  [11
 
 <../resultados/graficos/15_morfologia_21_vs_5_regionfill.png>] [12
 
 ]
-<../resultados/graficos/slide_bifurcacao_exemplos.png, id=115, 771.6027pt x 440
-.847pt>
+<../resultados/graficos/slide_bifurcacao_exemplos.png, id=115, 676.6881pt x 424
+.7067pt>
 File: ../resultados/graficos/slide_bifurcacao_exemplos.png Graphic file (type p
 ng)
 <use ../resultados/graficos/slide_bifurcacao_exemplos.png>
 Package luatex.def Info: ../resultados/graficos/slide_bifurcacao_exemplos.png  
-used on input line 477.
-(luatex.def)             Requested size: 296.30856pt x 169.29274pt.
+used on input line 469.
+(luatex.def)             Requested size: 269.73083pt x 169.28993pt.
 
 [13
 
@@ -1571,35 +1569,36 @@ used on input line 477.
 
 ]
 LaTeX Font Info:    Font shape `TU/SourceCodePro(0)/m/n' will be
-(Font)              scaled to size 7.31pt on input line 528.
-LaTeX Font Info:    Calculating math sizes for size <10.5> on input line 528.
+(Font)              scaled to size 7.31pt on input line 521.
+LaTeX Font Info:    Calculating math sizes for size <10.5> on input line 521.
 <../resultados/graficos/didatico_01_solidez.png, id=127, 975.645pt x 375.804pt>
 
 File: ../resultados/graficos/didatico_01_solidez.png Graphic file (type png)
 <use ../resultados/graficos/didatico_01_solidez.png>
 Package luatex.def Info: ../resultados/graficos/didatico_01_solidez.png  used o
-n input line 528.
-(luatex.def)             Requested size: 380.41069pt x 146.52856pt.
+n input line 521.
+(luatex.def)             Requested size: 358.25865pt x 137.99593pt.
+LaTeX Font Info:    Calculating math sizes for size <6.8> on input line 521.
  [15
 
 <../resultados/graficos/didatico_01_solidez.png>]
-<../resultados/graficos/slide_compacidade_2x2.png, id=137, 646.5756pt x 440.847
-pt>
+<../resultados/graficos/slide_compacidade_2x2.png, id=137, 643.6848pt x 458.914
+5pt>
 File: ../resultados/graficos/slide_compacidade_2x2.png Graphic file (type png)
 <use ../resultados/graficos/slide_compacidade_2x2.png>
 Package luatex.def Info: ../resultados/graficos/slide_compacidade_2x2.png  used
- on input line 538.
-(luatex.def)             Requested size: 248.29602pt x 169.29274pt.
+ on input line 531.
+(luatex.def)             Requested size: 237.45247pt x 169.29152pt.
  [16
 
 <../resultados/graficos/slide_compacidade_2x2.png>]
-<../resultados/graficos/slide_chain_pratico.png, id=144, 1033.461pt x 328.3467p
+<../resultados/graficos/slide_chain_pratico.png, id=144, 697.6464pt x 343.0416p
 t>
 File: ../resultados/graficos/slide_chain_pratico.png Graphic file (type png)
 <use ../resultados/graficos/slide_chain_pratico.png>
 Package luatex.def Info: ../resultados/graficos/slide_chain_pratico.png  used o
-n input line 549.
-(luatex.def)             Requested size: 410.1286pt x 130.30424pt.
+n input line 542.
+(luatex.def)             Requested size: 309.58408pt x 152.22641pt.
  [17
 
 <../resultados/graficos/slide_chain_pratico.png>] [18
@@ -1610,85 +1609,143 @@ n input line 549.
 File: ../resultados/graficos/slide_hu_exemplo_real.png Graphic file (type png)
 <use ../resultados/graficos/slide_hu_exemplo_real.png>
 Package luatex.def Info: ../resultados/graficos/slide_hu_exemplo_real.png  used
- on input line 614.
+ on input line 607.
 (luatex.def)             Requested size: 410.13731pt x 131.49965pt.
 
 [19
 
 <../resultados/graficos/slide_hu_exemplo_real.png>]
-<../resultados/graficos/slide_glcm_explicacao.png, id=163, 1002.6258pt x 301.84
-77pt>
+<../resultados/graficos/slide_glcm_real_matriz.png, id=163, 703.1871pt x 336.53
+73pt>
+File: ../resultados/graficos/slide_glcm_real_matriz.png Graphic file (type png)
+
+<use ../resultados/graficos/slide_glcm_real_matriz.png>
+Package luatex.def Info: ../resultados/graficos/slide_glcm_real_matriz.png  use
+d on input line 622.
+(luatex.def)             Requested size: 312.1179pt x 149.37605pt.
+ [20
+
+<../resultados/graficos/slide_glcm_real_matriz.png>]
+<../resultados/graficos/slide_glcm_explicacao.png, id=170, 863.6265pt x 271.012
+5pt>
 File: ../resultados/graficos/slide_glcm_explicacao.png Graphic file (type png)
 <use ../resultados/graficos/slide_glcm_explicacao.png>
 Package luatex.def Info: ../resultados/graficos/slide_glcm_explicacao.png  used
- on input line 652.
-(luatex.def)             Requested size: 378.0338pt x 113.80978pt.
- [20
+ on input line 660.
+(luatex.def)             Requested size: 367.21431pt x 115.2346pt.
+ [21
 
 <../resultados/graficos/slide_glcm_explicacao.png>]
-LaTeX Font Info:    Calculating math sizes for size <8.1> on input line 683.
-LaTeX Font Info:    Font shape `TU/SourceCodePro(0)/m/n' will be
-(Font)              scaled to size 6.02pt on input line 683.
-<../resultados/graficos/slide_lbp_explicacao.png, id=170, 1004.553pt x 289.08pt
->
+<../resultados/graficos/slide_lbp_real_pixels.png, id=178, 681.9879pt x 329.069
+4pt>
+File: ../resultados/graficos/slide_lbp_real_pixels.png Graphic file (type png)
+<use ../resultados/graficos/slide_lbp_real_pixels.png>
+Package luatex.def Info: ../resultados/graficos/slide_lbp_real_pixels.png  used
+ on input line 675.
+(luatex.def)             Requested size: 306.63155pt x 147.95432pt.
+ [22
+
+<../resultados/graficos/slide_lbp_real_pixels.png>]
+<../resultados/graficos/slide_lbp_explicacao.png, id=185, 675.0018pt x 321.8424
+pt>
 File: ../resultados/graficos/slide_lbp_explicacao.png Graphic file (type png)
 <use ../resultados/graficos/slide_lbp_explicacao.png>
 Package luatex.def Info: ../resultados/graficos/slide_lbp_explicacao.png  used 
-on input line 683.
-(luatex.def)             Requested size: 400.43454pt x 115.23296pt.
- [21
+on input line 686.
+(luatex.def)             Requested size: 319.26962pt x 152.22849pt.
+ [23
 
 <../resultados/graficos/slide_lbp_explicacao.png>]
-<../resultados/graficos/didatico_04_excentricidade.png, id=178, 975.645pt x 375
+<../resultados/graficos/didatico_04_excentricidade.png, id=192, 975.645pt x 375
 .804pt>
 File: ../resultados/graficos/didatico_04_excentricidade.png Graphic file (type 
 png)
 <use ../resultados/graficos/didatico_04_excentricidade.png>
 Package luatex.def Info: ../resultados/graficos/didatico_04_excentricidade.png 
- used on input line 716.
+ used on input line 720.
 (luatex.def)             Requested size: 215.41669pt x 82.97531pt.
-LaTeX Font Info:    Calculating math sizes for size <7.6> on input line 716.
- [22
+LaTeX Font Info:    Calculating math sizes for size <7.4> on input line 720.
+LaTeX Font Info:    Calculating math sizes for size <6.6> on input line 720.
+ [24
 
 <../resultados/graficos/didatico_04_excentricidade.png>]
-<../resultados/graficos/slide_escadinha_acuracia.png, id=185, 1033.461pt x 383.
-031pt>
+<../resultados/graficos/slide_escadinha_acuracia.png, id=199, 855.195pt x 342.0
+78pt>
 File: ../resultados/graficos/slide_escadinha_acuracia.png Graphic file (type pn
 g)
 <use ../resultados/graficos/slide_escadinha_acuracia.png>
 Package luatex.def Info: ../resultados/graficos/slide_escadinha_acuracia.png  u
-sed on input line 727.
-(luatex.def)             Requested size: 410.1286pt x 152.00569pt.
- [23
+sed on input line 731.
+(luatex.def)             Requested size: 410.12357pt x 164.04941pt.
+ [25
 
-<../resultados/graficos/slide_escadinha_acuracia.png>] [24
+<../resultados/graficos/slide_escadinha_acuracia.png>]
+<../resultados/graficos/slide_ex_garrafa.png, id=207, 281.05pt x 281.05pt>
+File: ../resultados/graficos/slide_ex_garrafa.png Graphic file (type png)
+<use ../resultados/graficos/slide_ex_garrafa.png>
+Package luatex.def Info: ../resultados/graficos/slide_ex_garrafa.png  used on i
+nput line 771.
+(luatex.def)             Requested size: 60.31735pt x 60.31735pt.
+LaTeX Font Info:    Font shape `TU/SourceCodePro(0)/m/n' will be
+(Font)              scaled to size 6.02pt on input line 771.
+<../resultados/graficos/slide_ex_banana.png, id=208, 281.05pt x 281.05pt>
+File: ../resultados/graficos/slide_ex_banana.png Graphic file (type png)
+<use ../resultados/graficos/slide_ex_banana.png>
+Package luatex.def Info: ../resultados/graficos/slide_ex_banana.png  used on in
+put line 771.
+(luatex.def)             Requested size: 60.31735pt x 60.31735pt.
 
-] [25
+[26
+
+<../resultados/graficos/slide_ex_garrafa.png><../resultados/graficos/slide_ex_ba
+nana.png>]
+<../resultados/graficos/slide_svm_rbf_fronteira.png, id=215, 739.563pt x 370.98
+6pt>
+File: ../resultados/graficos/slide_svm_rbf_fronteira.png Graphic file (type png
+)
+<use ../resultados/graficos/slide_svm_rbf_fronteira.png>
+Package luatex.def Info: ../resultados/graficos/slide_svm_rbf_fronteira.png  us
+ed on input line 786.
+(luatex.def)             Requested size: 297.78352pt x 149.37674pt.
+ [27
+
+<../resultados/graficos/slide_svm_rbf_fronteira.png>]
+[28
 
 ]
-LaTeX Font Info:    Calculating math sizes for size <7.2> on input line 878.
- [26
+<esp32_montagem.jpg, id=227, 1204.5pt x 903.375pt>
+File: esp32_montagem.jpg Graphic file (type jpg)
+<use esp32_montagem.jpg>
+Package luatex.def Info: esp32_montagem.jpg  used on input line 872.
+(luatex.def)             Requested size: 138.46863pt x 103.85147pt.
+<esp32_lcd.jpg, id=228, 1204.5pt x 903.375pt>
+File: esp32_lcd.jpg Graphic file (type jpg)
+<use esp32_lcd.jpg>
+Package luatex.def Info: esp32_lcd.jpg  used on input line 872.
+(luatex.def)             Requested size: 138.46863pt x 103.85147pt.
+ [29
 
-] [27
+<./esp32_montagem.jpg><./esp32_lcd.jpg>] [30
 
-] [28
+] [31
+
+] [32
 
 ]
 LaTeX Font Info:    Font shape `TU/SourceCodePro(0)/m/n' will be
-(Font)              scaled to size 7.138pt on input line 956.
-LaTeX Font Info:    Calculating math sizes for size <8.3> on input line 956.
- [29
+(Font)              scaled to size 7.138pt on input line 1015.
+LaTeX Font Info:    Calculating math sizes for size <8.3> on input line 1015.
+ [33
 
 ]
-<../resultados/graficos/slide_auditoria_569.png, id=225, 1076.823pt x 368.577pt
->
+<../resultados/graficos/slide_auditoria_569.png, id=256, 780.0342pt x 374.1177p
+t>
 File: ../resultados/graficos/slide_auditoria_569.png Graphic file (type png)
 <use ../resultados/graficos/slide_auditoria_569.png>
 Package luatex.def Info: ../resultados/graficos/slide_auditoria_569.png  used o
-n input line 972.
-(luatex.def)             Requested size: 410.13356pt x 140.38127pt.
-
-[30
+n input line 1031.
+(luatex.def)             Requested size: 299.58209pt x 143.68468pt.
+ [34
 
 <../resultados/graficos/slide_auditoria_569.png>]
 \tf@nav=\write6
@@ -1710,44 +1767,44 @@ Package rerunfilecheck Info: File `slides.out' has not changed.
 )
 
 Here is how much of LuaTeX's memory you used:
- 30815 strings out of 475900
+ 30958 strings out of 475900
  100000,1144653 words of node,token memory allocated
- 3946 words of node memory still in use:
-   28 hlist, 8 vlist, 5 rule, 24 disc, 4 local_par, 4 math, 86 glue, 36 kern, 20
- penalty, 222 glyph, 126 attribute, 62 glue_spec, 64 attribute_list, 4 write, 22
+ 4076 words of node memory still in use:
+   29 hlist, 8 vlist, 5 rule, 24 disc, 4 local_par, 6 math, 88 glue, 37 kern, 20
+ penalty, 232 glyph, 132 attribute, 62 glue_spec, 67 attribute_list, 4 write, 22
  pdf_colorstack, 1 pdf_setmatrix, 1 pdf_save, 1 pdf_restore nodes
-   avail lists: 2:3184,3:1426,4:324,5:494,6:81,7:3466,8:21,9:780,10:18,11:178
- 52454 multiletter control sequences out of 65536+600000
- 422 fonts using 61047527 bytes
+   avail lists: 2:3139,3:1426,4:324,5:492,6:93,7:3506,8:21,9:842,10:22,11:178
+ 52570 multiletter control sequences out of 65536+600000
+ 466 fonts using 64801015 bytes
  128i,16n,116p,380b,1342s stack positions out of 10000i,1000n,20000p,200000b,200000s
 </usr/share/texlive/texmf-dist/fonts/opentype/public/lm/lmroman8-regular.otf></u
 sr/share/fonts/adobe-source-code-pro-fonts/SourceCodePro-Regular.otf></usr/share
 /fonts/adobe-source-code-pro-fonts/SourceCodePro-Bold.otf></usr/share/fonts/rsms
 -inter-fonts/Inter-Italic.ttf></usr/share/fonts/rsms-inter-fonts/Inter-Regular.t
 tf></usr/share/fonts/rsms-inter-fonts/Inter-Bold.ttf></usr/share/texlive/texmf-d
-ist/fonts/type1/public/amsfonts/cm/cmex10.pfb></usr/share/texlive/texmf-dist/fon
-ts/type1/public/amsfonts/cm/cmmi10.pfb></usr/share/texlive/texmf-dist/fonts/type
-1/public/amsfonts/cm/cmmi12.pfb></usr/share/texlive/texmf-dist/fonts/type1/publi
-c/amsfonts/cm/cmmi5.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfon
-ts/cm/cmmi6.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cm
-mi7.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmmi8.pfb>
-</usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmmi9.pfb></usr/sh
-are/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmr10.pfb></usr/share/texl
-ive/texmf-dist/fonts/type1/public/amsfonts/cm/cmr12.pfb></usr/share/texlive/texm
-f-dist/fonts/type1/public/amsfonts/cm/cmr5.pfb></usr/share/texlive/texmf-dist/fo
-nts/type1/public/amsfonts/cm/cmr6.pfb></usr/share/texlive/texmf-dist/fonts/type1
-/public/amsfonts/cm/cmr7.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/a
-msfonts/cm/cmr8.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/c
-m/cmr9.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmsy10.
-pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmsy5.pfb></us
-r/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmsy6.pfb></usr/share/
-texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmsy7.pfb></usr/share/texlive/
-texmf-dist/fonts/type1/public/amsfonts/cm/cmsy8.pfb></usr/share/texlive/texmf-di
-st/fonts/type1/public/amsfonts/cm/cmsy9.pfb>
-Output written on slides.pdf (30 pages, 17472398 bytes).
+ist/fonts/type1/public/amsfonts/cmextra/cmex9.pfb></usr/share/texlive/texmf-dist
+/fonts/type1/public/amsfonts/cm/cmmi10.pfb></usr/share/texlive/texmf-dist/fonts/
+type1/public/amsfonts/cm/cmmi12.pfb></usr/share/texlive/texmf-dist/fonts/type1/p
+ublic/amsfonts/cm/cmmi5.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/am
+sfonts/cm/cmmi6.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/c
+m/cmmi7.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmmi8.
+pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmmi9.pfb></us
+r/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmr10.pfb></usr/share/
+texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmr12.pfb></usr/share/texlive/
+texmf-dist/fonts/type1/public/amsfonts/cm/cmr5.pfb></usr/share/texlive/texmf-dis
+t/fonts/type1/public/amsfonts/cm/cmr6.pfb></usr/share/texlive/texmf-dist/fonts/t
+ype1/public/amsfonts/cm/cmr7.pfb></usr/share/texlive/texmf-dist/fonts/type1/publ
+ic/amsfonts/cm/cmr8.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfon
+ts/cm/cmr9.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cms
+y10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmsy5.pfb>
+</usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmsy6.pfb></usr/sh
+are/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmsy7.pfb></usr/share/texl
+ive/texmf-dist/fonts/type1/public/amsfonts/cm/cmsy8.pfb></usr/share/texlive/texm
+f-dist/fonts/type1/public/amsfonts/cm/cmsy9.pfb>
+Output written on slides.pdf (34 pages, 17538315 bytes).
 
-PDF statistics: 340 PDF objects out of 1000 (max. 8388607)
- 226 compressed objects within 3 object streams
- 62 named destinations out of 1000 (max. 1048576)
+PDF statistics: 372 PDF objects out of 1000 (max. 8388607)
+ 244 compressed objects within 3 object streams
+ 70 named destinations out of 1000 (max. 1048576)
  24 words of extra memory for PDF output out of 10000 (max. 100000000)
 
