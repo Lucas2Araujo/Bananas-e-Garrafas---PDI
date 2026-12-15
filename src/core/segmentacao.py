@@ -129,12 +129,15 @@ def aplicar_segmentacao(
 
 
 def _obter_yolo():
-    """Carrega preguiçosamente o modelo YOLO da raiz do repositório."""
+    """Carrega preguiçosamente o modelo YOLO da raiz do repositório (retorna None sem ultralytics)."""
     global _YOLO_MODEL
     if _YOLO_MODEL is not None:
         return _YOLO_MODEL
 
-    from ultralytics import YOLO
+    try:
+        from ultralytics import YOLO
+    except ImportError:
+        return None
 
     raiz = Path(__file__).resolve().parents[2]
     for nome in ("yolo26n.pt", "yolo11n.pt"):
@@ -456,8 +459,8 @@ def detectar_roi_yolo(img_bgr, padding_pct=10, espaco_yolo="BGR", conf_min=0.45,
         img_yolo = img_bgr
 
     modelo = _obter_yolo()
-    results = modelo(img_yolo, conf=0.20, verbose=False)
-    boxes = results[0].boxes
+    results = modelo(img_yolo, conf=0.20, verbose=False) if modelo is not None else None
+    boxes = results[0].boxes if results is not None else None
 
     melhor = None
     origem = "YOLO"

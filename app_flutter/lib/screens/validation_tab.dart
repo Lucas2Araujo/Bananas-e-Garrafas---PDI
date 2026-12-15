@@ -41,6 +41,7 @@ class _ValidationTabState extends State<ValidationTab> {
   PdiConfig _config = PdiConfig.padraoModelo;
   RoiMode _roiMode = RoiMode.yolo320;
   bool _isRunning = false;
+  bool _autoSendEsp32 = true;
   DetailedValidationOutput? _result;
   String? _errorMsg;
   Timer? _debounce;
@@ -133,6 +134,9 @@ class _ValidationTabState extends State<ValidationTab> {
           _result = out;
           _isRunning = false;
         });
+        if (_autoSendEsp32 && widget.esp32.isConnected) {
+          unawaited(_sendToEsp32(silent: true));
+        }
       }
     } catch (e) {
       if (mounted) {
@@ -144,16 +148,23 @@ class _ValidationTabState extends State<ValidationTab> {
     }
   }
 
-  Future<void> _sendToEsp32() async {
+  Future<void> _sendToEsp32({bool silent = false}) async {
     final res = _result;
     if (res == null) return;
     final pct = (res.prediction.confidence * 100).round().clamp(0, 99);
     final cmd = res.prediction.classId == 1 ? 'B:$pct' : 'G:$pct';
+    // Envia WAIT antes para destravar o som mesmo ao testar 2 fotos da mesma classe em seguida
+    await widget.esp32.sendCommand('WAIT', force: true);
+    await Future.delayed(const Duration(milliseconds: 80));
     final ok = await widget.esp32.sendCommand(cmd, force: true);
-    if (!mounted) return;
+    if (!mounted || silent) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(ok ? 'Enviado ao ESP32: $cmd' : 'ESP32 offline (verifique IP/USB)'),
+        content: Text(
+          ok
+              ? 'Enviado ao ESP32 (${widget.esp32.activeChannelLabel}): $cmd'
+              : 'ESP32 offline (${widget.esp32.lastError.isNotEmpty ? widget.esp32.lastError : "verifique Wi-Fi/USB"})',
+        ),
         duration: const Duration(seconds: 2),
       ),
     );
@@ -187,7 +198,35 @@ class _ValidationTabState extends State<ValidationTab> {
             ),
           ],
         ),
-        const SizedBox(height: 10),
+        const SizedBox(height: 8),
+
+        // Controle rápido de envio automático ao ESP32 na validação por imagem
+        Row(
+          children: [
+            FilterChip(
+              selected: _autoSendEsp32,
+              onSelected: (v) => setState(() => _autoSendEsp32 = v),
+              avatar: Icon(
+                widget.esp32.isConnected ? Icons.memory_rounded : Icons.wifi_off_rounded,
+                size: 16,
+              ),
+              label: Text(
+                widget.esp32.isConnected
+                    ? 'Auto-enviar ESP32 (${widget.esp32.activeChannelLabel})'
+                    : 'Auto-enviar ESP32 (Offline)',
+                style: const TextStyle(fontSize: 11),
+              ),
+            ),
+            const Spacer(),
+            if (_result != null)
+              TextButton.icon(
+                onPressed: () => _sendToEsp32(),
+                icon: const Icon(Icons.send_rounded, size: 15),
+                label: const Text('Enviar', style: TextStyle(fontSize: 11)),
+              ),
+          ],
+        ),
+        const SizedBox(height: 6),
 
         // Seletor de ROI (alinhado ao pipeline do PC!)
         Row(

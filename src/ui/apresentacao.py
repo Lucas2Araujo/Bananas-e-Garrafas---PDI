@@ -7,11 +7,13 @@ import time
 from pathlib import Path
 
 import cv2
+import numpy as np
 from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QKeySequence, QShortcut
 from PySide6.QtWidgets import (
     QApplication,
     QComboBox,
+    QFileDialog,
     QFrame,
     QHBoxLayout,
     QLabel,
@@ -27,11 +29,13 @@ from src.esteira import (
     MODELO_PADRAO,
     MODELOS_DEMO_DIR,
     PRESETS_DEMO,
+    RAIZ,
     ControladorEstabilidadeEsteira,
     PonteSerialESP,
     carregar_modelo,
     detectar_cameras_ativas,
     listar_portas_seriais,
+    processar_frame,
 )
 from src.ui.tema import STYLESHEET, cv2_to_qpixmap
 
@@ -212,6 +216,12 @@ class ApresentacaoEsteiraWindow(QMainWindow):
         self.btn_esp.setProperty("variant", "secondary")
         self.btn_esp.clicked.connect(self._alternar_esp)
         ctrl_lay.addWidget(self.btn_esp)
+
+        self.btn_testar_img = QPushButton("🖼️ Testar Imagem")
+        self.btn_testar_img.setProperty("variant", "secondary")
+        self.btn_testar_img.setToolTip("Classifica uma foto do computador e envia o comando ao ESP32 conectado")
+        self.btn_testar_img.clicked.connect(self._testar_imagem)
+        ctrl_lay.addWidget(self.btn_testar_img)
 
         self.btn_iniciar = QPushButton("▶ Iniciar Esteira")
         self.btn_iniciar.setProperty("variant", "success")
@@ -499,22 +509,98 @@ class ApresentacaoEsteiraWindow(QMainWindow):
             self.lbl_modelo_info.setText(f"⚠️ Erro ao carregar {chave}: {exc}")
 
     def _alternar_esp(self):
-        if self.esp is not None and self.esp.conectado:
+        if self.esp is not None:
+            ja_conectada = self.esp.conectado
             self.esp.fechar()
             self.esp = None
-            self.btn_esp.setText("🔌 ESP32")
-            self.lbl_esp_info.setText("⚪ ESP32: Desconectada (Modo Simulador)")
-            return
+            if ja_conectada:
+                self.btn_esp.setText("🔌 ESP32")
+                self.lbl_esp_info.setText("⚪ ESP32: Desconectada (Modo Simulador)")
+                return
         portas = listar_portas_seriais()
-        if not portas:
-            QMessageBox.information(self, "ESP32", "Nenhuma porta USB Serial detectada. Rodando em Modo Simulador.")
-            return
-        self.esp = PonteSerialESP(portas[0], baud=115200)
+        porta_fb = portas[0] if portas else None
+        self.esp = PonteSerialESP(porta_fb, baud=115200, modo="auto")
         if self.esp.conectado:
             self.btn_esp.setText("🟢 ESP32 OK")
-            self.lbl_esp_info.setText(f"🟢 ESP32 Conectada em {portas[0]} (115200 baud)")
+            self.lbl_esp_info.setText(f"🟢 ESP32 Conectada via {self.esp.canal_ativo}")
         else:
-            self.lbl_esp_info.setText(f"🔴 Falha ao abrir {portas[0]} (Modo Simulador)")
+            detalhe = f" ({self.esp.ultimo_erro})" if self.esp.ultimo_erro else ""
+            self.lbl_esp_info.setText(f"⚪ ESP32 não detectada em Wi-Fi (192.168.4.1) nem USB{detalhe}")
+            QMessageBox.information(
+                self,
+                "ESP32",
+                f"ESP32 não encontrada via Wi-Fi (SSID 'EsteiraPDI' / 192.168.4.1) nem via USB Serial{detalhe}.\n"
+                "Rodando em Modo Simulador (tentando reconectar em segundo plano).",
+            )
+
+    def _testar_imagem(self):
+        if self.modelo is None:
+            QMessageBox.warning(self, "Modelo", "Nenhum modelo treinado disponível.")
+            return
+
+        if self.timer.isActive():
+            self._alternar_execucao()
+
+        pasta_inicial = str(RAIZ / "dataset") if (RAIZ / "dataset").exists() else str(RAIZ)
+        caminho, _ = QFileDialog.getOpenFileName(
+            self,
+            "Escolher imagem para testar (e enviar ao ESP32)",
+            pasta_inicial,
+            "Imagens (*.jpg *.jpeg *.png *.bmp *.webp);;Todos os arquivos (*)",
+        )
+        if not caminho:
+            return
+
+        img = cv2.imread(caminho)
+        if img is None:
+            QMessageBox.warning(self, "Imagem", f"Não foi possível ler a imagem:\n{caminho}")
+            return
+
+        modo_roi = self.cmb_roi.currentData() or "pdi"
+        t0 = time.perf_counter()
+        res, probs, motivo = processar_frame(img, self.modelo, self.extratores, self.cfg_modelo, modo_roi)
+        dt_ms = (time.perf_counter() - t0) * 1000.0
+
+        if probs is None:
+            cmd = "WAIT"
+            status = f"Imagem sem objeto válido ({motivo}) • {dt_ms:.0f} ms"
+        else:
+            pred = int(np.argmax(probs))
+            conf = int(round(float(probs[pred]) * 100.0))
+            cmd = f"B:{conf}" if pred == 1 else f"G:{conf}"
+            status = f"Foto testada: {Path(caminho).name} ({dt_ms:.0f} ms)"
+
+        self.lbl_badge_fps.setText(f"🖼️ FOTO  |  {dt_ms:.0f} ms")
+        self.lbl_badge_fps.setStyleSheet(
+            "background: #e0e7ff; color: #3730a3; border-radius: 14px; padding: 6px 14px; font-weight: 800; font-size: 12px;"
+        )
+        self.lbl_roi_badge.setText(f"ROI: {res.get('label_roi', modo_roi)}")
+
+        vw = max(480, self.lbl_video.width() - 8)
+        vh = max(320, self.lbl_video.height() - 8)
+        self.lbl_video.setPixmap(cv2_to_qpixmap(res["roi_vis"], vw, vh))
+
+        self._ultimo_estado_contagem = "WAIT"
+        self._atualizar_card_decisao(cmd, status)
+
+        self.mini_roi.atualizar(res.get("roi_bgr_feat"), res.get("label_roi", "ROI"))
+        canal = self.cfg_modelo.get("canal", "V")
+        gamma = self.cfg_modelo.get("gamma", 1.5)
+        self.mini_pre.atualizar(res.get("preproc_roi"), f"Canal {canal} • γ={gamma:.1f}")
+        lim = res.get("limiar_otsu")
+        lim_s = f"Otsu T={lim:.0f}" if lim is not None else "Segmentado"
+        self.mini_mask.atualizar(res.get("mask_feat"), f"{lim_s} • {res.get('pct_cobertura', 0.0):.1f}%")
+        self.mini_ent.atualizar(res.get("entrada_rf"), f"{len(self.extratores)} extratores ativos")
+
+        if self.esp is not None and self.esp.conectado:
+            if cmd != "WAIT":
+                self.esp.enviar("WAIT", forcar=True)
+                QTimer.singleShot(90, lambda c=cmd: self.esp is not None and self.esp.conectado and self.esp.enviar(c, forcar=True))
+            else:
+                self.esp.enviar("WAIT", forcar=True)
+            self.lbl_esp_info.setText(f"🟢 ESP32 ({self.esp.canal_ativo}) ← {cmd}")
+        else:
+            self.lbl_esp_info.setText(f"⚪ ESP32 offline — clique em '🔌 ESP32' para enviar '{cmd}'")
 
     def _alternar_execucao(self):
         if self.timer.isActive():

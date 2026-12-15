@@ -227,26 +227,31 @@ class AbaEsteiraMixin:
             self.cmb_esp_porta.addItem("Nenhuma porta USB encontrada")
 
     def _alternar_esp(self):
-        if self.esp_ponte is not None and self.esp_ponte.conectado:
+        if self.esp_ponte is not None:
+            ja_conectada = self.esp_ponte.conectado
             self.esp_ponte.fechar()
             self.esp_ponte = None
-            self.btn_esp_conectar.setText("🔌 Conectar ESP32 (115200)")
-            self.lbl_esp_status.setText("⚪ Desconectada (Modo Simulador)")
-            self._log_esp("ESP32 desconectada.")
-            return
+            if ja_conectada:
+                self.btn_esp_conectar.setText("🔌 Conectar ESP32 (115200)")
+                self.lbl_esp_status.setText("⚪ Desconectada (Modo Simulador)")
+                self._log_esp("ESP32 desconectada.")
+                return
 
         porta = self.cmb_esp_porta.currentText()
         if not porta or porta.startswith("Nenhuma"):
             QMessageBox.warning(self, "ESP32", "Nenhuma porta USB detectada. Plugue o cabo USB da ESP32 e clique em 🔄.")
             return
-        self.esp_ponte = PonteSerialESP(porta, baud=115200)
+        self.esp_ponte = PonteSerialESP(porta, baud=115200, modo="serial")
         if self.esp_ponte.conectado:
             self.btn_esp_conectar.setText("⏹ Desconectar ESP32")
-            self.lbl_esp_status.setText(f"🟢 Conectada em {porta} (115200 baud)")
-            self._log_esp(f"Conectada em {porta}.")
+            self.lbl_esp_status.setText(f"🟢 Conectada em {self.esp_ponte.porta} (115200 baud)")
+            self._log_esp(f"Conectada em {self.esp_ponte.porta}.")
         else:
-            self.lbl_esp_status.setText(f"🔴 Falha ao abrir {porta} (verifique permissão dialout/porta ocupada)")
-            self._log_esp(f"Falha ao conectar em {porta}.")
+            detalhe = self.esp_ponte.ultimo_erro or "verifique permissão dialout/porta ocupada"
+            self.esp_ponte.fechar()
+            self.esp_ponte = None
+            self.lbl_esp_status.setText(f"🔴 Falha ao abrir {porta} ({detalhe})")
+            self._log_esp(f"Falha ao conectar em {porta}: {detalhe}.")
 
     def _enviar_cmd_esp(self, cmd: str, forcar: bool = False):
         if self.esp_ponte is not None and self.esp_ponte.conectado:

@@ -24,6 +24,7 @@ class WifiHttpEsp32Transport implements Esp32Transport {
   final Duration timeout;
   bool _connected = false;
   String _lastResponse = '';
+  String _lastError = '';
 
   WifiHttpEsp32Transport({
     required this.ip,
@@ -33,12 +34,14 @@ class WifiHttpEsp32Transport implements Esp32Transport {
   @override
   bool get isConnected => _connected;
   String get lastResponse => _lastResponse;
+  String get lastError => _lastError;
 
   @override
   Future<bool> connect() async {
     final host = ip.trim();
     if (host.isEmpty) {
       _connected = false;
+      _lastError = 'IP vazio';
       return false;
     }
     try {
@@ -47,9 +50,11 @@ class WifiHttpEsp32Transport implements Esp32Transport {
       final body = res.body.trim().toUpperCase();
       _lastResponse = body;
       _connected = res.statusCode == 200 && (body.contains('OK') || body.contains('ESP'));
+      _lastError = _connected ? '' : 'HTTP ${res.statusCode} em $host';
       return _connected;
     } catch (_) {
       _connected = false;
+      _lastError = 'Sem resposta Wi-Fi em $host';
       return false;
     }
   }
@@ -64,9 +69,11 @@ class WifiHttpEsp32Transport implements Esp32Transport {
       final res = await http.get(uri).timeout(timeout);
       _lastResponse = res.body.trim();
       _connected = res.statusCode == 200;
+      _lastError = _connected ? '' : 'HTTP ${res.statusCode}';
       return _connected;
     } catch (_) {
       _connected = false;
+      _lastError = 'Wi-Fi indisponível em $host';
       return false;
     }
   }
@@ -79,44 +86,111 @@ class WifiHttpEsp32Transport implements Esp32Transport {
 
 /// Transporte fallback via USB Serial OTG (115200 baud, compatível com `esp_esteira_wifi.ino`).
 class UsbOtgEsp32Transport implements Esp32Transport {
+  // VIDs conhecidos de pontes USB-UART usadas em ESP32:
+  // Silicon Labs CP210x (0x10C4), CH340/CH341 (0x1A86), FTDI (0x0403), Espressif (0x303A)
+  static const Set<int> _knownEspVids = {0x10C4, 0x1A86, 0x0403, 0x303A, 0x067B};
+
   UsbPort? _port;
   bool _connected = false;
+  String _lastError = '';
+  StreamSubscription<UsbEvent>? _usbEventSub;
+
+  UsbOtgEsp32Transport() {
+    _usbEventSub = UsbSerial.usbEventStream?.listen((UsbEvent event) {
+      if (event.event == UsbEvent.ACTION_USB_DETACHED) {
+        _connected = false;
+        _lastError = 'Cabo USB OTG desconectado';
+        final oldPort = _port;
+        _port = null;
+        if (oldPort != null) {
+          unawaited(oldPort.close());
+        }
+      }
+    });
+  }
 
   @override
   bool get isConnected => _connected;
+  String get lastError => _lastError;
+
+  UsbDevice _pickEspDevice(List<UsbDevice> devices) {
+    for (final d in devices) {
+      if (d.vid != null && _knownEspVids.contains(d.vid)) {
+        return d;
+      }
+    }
+    return devices.first;
+  }
 
   @override
   Future<bool> connect() async {
+    UsbPort? port;
     try {
       final devices = await UsbSerial.listDevices();
       if (devices.isEmpty) {
+        await _closePortQuietly();
         _connected = false;
+        _lastError = 'Nenhum dispositivo USB OTG encontrado';
         return false;
       }
-      final port = await devices.first.create();
+
+      // Se já está conectado e o dispositivo continua plugado, evita reabrir a porta
+      if (_connected && _port != null) {
+        return true;
+      }
+
+      // Fecha eventual porta antiga antes de abrir nova (evita vazar interface USB)
+      await _closePortQuietly();
+
+      final target = _pickEspDevice(devices);
+      port = await target.create();
       if (port == null) {
         _connected = false;
+        _lastError = 'Falha ao criar porta USB (permissão negada?)';
         return false;
       }
       final opened = await port.open();
       if (!opened) {
+        await port.close();
         _connected = false;
+        _lastError = 'Permissão USB negada ou porta ocupada';
         return false;
       }
-      await port.setDTR(true);
-      await port.setRTS(true);
+
       await port.setPortParameters(
         115200,
         UsbPort.DATABITS_8,
         UsbPort.STOPBITS_1,
         UsbPort.PARITY_NONE,
       );
+      // IMPORTANTE para ESP32 (CP2102/CH340): DTR=false e RTS=false evitam
+      // colocar a placa em reset ou modo Download/Bootloader!
+      await port.setDTR(false);
+      await port.setRTS(false);
+
       _port = port;
       _connected = true;
+      _lastError = '';
       return true;
-    } catch (_) {
+    } catch (e) {
+      if (port != null) {
+        try {
+          await port.close();
+        } catch (_) {}
+      }
       _connected = false;
+      _lastError = 'Erro USB OTG: $e';
       return false;
+    }
+  }
+
+  Future<void> _closePortQuietly() async {
+    final oldPort = _port;
+    _port = null;
+    if (oldPort != null) {
+      try {
+        await oldPort.close();
+      } catch (_) {}
     }
   }
 
@@ -128,17 +202,24 @@ class UsbOtgEsp32Transport implements Esp32Transport {
       final bytes = Uint8List.fromList(utf8.encode('${command.trim()}\n'));
       await port.write(bytes);
       return true;
-    } catch (_) {
+    } catch (e) {
       _connected = false;
+      _lastError = 'Erro escrita USB: $e';
+      await _closePortQuietly();
       return false;
     }
   }
 
   @override
   Future<void> disconnect() async {
-    await _port?.close();
-    _port = null;
+    await _closePortQuietly();
     _connected = false;
+  }
+
+  Future<void> dispose() async {
+    await _usbEventSub?.cancel();
+    _usbEventSub = null;
+    await disconnect();
   }
 }
 
@@ -175,12 +256,20 @@ class Esp32Service {
     return 'Offline';
   }
 
+  String get lastError {
+    if (_mode == Esp32Mode.usbOtg) return _usb.lastError;
+    if (_mode == Esp32Mode.wifi) return _wifi.lastError;
+    if (_usb.lastError.isNotEmpty) return _usb.lastError;
+    return _wifi.lastError;
+  }
+
   void setIp(String newIp) {
     _wifi.ip = newIp.trim();
   }
 
   Future<bool> setMode(Esp32Mode newMode) async {
     _mode = newMode;
+    _wifiFailStreak = 0;
     if (newMode == Esp32Mode.wifi) {
       await _usb.disconnect();
     } else if (newMode == Esp32Mode.usbOtg) {
@@ -196,12 +285,13 @@ class Esp32Service {
     if (_mode == Esp32Mode.usbOtg) {
       return _usb.connect();
     }
-    // Modo AUTO: tenta Wi-Fi primeiro; se falhar, tenta USB OTG
+    // Modo AUTO: tenta Wi-Fi primeiro; se falhar, usa/conecta USB OTG
     final wifiOk = await _wifi.connect();
     if (wifiOk) {
       _wifiFailStreak = 0;
       return true;
     }
+    if (_usb.isConnected) return true;
     return _usb.connect();
   }
 
@@ -218,6 +308,11 @@ class Esp32Service {
 
     if (_mode == Esp32Mode.usbOtg) {
       if (!_usb.isConnected) await _usb.connect();
+      return _usb.sendCommand(cmd);
+    }
+
+    // Se no modo AUTO o USB já está ativo (e Wi-Fi offline), envia direto pelo USB sem travar no timeout HTTP
+    if (_mode == Esp32Mode.auto && _usb.isConnected && !_wifi.isConnected) {
       return _usb.sendCommand(cmd);
     }
 
@@ -239,8 +334,25 @@ class Esp32Service {
     return false;
   }
 
+  /// Mantém o ESP32 ativo (impede timeout para tela de reconexão) e detecta quedas.
+  Future<bool> keepAlive() async {
+    if (_wifi.isConnected) {
+      final ok = await _wifi.connect();
+      if (!ok) {
+        _wifiFailStreak++;
+      } else {
+        _wifiFailStreak = 0;
+      }
+      return ok;
+    }
+    if (_usb.isConnected) {
+      return _usb.sendCommand('PING');
+    }
+    return false;
+  }
+
   Future<void> dispose() async {
     await _wifi.disconnect();
-    await _usb.disconnect();
+    await _usb.dispose();
   }
 }

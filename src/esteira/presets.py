@@ -86,20 +86,21 @@ PRESETS_DEMO: dict[str, dict] = {
         "cfg": _cfg_canal_v(filtro="Gaussiano", gamma=2.0),
     },
     "enxuto_13d_svm": {
-        "titulo": "🏆 Enxuto 13d — Canal V (384px, 9×9) + Forma + LBP + Hu + GLCM (SVM)",
+        "titulo": "🏆 Enxuto 13d — Canal V (512px, 11×11) + Forma + LBP + Hu + GLCM (SVM)",
         "categoria": "Enxuto",
         "tipo_modelo": "svm",
         "extratores": ("solidez", "compacidade", "chain_inv", "haralick", "lbp_roi", "hu"),
         "features_selecionadas": (
-            "Solidez", "Har_Correl", "ChainDiff_0", "ChainDiff_1", "ChainDiff_2", "ChainDiff_7",
-            "Compacidade", "LBP_2", "LBP_6", "Hu_1", "Hu_4", "Hu_5", "Har_Contraste",
+            "Solidez", "Har_Correl", "ChainDiff_2", "ChainDiff_1", "ChainDiff_0",
+            "Compacidade", "LBP_2", "Hu_4", "Har_Contraste", "ChainDiff_7",
+            "Hu_5", "LBP_6", "Hu_1",
         ),
         "hog_pca_n": None,
         "svm_C": 1.0,
         "svm_gamma": "scale",
         "n_aug": 3,
         "filtro_iou_treino": 0.25,
-        "cfg": _cfg_canal_v(filtro="Mediana", gamma=2.0, resize_max_lado=384, morf_ksize=9),
+        "cfg": _cfg_canal_v(filtro="Mediana", gamma=2.0, resize_max_lado=512, morf_ksize=11),
     },
     "estavel_6d_svm": {
         "titulo": "⚡ Estável 6d — Canal V (256px, 7×7) + Forma + Chain + GLCM (SVM)",
@@ -271,7 +272,7 @@ def treinar_presets_demo(progresso_cb=None, chaves: tuple[str, ...] | None = Non
         caminho = MODELOS_DEMO_DIR / f"{chave}.pkl"
         with open(caminho, "wb") as f:
             pickle.dump(pacote, f)
-        if chave == "campeao_completo_svm":
+        if chave == "enxuto_13d_svm":
             with open(MODELO_PADRAO, "wb") as f:
                 pickle.dump(pacote, f)
         resumo[chave] = {k: v for k, v in pacote.items() if k != "modelo"}

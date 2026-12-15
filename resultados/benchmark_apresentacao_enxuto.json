@@ -1,0 +1,1310 @@
+{
+  "n_imagens": 571,
+  "tempo_total_s": 331.5,
+  "fallback_yolo": {
+    "n_total": 571,
+    "n_yolo": 306,
+    "pct_yolo": 53.59,
+    "n_fallback": 265,
+    "pct_fallback": 46.41,
+    "fallback_por_classe": {
+      "garrafa": 230,
+      "banana": 35
+    },
+    "yolo_iou_mean": 0.803,
+    "yolo_dice_mean": 0.8731,
+    "fallback_iou_mean": 0.8229,
+    "fallback_dice_mean": 0.8825
+  },
+  "quatro_campeoes": [
+    {
+      "n_features": 372,
+      "acc_mean": 94.4,
+      "acc_std": 1.29,
+      "f1_mean": 94.39,
+      "f1_std": 1.29,
+      "recall_macro": 94.39,
+      "recall_std": 1.3,
+      "recall_garrafa": 95.17,
+      "recall_banana": 93.61,
+      "erros": 32,
+      "cm": [
+        [
+          276,
+          14
+        ],
+        [
+          18,
+          263
+        ]
+      ],
+      "top_feats_consenso": [],
+      "key": "campeao_completo_svm",
+      "titulo": "🏆 Campeão 1 — Canal V + Completo + HOG_PCA16 (SVM)",
+      "curto": "Camp. 1 (Teto+HOG)",
+      "iou_mean": 0.794,
+      "dice_mean": 0.8643,
+      "dice_garrafa": 0.8579,
+      "dice_banana": 0.871,
+      "tempo_extracao_ms": 21.6,
+      "n_features_efetivo": 64
+    },
+    {
+      "n_features": 31,
+      "acc_mean": 93.35,
+      "acc_std": 2.51,
+      "f1_mean": 93.34,
+      "f1_std": 2.51,
+      "recall_macro": 93.31,
+      "recall_std": 2.51,
+      "recall_garrafa": 95.86,
+      "recall_banana": 90.75,
+      "erros": 38,
+      "cm": [
+        [
+          278,
+          12
+        ],
+        [
+          26,
+          255
+        ]
+      ],
+      "top_feats_consenso": [],
+      "key": "campeao_enxuto_svm",
+      "titulo": "🥈 Campeão 2 — Canal V (γ=2.0) + Forma + GLCM + Gabor (SVM)",
+      "curto": "Camp. 2 (Forma+GLCM+Gab)",
+      "iou_mean": 0.8122,
+      "dice_mean": 0.8774,
+      "dice_garrafa": 0.8772,
+      "dice_banana": 0.8777,
+      "tempo_extracao_ms": 18.62,
+      "n_features_efetivo": 31
+    },
+    {
+      "n_features": 22,
+      "acc_mean": 88.8,
+      "acc_std": 4.22,
+      "f1_mean": 88.77,
+      "f1_std": 4.23,
+      "recall_macro": 88.76,
+      "recall_std": 4.23,
+      "recall_garrafa": 91.03,
+      "recall_banana": 86.49,
+      "erros": 64,
+      "cm": [
+        [
+          264,
+          26
+        ],
+        [
+          38,
+          243
+        ]
+      ],
+      "top_feats_consenso": [],
+      "key": "classico_glcm_hu_svm",
+      "titulo": "📐 Clássico 1 — Canal V (γ=2.0) + GLCM + Hu + Forma (SVM)",
+      "curto": "Cláss. 1 (GLCM+Hu+Forma)",
+      "iou_mean": 0.8122,
+      "dice_mean": 0.8774,
+      "dice_garrafa": 0.8772,
+      "dice_banana": 0.8777,
+      "tempo_extracao_ms": 8.92,
+      "n_features_efetivo": 22
+    },
+    {
+      "n_features": 21,
+      "acc_mean": 89.15,
+      "acc_std": 3.14,
+      "f1_mean": 89.11,
+      "f1_std": 3.15,
+      "recall_macro": 89.08,
+      "recall_std": 3.15,
+      "recall_garrafa": 93.45,
+      "recall_banana": 84.71,
+      "erros": 62,
+      "cm": [
+        [
+          271,
+          19
+        ],
+        [
+          43,
+          238
+        ]
+      ],
+      "top_feats_consenso": [],
+      "key": "classico_forma_lbp_rf",
+      "titulo": "🔬 Clássico 2 — Canal V (γ=2.0) + Forma + LBP (Random Forest)",
+      "curto": "Cláss. 2 (Forma+LBP RF)",
+      "iou_mean": 0.8197,
+      "dice_mean": 0.8831,
+      "dice_garrafa": 0.886,
+      "dice_banana": 0.88,
+      "tempo_extracao_ms": 8.53,
+      "n_features_efetivo": 21
+    }
+  ],
+  "enxutos_classicos": [
+    {
+      "n_features": 5,
+      "svm": {
+        "n_features": 5,
+        "acc_mean": 85.99,
+        "acc_std": 1.77,
+        "f1_mean": 85.93,
+        "f1_std": 1.78,
+        "recall_macro": 85.92,
+        "recall_std": 1.77,
+        "recall_garrafa": 90.0,
+        "recall_banana": 81.85,
+        "erros": 80,
+        "cm": [
+          [
+            261,
+            29
+          ],
+          [
+            51,
+            230
+          ]
+        ],
+        "top_feats_consenso": [
+          [
+            "Hu_5",
+            5
+          ],
+          [
+            "Hu_6",
+            5
+          ],
+          [
+            "Hu_3",
+            5
+          ],
+          [
+            "Solidez",
+            5
+          ],
+          [
+            "Compacidade",
+            4
+          ]
+        ]
+      },
+      "rf": {
+        "n_features": 5,
+        "acc_mean": 85.29,
+        "acc_std": 2.65,
+        "f1_mean": 85.26,
+        "f1_std": 2.65,
+        "recall_macro": 85.24,
+        "recall_std": 2.64,
+        "recall_garrafa": 88.28,
+        "recall_banana": 82.21,
+        "erros": 84,
+        "cm": [
+          [
+            256,
+            34
+          ],
+          [
+            50,
+            231
+          ]
+        ],
+        "top_feats_consenso": [
+          [
+            "Hu_5",
+            5
+          ],
+          [
+            "Hu_6",
+            5
+          ],
+          [
+            "Hu_3",
+            5
+          ],
+          [
+            "Solidez",
+            5
+          ],
+          [
+            "Compacidade",
+            4
+          ]
+        ]
+      }
+    },
+    {
+      "n_features": 10,
+      "svm": {
+        "n_features": 10,
+        "acc_mean": 86.16,
+        "acc_std": 2.57,
+        "f1_mean": 86.12,
+        "f1_std": 2.55,
+        "recall_macro": 86.12,
+        "recall_std": 2.51,
+        "recall_garrafa": 88.97,
+        "recall_banana": 83.28,
+        "erros": 79,
+        "cm": [
+          [
+            258,
+            32
+          ],
+          [
+            47,
+            234
+          ]
+        ],
+        "top_feats_consenso": [
+          [
+            "Hu_4",
+            5
+          ],
+          [
+            "Hu_5",
+            5
+          ],
+          [
+            "Hu_6",
+            5
+          ],
+          [
+            "Hu_7",
+            5
+          ],
+          [
+            "Hu_1",
+            5
+          ],
+          [
+            "Hu_3",
+            5
+          ],
+          [
+            "Compacidade",
+            5
+          ],
+          [
+            "Solidez",
+            5
+          ],
+          [
+            "Hu_2",
+            4
+          ],
+          [
+            "AspectRatio_MinRect",
+            3
+          ]
+        ]
+      },
+      "rf": {
+        "n_features": 10,
+        "acc_mean": 86.87,
+        "acc_std": 2.19,
+        "f1_mean": 86.84,
+        "f1_std": 2.18,
+        "recall_macro": 86.83,
+        "recall_std": 2.16,
+        "recall_garrafa": 89.31,
+        "recall_banana": 84.35,
+        "erros": 75,
+        "cm": [
+          [
+            259,
+            31
+          ],
+          [
+            44,
+            237
+          ]
+        ],
+        "top_feats_consenso": [
+          [
+            "Hu_4",
+            5
+          ],
+          [
+            "Hu_5",
+            5
+          ],
+          [
+            "Hu_6",
+            5
+          ],
+          [
+            "Hu_7",
+            5
+          ],
+          [
+            "Hu_1",
+            5
+          ],
+          [
+            "Hu_3",
+            5
+          ],
+          [
+            "Compacidade",
+            5
+          ],
+          [
+            "Solidez",
+            5
+          ],
+          [
+            "Hu_2",
+            4
+          ],
+          [
+            "AspectRatio_MinRect",
+            3
+          ]
+        ]
+      }
+    },
+    {
+      "n_features": 15,
+      "svm": {
+        "n_features": 15,
+        "acc_mean": 89.15,
+        "acc_std": 3.33,
+        "f1_mean": 89.14,
+        "f1_std": 3.33,
+        "recall_macro": 89.13,
+        "recall_std": 3.32,
+        "recall_garrafa": 90.0,
+        "recall_banana": 88.26,
+        "erros": 62,
+        "cm": [
+          [
+            261,
+            29
+          ],
+          [
+            33,
+            248
+          ]
+        ],
+        "top_feats_consenso": [
+          [
+            "Hu_4",
+            5
+          ],
+          [
+            "Hu_5",
+            5
+          ],
+          [
+            "Hu_6",
+            5
+          ],
+          [
+            "Hu_7",
+            5
+          ],
+          [
+            "LBP_7",
+            5
+          ],
+          [
+            "Hu_1",
+            5
+          ],
+          [
+            "Hu_2",
+            5
+          ],
+          [
+            "Hu_3",
+            5
+          ],
+          [
+            "AspectRatio_MinRect",
+            5
+          ],
+          [
+            "Solidez",
+            5
+          ],
+          [
+            "Compacidade",
+            5
+          ],
+          [
+            "ChainDiff_2",
+            5
+          ],
+          [
+            "LBP_1",
+            5
+          ],
+          [
+            "Har_Correl",
+            3
+          ],
+          [
+            "ChainDiff_7",
+            2
+          ]
+        ]
+      },
+      "rf": {
+        "n_features": 15,
+        "acc_mean": 89.15,
+        "acc_std": 3.06,
+        "f1_mean": 89.14,
+        "f1_std": 3.06,
+        "recall_macro": 89.13,
+        "recall_std": 3.04,
+        "recall_garrafa": 90.0,
+        "recall_banana": 88.26,
+        "erros": 62,
+        "cm": [
+          [
+            261,
+            29
+          ],
+          [
+            33,
+            248
+          ]
+        ],
+        "top_feats_consenso": [
+          [
+            "Hu_4",
+            5
+          ],
+          [
+            "Hu_5",
+            5
+          ],
+          [
+            "Hu_6",
+            5
+          ],
+          [
+            "Hu_7",
+            5
+          ],
+          [
+            "LBP_7",
+            5
+          ],
+          [
+            "Hu_1",
+            5
+          ],
+          [
+            "Hu_2",
+            5
+          ],
+          [
+            "Hu_3",
+            5
+          ],
+          [
+            "AspectRatio_MinRect",
+            5
+          ],
+          [
+            "Solidez",
+            5
+          ],
+          [
+            "Compacidade",
+            5
+          ],
+          [
+            "ChainDiff_2",
+            5
+          ],
+          [
+            "LBP_1",
+            5
+          ],
+          [
+            "Har_Correl",
+            3
+          ],
+          [
+            "ChainDiff_7",
+            2
+          ]
+        ]
+      }
+    },
+    {
+      "n_features": 20,
+      "svm": {
+        "n_features": 20,
+        "acc_mean": 89.84,
+        "acc_std": 3.45,
+        "f1_mean": 89.83,
+        "f1_std": 3.45,
+        "recall_macro": 89.82,
+        "recall_std": 3.44,
+        "recall_garrafa": 91.38,
+        "recall_banana": 88.26,
+        "erros": 58,
+        "cm": [
+          [
+            265,
+            25
+          ],
+          [
+            33,
+            248
+          ]
+        ],
+        "top_feats_consenso": [
+          [
+            "Har_Correl",
+            5
+          ],
+          [
+            "Har_Contraste",
+            5
+          ],
+          [
+            "Hu_6",
+            5
+          ],
+          [
+            "Hu_7",
+            5
+          ],
+          [
+            "Hu_5",
+            5
+          ],
+          [
+            "Hu_4",
+            5
+          ],
+          [
+            "Hu_2",
+            5
+          ],
+          [
+            "Hu_3",
+            5
+          ],
+          [
+            "LBP_7",
+            5
+          ],
+          [
+            "LBP_8",
+            5
+          ],
+          [
+            "Hu_1",
+            5
+          ],
+          [
+            "ChainDiff_2",
+            5
+          ],
+          [
+            "AspectRatio_MinRect",
+            5
+          ],
+          [
+            "Solidez",
+            5
+          ],
+          [
+            "Compacidade",
+            5
+          ],
+          [
+            "LBP_1",
+            5
+          ],
+          [
+            "ChainDiff_7",
+            5
+          ],
+          [
+            "ChainDiff_1",
+            5
+          ],
+          [
+            "ChainDiff_0",
+            4
+          ],
+          [
+            "ChainDiff_6",
+            2
+          ]
+        ]
+      },
+      "rf": {
+        "n_features": 20,
+        "acc_mean": 89.68,
+        "acc_std": 3.57,
+        "f1_mean": 89.66,
+        "f1_std": 3.57,
+        "recall_macro": 89.65,
+        "recall_std": 3.56,
+        "recall_garrafa": 91.03,
+        "recall_banana": 88.27,
+        "erros": 59,
+        "cm": [
+          [
+            264,
+            26
+          ],
+          [
+            33,
+            248
+          ]
+        ],
+        "top_feats_consenso": [
+          [
+            "Har_Correl",
+            5
+          ],
+          [
+            "Har_Contraste",
+            5
+          ],
+          [
+            "Hu_6",
+            5
+          ],
+          [
+            "Hu_7",
+            5
+          ],
+          [
+            "Hu_5",
+            5
+          ],
+          [
+            "Hu_4",
+            5
+          ],
+          [
+            "Hu_2",
+            5
+          ],
+          [
+            "Hu_3",
+            5
+          ],
+          [
+            "LBP_7",
+            5
+          ],
+          [
+            "LBP_8",
+            5
+          ],
+          [
+            "Hu_1",
+            5
+          ],
+          [
+            "ChainDiff_2",
+            5
+          ],
+          [
+            "AspectRatio_MinRect",
+            5
+          ],
+          [
+            "Solidez",
+            5
+          ],
+          [
+            "Compacidade",
+            5
+          ],
+          [
+            "LBP_1",
+            5
+          ],
+          [
+            "ChainDiff_7",
+            5
+          ],
+          [
+            "ChainDiff_1",
+            5
+          ],
+          [
+            "ChainDiff_0",
+            4
+          ],
+          [
+            "ChainDiff_6",
+            2
+          ]
+        ]
+      }
+    },
+    {
+      "n_features": 32,
+      "svm": {
+        "n_features": 32,
+        "acc_mean": 90.72,
+        "acc_std": 3.35,
+        "f1_mean": 90.69,
+        "f1_std": 3.36,
+        "recall_macro": 90.67,
+        "recall_std": 3.37,
+        "recall_garrafa": 93.79,
+        "recall_banana": 87.54,
+        "erros": 53,
+        "cm": [
+          [
+            272,
+            18
+          ],
+          [
+            35,
+            246
+          ]
+        ],
+        "top_feats_consenso": []
+      },
+      "rf": {
+        "n_features": 32,
+        "acc_mean": 90.9,
+        "acc_std": 3.76,
+        "f1_mean": 90.88,
+        "f1_std": 3.76,
+        "recall_macro": 90.87,
+        "recall_std": 3.75,
+        "recall_garrafa": 92.76,
+        "recall_banana": 88.98,
+        "erros": 52,
+        "cm": [
+          [
+            269,
+            21
+          ],
+          [
+            31,
+            250
+          ]
+        ],
+        "top_feats_consenso": []
+      }
+    }
+  ],
+  "curvas_aprendizado": {
+    "Campeão 1 (Teto HOG+Gabor, 64d)": {
+      "pontos": [
+        {
+          "frac": 0.2,
+          "n_treino_medio": 88,
+          "train_f1": 100.0,
+          "val_f1": 85.92,
+          "val_f1_std": 2.7,
+          "val_recall": 85.92
+        },
+        {
+          "frac": 0.4,
+          "n_treino_medio": 177,
+          "train_f1": 99.89,
+          "val_f1": 88.57,
+          "val_f1_std": 2.47,
+          "val_recall": 88.57
+        },
+        {
+          "frac": 0.6,
+          "n_treino_medio": 266,
+          "train_f1": 99.77,
+          "val_f1": 91.93,
+          "val_f1_std": 2.17,
+          "val_recall": 91.92
+        },
+        {
+          "frac": 0.8,
+          "n_treino_medio": 354,
+          "train_f1": 99.55,
+          "val_f1": 93.16,
+          "val_f1_std": 1.5,
+          "val_recall": 93.15
+        },
+        {
+          "frac": 1.0,
+          "n_treino_medio": 442,
+          "train_f1": 99.59,
+          "val_f1": 94.04,
+          "val_f1_std": 1.77,
+          "val_recall": 94.03
+        }
+      ]
+    },
+    "Clássico 1 (GLCM+Hu+Forma, 24d)": {
+      "pontos": [
+        {
+          "frac": 0.2,
+          "n_treino_medio": 89,
+          "train_f1": 95.47,
+          "val_f1": 86.28,
+          "val_f1_std": 3.52,
+          "val_recall": 86.29
+        },
+        {
+          "frac": 0.4,
+          "n_treino_medio": 178,
+          "train_f1": 94.37,
+          "val_f1": 87.67,
+          "val_f1_std": 2.0,
+          "val_recall": 87.65
+        },
+        {
+          "frac": 0.6,
+          "n_treino_medio": 267,
+          "train_f1": 94.44,
+          "val_f1": 87.51,
+          "val_f1_std": 2.37,
+          "val_recall": 87.49
+        },
+        {
+          "frac": 0.8,
+          "n_treino_medio": 356,
+          "train_f1": 93.92,
+          "val_f1": 88.04,
+          "val_f1_std": 2.57,
+          "val_recall": 88.01
+        },
+        {
+          "frac": 1.0,
+          "n_treino_medio": 445,
+          "train_f1": 94.01,
+          "val_f1": 89.11,
+          "val_f1_std": 2.69,
+          "val_recall": 89.08
+        }
+      ]
+    },
+    "Enxuto Clássico (Top 15d SVM)": {
+      "pontos": [
+        {
+          "frac": 0.2,
+          "n_treino_medio": 89,
+          "train_f1": 95.03,
+          "val_f1": 87.17,
+          "val_f1_std": 3.26,
+          "val_recall": 87.2
+        },
+        {
+          "frac": 0.4,
+          "n_treino_medio": 178,
+          "train_f1": 94.04,
+          "val_f1": 86.8,
+          "val_f1_std": 1.88,
+          "val_recall": 86.8
+        },
+        {
+          "frac": 0.6,
+          "n_treino_medio": 267,
+          "train_f1": 94.51,
+          "val_f1": 87.2,
+          "val_f1_std": 4.14,
+          "val_recall": 87.18
+        },
+        {
+          "frac": 0.8,
+          "n_treino_medio": 356,
+          "train_f1": 93.58,
+          "val_f1": 88.23,
+          "val_f1_std": 3.53,
+          "val_recall": 88.21
+        },
+        {
+          "frac": 1.0,
+          "n_treino_medio": 445,
+          "train_f1": 93.92,
+          "val_f1": 88.76,
+          "val_f1_std": 3.0,
+          "val_recall": 88.74
+        }
+      ]
+    }
+  },
+  "auditoria_piores_top20": [
+    {
+      "idx": 60,
+      "nome": "002035.jpg",
+      "caminho": "/home/loko/Documentos/ufMA/Bananas e Garrafas - PDI/dataset/reciclavel/002035.jpg",
+      "classe_id": 0,
+      "classe": "Garrafa PET",
+      "iou": 0.9433,
+      "dice": 0.9708,
+      "n_modelos_erraram": 4,
+      "prob_media": 0.0044
+    },
+    {
+      "idx": 163,
+      "nome": "002146.jpg",
+      "caminho": "/home/loko/Documentos/ufMA/Bananas e Garrafas - PDI/dataset/reciclavel/002146.jpg",
+      "classe_id": 0,
+      "classe": "Garrafa PET",
+      "iou": 0.3513,
+      "dice": 0.5199,
+      "n_modelos_erraram": 4,
+      "prob_media": 0.0634
+    },
+    {
+      "idx": 148,
+      "nome": "002128.jpg",
+      "caminho": "/home/loko/Documentos/ufMA/Bananas e Garrafas - PDI/dataset/reciclavel/002128.jpg",
+      "classe_id": 0,
+      "classe": "Garrafa PET",
+      "iou": 0.9349,
+      "dice": 0.9663,
+      "n_modelos_erraram": 4,
+      "prob_media": 0.0663
+    },
+    {
+      "idx": 10,
+      "nome": "000611.jpg",
+      "caminho": "/home/loko/Documentos/ufMA/Bananas e Garrafas - PDI/dataset/reciclavel/000611.jpg",
+      "classe_id": 0,
+      "classe": "Garrafa PET",
+      "iou": 0.0832,
+      "dice": 0.1535,
+      "n_modelos_erraram": 4,
+      "prob_media": 0.0681
+    },
+    {
+      "idx": 429,
+      "nome": "002124.jpg",
+      "caminho": "/home/loko/Documentos/ufMA/Bananas e Garrafas - PDI/dataset/organico/002124.jpg",
+      "classe_id": 1,
+      "classe": "Banana",
+      "iou": 0.88,
+      "dice": 0.9361,
+      "n_modelos_erraram": 4,
+      "prob_media": 0.0801
+    },
+    {
+      "idx": 550,
+      "nome": "20261209_082036.jpg",
+      "caminho": "/home/loko/Documentos/ufMA/Bananas e Garrafas - PDI/dataset/organico/20261209_082036.jpg",
+      "classe_id": 1,
+      "classe": "Banana",
+      "iou": 0.9805,
+      "dice": 0.9902,
+      "n_modelos_erraram": 4,
+      "prob_media": 0.1488
+    },
+    {
+      "idx": 352,
+      "nome": "002038.jpg",
+      "caminho": "/home/loko/Documentos/ufMA/Bananas e Garrafas - PDI/dataset/organico/002038.jpg",
+      "classe_id": 1,
+      "classe": "Banana",
+      "iou": 0.9785,
+      "dice": 0.9891,
+      "n_modelos_erraram": 4,
+      "prob_media": 0.2352
+    },
+    {
+      "idx": 506,
+      "nome": "002207.jpg",
+      "caminho": "/home/loko/Documentos/ufMA/Bananas e Garrafas - PDI/dataset/organico/002207.jpg",
+      "classe_id": 1,
+      "classe": "Banana",
+      "iou": 0.3791,
+      "dice": 0.5498,
+      "n_modelos_erraram": 3,
+      "prob_media": 0.2864
+    },
+    {
+      "idx": 46,
+      "nome": "002020.jpg",
+      "caminho": "/home/loko/Documentos/ufMA/Bananas e Garrafas - PDI/dataset/reciclavel/002020.jpg",
+      "classe_id": 0,
+      "classe": "Garrafa PET",
+      "iou": 0.9215,
+      "dice": 0.9591,
+      "n_modelos_erraram": 3,
+      "prob_media": 0.2955
+    },
+    {
+      "idx": 359,
+      "nome": "002047.jpg",
+      "caminho": "/home/loko/Documentos/ufMA/Bananas e Garrafas - PDI/dataset/organico/002047.jpg",
+      "classe_id": 1,
+      "classe": "Banana",
+      "iou": 0.3549,
+      "dice": 0.5239,
+      "n_modelos_erraram": 3,
+      "prob_media": 0.3027
+    },
+    {
+      "idx": 495,
+      "nome": "002196.jpg",
+      "caminho": "/home/loko/Documentos/ufMA/Bananas e Garrafas - PDI/dataset/organico/002196.jpg",
+      "classe_id": 1,
+      "classe": "Banana",
+      "iou": 0.1959,
+      "dice": 0.3277,
+      "n_modelos_erraram": 3,
+      "prob_media": 0.3329
+    },
+    {
+      "idx": 471,
+      "nome": "002169.jpg",
+      "caminho": "/home/loko/Documentos/ufMA/Bananas e Garrafas - PDI/dataset/organico/002169.jpg",
+      "classe_id": 1,
+      "classe": "Banana",
+      "iou": 0.7506,
+      "dice": 0.8576,
+      "n_modelos_erraram": 3,
+      "prob_media": 0.3694
+    },
+    {
+      "idx": 227,
+      "nome": "20261209_083652.jpg",
+      "caminho": "/home/loko/Documentos/ufMA/Bananas e Garrafas - PDI/dataset/reciclavel/20261209_083652.jpg",
+      "classe_id": 0,
+      "classe": "Garrafa PET",
+      "iou": 0.6054,
+      "dice": 0.7542,
+      "n_modelos_erraram": 3,
+      "prob_media": 0.3744
+    },
+    {
+      "idx": 428,
+      "nome": "002123.jpg",
+      "caminho": "/home/loko/Documentos/ufMA/Bananas e Garrafas - PDI/dataset/organico/002123.jpg",
+      "classe_id": 1,
+      "classe": "Banana",
+      "iou": 0.1541,
+      "dice": 0.267,
+      "n_modelos_erraram": 3,
+      "prob_media": 0.4185
+    },
+    {
+      "idx": 522,
+      "nome": "002223.jpg",
+      "caminho": "/home/loko/Documentos/ufMA/Bananas e Garrafas - PDI/dataset/organico/002223.jpg",
+      "classe_id": 1,
+      "classe": "Banana",
+      "iou": 0.2312,
+      "dice": 0.3756,
+      "n_modelos_erraram": 3,
+      "prob_media": 0.4203
+    },
+    {
+      "idx": 542,
+      "nome": "002243.jpg",
+      "caminho": "/home/loko/Documentos/ufMA/Bananas e Garrafas - PDI/dataset/organico/002243.jpg",
+      "classe_id": 1,
+      "classe": "Banana",
+      "iou": 0.2508,
+      "dice": 0.401,
+      "n_modelos_erraram": 3,
+      "prob_media": 0.4437
+    },
+    {
+      "idx": 558,
+      "nome": "20261209_091957.jpg",
+      "caminho": "/home/loko/Documentos/ufMA/Bananas e Garrafas - PDI/dataset/organico/20261209_091957.jpg",
+      "classe_id": 1,
+      "classe": "Banana",
+      "iou": 0.9535,
+      "dice": 0.9762,
+      "n_modelos_erraram": 3,
+      "prob_media": 0.4688
+    },
+    {
+      "idx": 481,
+      "nome": "002181.jpg",
+      "caminho": "/home/loko/Documentos/ufMA/Bananas e Garrafas - PDI/dataset/organico/002181.jpg",
+      "classe_id": 1,
+      "classe": "Banana",
+      "iou": 0.977,
+      "dice": 0.9884,
+      "n_modelos_erraram": 3,
+      "prob_media": 0.4902
+    },
+    {
+      "idx": 492,
+      "nome": "002193.jpg",
+      "caminho": "/home/loko/Documentos/ufMA/Bananas e Garrafas - PDI/dataset/organico/002193.jpg",
+      "classe_id": 1,
+      "classe": "Banana",
+      "iou": 0.8777,
+      "dice": 0.9349,
+      "n_modelos_erraram": 3,
+      "prob_media": 0.5545
+    },
+    {
+      "idx": 516,
+      "nome": "002217.jpg",
+      "caminho": "/home/loko/Documentos/ufMA/Bananas e Garrafas - PDI/dataset/organico/002217.jpg",
+      "classe_id": 1,
+      "classe": "Banana",
+      "iou": 0.1602,
+      "dice": 0.2762,
+      "n_modelos_erraram": 2,
+      "prob_media": 0.3711
+    }
+  ],
+  "auditoria_melhores_top10": [
+    {
+      "idx": 445,
+      "nome": "002140.jpg",
+      "caminho": "/home/loko/Documentos/ufMA/Bananas e Garrafas - PDI/dataset/organico/002140.jpg",
+      "classe_id": 1,
+      "classe": "Banana",
+      "iou": 0.9855,
+      "dice": 0.9927,
+      "n_modelos_erraram": 0,
+      "prob_media": 1.0
+    },
+    {
+      "idx": 297,
+      "nome": "000317.jpg",
+      "caminho": "/home/loko/Documentos/ufMA/Bananas e Garrafas - PDI/dataset/organico/000317.jpg",
+      "classe_id": 1,
+      "classe": "Banana",
+      "iou": 0.9836,
+      "dice": 0.9917,
+      "n_modelos_erraram": 0,
+      "prob_media": 1.0
+    },
+    {
+      "idx": 414,
+      "nome": "002109.jpg",
+      "caminho": "/home/loko/Documentos/ufMA/Bananas e Garrafas - PDI/dataset/organico/002109.jpg",
+      "classe_id": 1,
+      "classe": "Banana",
+      "iou": 0.9493,
+      "dice": 0.974,
+      "n_modelos_erraram": 0,
+      "prob_media": 1.0
+    },
+    {
+      "idx": 421,
+      "nome": "002116.jpg",
+      "caminho": "/home/loko/Documentos/ufMA/Bananas e Garrafas - PDI/dataset/organico/002116.jpg",
+      "classe_id": 1,
+      "classe": "Banana",
+      "iou": 0.9332,
+      "dice": 0.9655,
+      "n_modelos_erraram": 0,
+      "prob_media": 1.0
+    },
+    {
+      "idx": 384,
+      "nome": "002077.jpg",
+      "caminho": "/home/loko/Documentos/ufMA/Bananas e Garrafas - PDI/dataset/organico/002077.jpg",
+      "classe_id": 1,
+      "classe": "Banana",
+      "iou": 0.9158,
+      "dice": 0.956,
+      "n_modelos_erraram": 0,
+      "prob_media": 1.0
+    },
+    {
+      "idx": 447,
+      "nome": "002142.jpg",
+      "caminho": "/home/loko/Documentos/ufMA/Bananas e Garrafas - PDI/dataset/organico/002142.jpg",
+      "classe_id": 1,
+      "classe": "Banana",
+      "iou": 0.9599,
+      "dice": 0.9795,
+      "n_modelos_erraram": 0,
+      "prob_media": 0.999
+    },
+    {
+      "idx": 345,
+      "nome": "002031.jpg",
+      "caminho": "/home/loko/Documentos/ufMA/Bananas e Garrafas - PDI/dataset/organico/002031.jpg",
+      "classe_id": 1,
+      "classe": "Banana",
+      "iou": 0.9408,
+      "dice": 0.9695,
+      "n_modelos_erraram": 0,
+      "prob_media": 0.999
+    },
+    {
+      "idx": 434,
+      "nome": "002129.jpg",
+      "caminho": "/home/loko/Documentos/ufMA/Bananas e Garrafas - PDI/dataset/organico/002129.jpg",
+      "classe_id": 1,
+      "classe": "Banana",
+      "iou": 0.9158,
+      "dice": 0.956,
+      "n_modelos_erraram": 0,
+      "prob_media": 0.999
+    },
+    {
+      "idx": 369,
+      "nome": "002060.jpg",
+      "caminho": "/home/loko/Documentos/ufMA/Bananas e Garrafas - PDI/dataset/organico/002060.jpg",
+      "classe_id": 1,
+      "classe": "Banana",
+      "iou": 0.8396,
+      "dice": 0.9128,
+      "n_modelos_erraram": 0,
+      "prob_media": 0.999
+    },
+    {
+      "idx": 375,
+      "nome": "002068.jpg",
+      "caminho": "/home/loko/Documentos/ufMA/Bananas e Garrafas - PDI/dataset/organico/002068.jpg",
+      "classe_id": 1,
+      "classe": "Banana",
+      "iou": 0.97,
+      "dice": 0.9848,
+      "n_modelos_erraram": 0,
+      "prob_media": 0.9981
+    }
+  ],
+  "teste_resize_256_512": [
+    {
+      "resize_px": 256,
+      "posicao": "antes_seg",
+      "dice_mean": 0.8774,
+      "iou_mean": 0.8122,
+      "f1_mean": 89.11,
+      "recall_macro": 89.08,
+      "tempo_pipeline_ms": 15.4
+    },
+    {
+      "resize_px": 256,
+      "posicao": "depois_seg",
+      "dice_mean": 0.878,
+      "iou_mean": 0.8133,
+      "f1_mean": 90.32,
+      "recall_macro": 90.31,
+      "tempo_pipeline_ms": 29.5
+    },
+    {
+      "resize_px": 512,
+      "posicao": "antes_seg",
+      "dice_mean": 0.8783,
+      "iou_mean": 0.8134,
+      "f1_mean": 90.17,
+      "recall_macro": 90.14,
+      "tempo_pipeline_ms": 18.2
+    },
+    {
+      "resize_px": 512,
+      "posicao": "depois_seg",
+      "dice_mean": 0.878,
+      "iou_mean": 0.8133,
+      "f1_mean": 90.32,
+      "recall_macro": 90.31,
+      "tempo_pipeline_ms": 29.1
+    }
+  ]
+}

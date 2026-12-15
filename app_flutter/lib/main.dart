@@ -166,11 +166,17 @@ class _EsteiraShellPageState extends State<EsteiraShellPage> {
       });
     }
 
-    // Conecta automaticamente ao ESP32 (Wi-Fi 192.168.4.1 ou USB OTG) e mantém heartbeat leve
+    // Conecta automaticamente ao ESP32 (Wi-Fi 192.168.4.1 ou USB OTG) e mantém keepalive/reconexão
     unawaited(_connectEsp32());
     _espHeartbeat = Timer.periodic(const Duration(seconds: 4), (_) {
       if (!_espConnected) {
         unawaited(_connectEsp32());
+      } else {
+        unawaited(_esp32.keepAlive().then((ok) {
+          if (mounted && ok != _espConnected) {
+            setState(() => _espConnected = ok);
+          }
+        }));
       }
     });
 
@@ -472,7 +478,7 @@ class _EsteiraShellPageState extends State<EsteiraShellPage> {
                             testing = false;
                             feedbackMsg = _espConnected
                                 ? '✓ Conectado via ${_esp32.activeChannelLabel}'
-                                : '✗ ESP32 não encontrado';
+                                : '✗ ${_esp32.lastError.isNotEmpty ? _esp32.lastError : "ESP32 não encontrado"}';
                           });
                         },
                       ),
@@ -503,14 +509,16 @@ class _EsteiraShellPageState extends State<EsteiraShellPage> {
                                 : () async {
                                     setSheetState(() {
                                       testing = true;
-                                      feedbackMsg = 'Testando /status...';
+                                      feedbackMsg = _esp32.mode == Esp32Mode.usbOtg
+                                          ? 'Conectando via USB OTG...'
+                                          : 'Testando conexão...';
                                     });
                                     await _connectEsp32();
                                     setSheetState(() {
                                       testing = false;
                                       feedbackMsg = _espConnected
                                           ? '✓ Conectado (${_esp32.activeChannelLabel})!'
-                                          : '✗ Sem resposta em ${_ipController.text}';
+                                          : '✗ ${_esp32.lastError.isNotEmpty ? _esp32.lastError : "Sem resposta em ${_ipController.text}"}';
                                     });
                                   },
                             icon: const Icon(Icons.wifi_find_rounded, size: 16),
@@ -791,7 +799,7 @@ class _EsteiraShellPageState extends State<EsteiraShellPage> {
                               height: 38,
                               child: TextField(
                                 controller: _ipController,
-                                enabled: _esp32.mode == Esp32Mode.wifi,
+                                enabled: _esp32.mode != Esp32Mode.usbOtg,
                                 style: const TextStyle(fontSize: 13),
                                 decoration: const InputDecoration(
                                   hintText: 'IP ESP32 (192.168.4.1)',
@@ -812,14 +820,19 @@ class _EsteiraShellPageState extends State<EsteiraShellPage> {
                           const SizedBox(width: 6),
                           ChoiceChip(
                             label: Text(
-                              _esp32.mode == Esp32Mode.wifi ? 'Wi-Fi' : 'USB',
+                              _esp32.mode == Esp32Mode.auto
+                                  ? 'Auto'
+                                  : (_esp32.mode == Esp32Mode.wifi ? 'Wi-Fi' : 'USB'),
                               style: const TextStyle(fontSize: 11),
                             ),
                             selected: true,
                             onSelected: (_) async {
-                              await _toggleEspMode(
-                                _esp32.mode == Esp32Mode.wifi ? Esp32Mode.usbOtg : Esp32Mode.wifi,
-                              );
+                              final nextMode = switch (_esp32.mode) {
+                                Esp32Mode.auto => Esp32Mode.wifi,
+                                Esp32Mode.wifi => Esp32Mode.usbOtg,
+                                Esp32Mode.usbOtg => Esp32Mode.auto,
+                              };
+                              await _toggleEspMode(nextMode);
                               setSheetState(() {});
                             },
                           ),

@@ -26,6 +26,10 @@ EXCLUDES = [
     "jax",
     "onnx",
     "pandas",
+    "polars",
+    "_polars_runtime_32",
+    "pydantic",
+    "pydantic_core",
     "pyarrow",
     "sympy",
     "PySide6",
@@ -85,7 +89,8 @@ def main() -> None:
     subprocess.run(cmd, cwd=str(RAIZ), check=True)
     dist_dir = RAIZ / "dist" / "esteira_atom"
     print(f"\n✅ Bundle gerado com sucesso em: {dist_dir}")
-    print(f"   Executar no Atom: ./dist/esteira_atom/esteira_atom --preset campeao_enxuto_svm --roi onnx --modo-atom")
+    print(f"   Executar no Atom (padrão enxuto 13d): ./dist/esteira_atom/esteira_atom --preset enxuto_13d_svm --roi onnx --modo-atom --modo-esp auto")
+    print(f"   Modo ultra-leve (6d / 256px):         ./dist/esteira_atom/esteira_atom --preset estavel_6d_svm --roi onnx --modo-atom --modo-esp auto")
 
 
 if __name__ == "__main__":
