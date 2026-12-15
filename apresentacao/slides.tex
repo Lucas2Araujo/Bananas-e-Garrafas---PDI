@@ -29,7 +29,7 @@
   Scale=0.86,
 ]
 
-\graphicspath{{../resultados/graficos/}}
+\graphicspath{{../resultados/graficos/}{./}}
 
 % ============================================================================
 % Paleta Editorial Orgânica (Bananas + Garrafas PET)
@@ -102,7 +102,7 @@
         \ifinappendix
           Anexo~\Alph{appidx}%
         \else
-          \insertframenumber\ /\ 27%
+          \insertframenumber\ /\ 31%
         \fi
       };
   \end{tikzpicture}%
@@ -209,7 +209,7 @@
   \node[stepbox, right=of n2] (n3) {\textbf{3. Pré-proc.}\\[2pt]{\scriptsize\color{muted}512\,px · V · Med. · $\gamma{=}2$}};
   \node[stepbox, right=of n3] (n4) {\textbf{4. Segmentação}\\[2pt]{\scriptsize\color{muted}Otsu}};
 
-  \node[stepbox, below=0.72cm of n1] (n5) {\textbf{5. Morfologia}\\[2pt]{\scriptsize\color{muted}Fech. $11{\times}11$ + Region Filling}};
+  \node[stepbox, below=0.72cm of n1] (n5) {\textbf{5. Morfologia}\\[2pt]{\scriptsize\color{muted}Fech. $5{\times}5$ + Region Filling}};
   \node[hi, right=of n5] (n6) {\textbf{6. 13 Features}\\[2pt]{\scriptsize\color{emerald}Forma + Textura}};
   \node[hi, right=of n6] (n7) {\textbf{7. Classificador}\\[2pt]{\scriptsize\color{emerald}SVM (RBF)}};
   \node[hw, right=of n7] (n8) {\textbf{8. Hardware}\\[2pt]{\scriptsize\color{banana}ESP32 (LCD · LEDs · Buzzer)}};
@@ -226,51 +226,42 @@
 \end{frame}
 
 % ============================================================================
-% SLIDE 3 — DATASET ROTULADO (SEM PADDING PRETO, LEGENDAS HORIZONTAIS COM FOLGA)
+% SLIDE 3 — DATASET ROTULADO (SEM TEXTO LATERAL, GRÁFICO MAXIMIZADO)
 % ============================================================================
-\begin{frame}{Dataset Rotulado ($n = 569$)}{Amostras reais de internet, bancada própria e fundo controlado}
+\begin{frame}{Dataset Rotulado ($n = 569$)}{569 imagens com máscara \textit{Ground Truth} — 288 Garrafas PET (50,6\%) e 281 Bananas (49,4\%)}
 
-\begin{columns}[c,totalwidth=\textwidth]
-  \begin{column}{0.27\textwidth}
-    \begin{itemize}\setlength{\itemsep}{8pt}
-      \item \textbf{569 imagens} com máscara \textit{Ground Truth}.
-      \item \textbf{\color{petblue}288 Garrafas PET} (50,6\%).
-      \item \textbf{\color{banana}281 Bananas} (49,4\%).
-      \item Variação real de fundo, ângulo e iluminação.
-    \end{itemize}
-  \end{column}
-  \begin{column}{0.71\textwidth}
-    \centering
-    \includegraphics[width=\linewidth,height=5.80cm,keepaspectratio]{slide_dataset_exemplos.png}
-  \end{column}
-\end{columns}
+\vspace{0.05cm}
+\begin{center}
+  \includegraphics[width=0.98\textwidth,height=5.95cm,keepaspectratio]{slide_dataset_exemplos.png}
+\end{center}
 \end{frame}
 
 % ============================================================================
-% SLIDE 4 — RECORTE DE ROI (APENAS COM ROI vs. SEM ROI; FALLBACK NO ANEXO A)
+% SLIDE 4 — RECORTE DE ROI (COM ROI REAL vs. SEM ROI EM 5x5)
 % ============================================================================
 \begin{frame}{Recorte de ROI (Região de Interesse)}{Isolando o objeto do fundo com YOLO antes da segmentação}
 
 \begin{columns}[c,totalwidth=\textwidth]
-  \begin{column}{0.36\textwidth}
+  \begin{column}{0.40\textwidth}
     \begin{itemize}\setlength{\itemsep}{6pt}
-      \item {\fontsize{8.3}{10.2}\selectfont \textbf{YOLO:} detecta apenas a caixa do objeto — nunca classifica.}
-      \item {\fontsize{8.3}{10.2}\selectfont Remove ruído periférico de fundo na cena real.}
+      \item {\fontsize{8.1}{9.8}\selectfont \textbf{YOLO:} detecta apenas a caixa do objeto — nunca classifica.}
+      \item {\fontsize{8.1}{9.8}\selectfont Descarta até \textbf{85--90\% de fundo} em cenas amplas e na webcam ao vivo.}
     \end{itemize}
-    \vspace{0.20cm}
-    {\fontsize{8.0}{9.6}\selectfont
+    \vspace{0.18cm}
+    {\fontsize{7.5}{9.0}\selectfont
+    \setlength{\tabcolsep}{3.2pt}
     \renewcommand{\arraystretch}{1.24}
-    \begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}X c c}
+    \begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}X c c c}
       \toprule
-      \textbf{Estratégia} & \textbf{IoU} & \textbf{Tempo} \\
+      \textbf{Estratégia} & \textbf{Acurácia} & \textbf{Erros} & \textbf{Tempo} \\
       \midrule
-      \textbf{\color{emerald}Com ROI (YOLO)} & \textbf{\color{emerald}0,8301} & 120,8\,ms \\
-      Sem ROI (img. inteira) & 0,8308 & 92,2\,ms \\
+      \textbf{\color{emerald}Com ROI (YOLO)} & \textbf{\color{emerald}92,97\%} & \textbf{\color{emerald}7,03\%} & 84,7\,ms \\
+      Sem ROI & 92,45\% & 7,56\% & 75,0\,ms \\
       \bottomrule
     \end{tabularx}
     }
   \end{column}
-  \begin{column}{0.62\textwidth}
+  \begin{column}{0.58\textwidth}
     \centering
     \includegraphics[width=\linewidth,height=5.75cm,keepaspectratio]{slide_roi_exemplo.png}
   \end{column}
@@ -314,7 +305,7 @@
 % ============================================================================
 % SLIDE 6 — PRÉ-PROCESSAMENTO II: HSV CANAL V vs. GRAY (HISTOGRAMAS NORMALIZADOS)
 % ============================================================================
-\begin{frame}{Pré-processamento II: Por que HSV (Canal \texttt{V}) e não Gray?}{Histogramas com eixo Y ampliado evidenciando o espalhamento dos tons médios}
+\begin{frame}{Pré-processamento II: Por que HSV (Canal \texttt{V}) e não Gray?}{Histogramas ampliados e máscaras de Otsu lado a lado (\texttt{002085.jpg})}
 
 \begin{center}
   \includegraphics[width=0.99\textwidth,height=5.05cm,keepaspectratio]{slide_gray_vs_V_hist.png}
@@ -323,10 +314,10 @@
 \vspace{0.04cm}
 \begin{columns}[T,totalwidth=\textwidth]
   \begin{column}{0.485\textwidth}
-    {\fontsize{8.0}{9.6}\selectfont \textbf{\color{petblue}Gray:} média ponderada RGB comprime os tons médios para a esquerda.}
+    {\fontsize{8.0}{9.6}\selectfont \textbf{\color{petblue}Gray:} média ponderada RGB comprime tons médios e perde o interior do objeto (\textbf{IoU = 0,34}).}
   \end{column}
   \begin{column}{0.485\textwidth}
-    {\fontsize{8.0}{9.6}\selectfont \textbf{\color{emerald}Canal \texttt{V}:} $V = \max(R, G, B)$ preserva brilho da garrafa e da banana (Canal~S apaga branco/PET).}
+    {\fontsize{8.0}{9.6}\selectfont \textbf{\color{emerald}Canal \texttt{V}:} $V = \max(R, G, B)$ preserva o brilho máximo e recupera a silhueta (\textbf{IoU = 0,78}).}
   \end{column}
 \end{columns}
 \end{frame}
@@ -334,22 +325,23 @@
 % ============================================================================
 % SLIDE 7 — PRÉ-PROCESSAMENTO III: FILTROS (MEDIANA vs. GAUSSIANO vs. BILATERAL)
 % ============================================================================
-\begin{frame}{Pré-processamento III: Suavização (Mediana vs.\ Alternativas)}{Comprovação visual e numérica dos 3 filtros testados ($n = 569$, \texttt{512\,px})}
+\begin{frame}{Pré-processamento III: Suavização (Mediana vs.\ Alternativas)}{Comparação visual, acurácia, custo computacional e teste cruzado no treinamento ($n = 569$, \texttt{512\,px})}
 
 \begin{center}
-  \includegraphics[width=0.99\textwidth,height=3.45cm,keepaspectratio]{slide_filtros_comparativo.png}
+  \includegraphics[width=0.99\textwidth,height=3.20cm,keepaspectratio]{slide_filtros_comparativo.png}
 \end{center}
 
-\vspace{0.10cm}
-{\fontsize{8.0}{9.6}\selectfont
-\renewcommand{\arraystretch}{1.18}
+\vspace{0.06cm}
+{\fontsize{7.7}{9.1}\selectfont
+\renewcommand{\arraystretch}{1.15}
 \begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}X c c c c c}
   \toprule
-  \textbf{Filtro Testado ($5{\times}5$, 13d SVM)} & \textbf{IoU} & \textbf{Acurácia} & \textbf{Precisão} & \textbf{Recall PET / Ban} & \textbf{Erros (\%)} \\
+  \textbf{Filtro ($5{\times}5$, Fech.\ $5{\times}5$, 13d SVM)} & \textbf{IoU} & \textbf{Acurácia $\pm$ DP} & \textbf{Erros (\%)} & \textbf{Tempo / img} & \textbf{Observação} \\
   \midrule
-  \textbf{\color{emerald}Mediana $5{\times}5$ (Escolhido)} & 0,8301 & \textbf{\color{emerald}92,10\%} & \textbf{\color{emerald}92,35\%} & \textbf{\color{emerald}95,16\% / 88,97\%} & \textbf{\color{emerald}7,91\%} \\
-  Bilateral $5{\times}5$ & 0,8369 & 91,57\% & 91,73\% & 94,11\% / 88,97\% & 8,44\% \\
-  Gaussiano $5{\times}5$ & 0,8365 & 91,22\% & 91,43\% & 94,12\% / 88,25\% & 8,79\% \\
+  \textbf{\color{emerald}Mediana $5{\times}5$ (Escolhido)} & 0,8155 & \textbf{\color{emerald}92,97\% $\pm$ 2,88} & \textbf{\color{emerald}7,03\%} & 1,02\,ms & Rápido, preserva bordas \\
+  Bilateral $5{\times}5$ (treino e val.) & 0,8215 & 93,50\% $\pm$ 2,96 & 6,50\% & 1,98\,ms & $+0{,}96$\,ms (+0,53\,pp) \\
+  Bilateral (treino) $\to$ Mediana (val.) & — & 92,62\% $\pm$ 3,70 & 7,38\% & 1,02\,ms & Mismatch piora resultado \\
+  Gaussiano $5{\times}5$ & 0,8213 & 92,80\% $\pm$ 2,79 & 7,21\% & 0,05\,ms & Borra bordas finas \\
   \bottomrule
 \end{tabularx}
 }
@@ -364,7 +356,7 @@
   \begin{column}{0.27\textwidth}
     \accentcard[petsoft]{petblue}{\linewidth}{%
       {\fontsize{8.0}{9.5}\selectfont\bfseries\color{petblue} Fórmula}\\[3pt]
-      {\fontsize{9.8}{11}\selectfont$s = \left(\dfrac{r}{255}\right)^{1/\gamma}$}\\[3pt]
+      {\fontsize{9.4}{11}\selectfont$s = 255 \cdot \left(\dfrac{r}{255}\right)^{1/\gamma}$}\\[3pt]
       {\fontsize{7.7}{9.4}\selectfont Padrão: \textbf{$\gamma = 2{,}0$}\\(ou $r^{0{,}5}$).}
     }
     \vspace{0.18cm}
@@ -384,7 +376,7 @@
 % ============================================================================
 % SLIDE 9 — SEGMENTAÇÃO: COMPARATIVO DOS 4 MÉTODOS (EXEMPLO MAIS JUSTO)
 % ============================================================================
-\begin{frame}{Segmentação: Comparativo dos 4 Métodos Testados}{Otsu, Adaptativa, Watershed e GrabCut na mesma garrafa (\texttt{002073.jpg})}
+\begin{frame}{Segmentação: Comparativo dos 4 Métodos Testados}{Otsu, Adaptativa, Watershed e GrabCut em garrafa limpa (\texttt{000610.jpg})}
 
 \vspace{0.25cm}
 \begin{center}
@@ -393,13 +385,13 @@
 \end{frame}
 
 % ============================================================================
-% SLIDE 10 — REFINAMENTO DA MÁSCARA I: VARREDURA DE KERNELS (IoU + ACURÁCIA)
+% SLIDE 10 — REFINAMENTO DA MÁSCARA I: VARREDURA DE KERNELS (5x5 OFICIAL)
 % ============================================================================
 \begin{frame}{Refinamento da Máscara I: Morfologia \& Region Filling}{Varredura de kernels ($n = 569$): equilíbrio entre IoU e preservação da geometria}
 
 \begin{itemize}\setlength{\itemsep}{4pt}
-  \item {\fontsize{8.2}{10.0}\selectfont \textbf{Fechamento + Region Filling:} tapa buracos internos de reflexo sem engordar a silhueta.}
-  \item {\fontsize{8.2}{10.0}\selectfont \textbf{Trade-off comprovado:} kernels muito grandes ($15{\times}15$, $19{\times}19$) sobem o IoU mas aumentam variância e derrubam a acurácia ao arredondar contornos.}
+  \item {\fontsize{8.2}{10.0}\selectfont \textbf{Fechamento $5{\times}5$ + Region Filling:} tapa buracos internos de reflexo sem engordar a silhueta.}
+  \item {\fontsize{8.2}{10.0}\selectfont \textbf{Trade-off comprovado:} kernels maiores ($11{\times}11$, $15{\times}15$, $19{\times}19$) sobem o IoU mas aumentam variância e derrubam a acurácia ao arredondar contornos.}
 \end{itemize}
 
 \vspace{0.14cm}
@@ -407,11 +399,11 @@
 \renewcommand{\arraystretch}{1.22}
 \begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}X c c c c c}
   \toprule
-  \textbf{Configuração (\texttt{512\,px}, 13d SVM)} & \textbf{IoU Geral} & \textbf{Acurácia $\pm$ DP} & \textbf{Precisão} & \textbf{Recall PET / Ban} & \textbf{Erros (\%)} \\
+  \textbf{Configuração (\texttt{512\,px}, 13d SVM, sem aug)} & \textbf{IoU Geral} & \textbf{Acurácia $\pm$ DP} & \textbf{Precisão} & \textbf{Recall PET / Ban} & \textbf{Erros (\%)} \\
   \midrule
   Otsu puro (sem morfologia) & 0,7830 & 91,92\% $\pm$ 2,95 & 92,41\% & 96,55\% / 87,19\% & 8,08\% \\
-  Fechamento $5{\times}5$ + Region Filling & 0,8155 & 92,97\% $\pm$ 2,88 & 93,24\% & 96,55\% / 89,32\% & 7,03\% \\
-  \textbf{\color{emerald}Fechamento $11{\times}11$ + Region Filling} & \textbf{\color{emerald}0,8301} & \textbf{\color{emerald}92,10\% $\pm$ 3,27} & \textbf{\color{emerald}92,35\%} & \textbf{\color{emerald}95,16\% / 88,97\%} & \textbf{\color{emerald}7,91\%} \\
+  \textbf{\color{emerald}Fechamento $5{\times}5$ + Region Filling} & \textbf{\color{emerald}0,8155} & \textbf{\color{emerald}92,97\% $\pm$ 2,88} & \textbf{\color{emerald}93,24\%} & \textbf{\color{emerald}96,55\% / 89,32\%} & \textbf{\color{emerald}7,03\%} \\
+  Fechamento $11{\times}11$ + Region Filling & 0,8301 & 92,10\% $\pm$ 3,27 & 92,35\% & 95,16\% / 88,97\% & 7,91\% \\
   Fechamento $15{\times}15$ + Region Filling & 0,8369 & 92,10\% $\pm$ 4,43 & 92,19\% & 94,12\% / 90,03\% & 7,91\% \\
   Fechamento $19{\times}19$ + Region Filling & 0,8432 & 90,17\% $\pm$ 4,12 & 90,36\% & 92,73\% / 87,56\% & 9,84\% \\
   \bottomrule
@@ -458,9 +450,9 @@
   \toprule
   \textbf{Cenário (todos com máscara, SVM)} & \textbf{Acurácia} & \textbf{Precisão} & \textbf{Recall PET} & \textbf{Recall Banana} & \textbf{Erros (\%)} \\
   \midrule
-  Só Textura (GLCM + LBP) & 85,06\% & 85,34\% & 83,35\% & 86,86\% & 14,94\% \\
-  Só Forma (Geométricos + Chain + Hu) & 87,17\% & 87,73\% & 92,72\% & 81,48\% & 12,83\% \\
-  \textbf{\color{emerald}Bifurcação: Forma + Textura (13d)} & \textbf{\color{emerald}92,10\%} & \textbf{\color{emerald}92,35\%} & \textbf{\color{emerald}95,16\%} & \textbf{\color{emerald}88,97\%} & \textbf{\color{emerald}7,91\%} \\
+  Só Textura (GLCM + LBP) & 72,76\% & 73,11\% & 70,13\% & 75,44\% & 27,24\% \\
+  Só Forma (Geométricos + Chain + Hu) & 89,11\% & 89,56\% & 93,76\% & 84,34\% & 10,90\% \\
+  \textbf{\color{emerald}Bifurcação: Forma + Textura (13d)} & \textbf{\color{emerald}92,97\%} & \textbf{\color{emerald}93,24\%} & \textbf{\color{emerald}96,55\%} & \textbf{\color{emerald}89,32\%} & \textbf{\color{emerald}7,03\%} \\
   \bottomrule
 \end{tabularx}
 }
@@ -521,10 +513,11 @@
   \end{column}
 \end{columns}
 
-\vspace{0.06cm}
+\vspace{0.05cm}
 \begin{center}
-  \includegraphics[width=0.99\textwidth,height=5.15cm,keepaspectratio]{didatico_01_solidez.png}
+  \includegraphics[width=0.99\textwidth,height=4.85cm,keepaspectratio]{didatico_01_solidez.png}
 \end{center}
+{\fontsize{6.8}{8.0}\selectfont\color{muted} *Distribuição calculada sobre as 580 máscaras GT originais antes da filtragem final para $n = 569$.}
 \end{frame}
 
 % ============================================================================
@@ -614,84 +607,95 @@
 \end{frame}
 
 % ============================================================================
-% SLIDE 20 — TEXTURA 1: GLCM (HARALICK — AS 4 PROPRIEDADES)
+% SLIDE 20 — TEXTURA 1A: GLCM (MATRIZ DE COOCORRÊNCIA REAL DO PAR)
 % ============================================================================
-\begin{frame}{Descritor de Textura 1: GLCM (Haralick)}{Matriz de coocorrência: conta pares de tons vizinhos dentro da máscara}
+\begin{frame}{Descritor de Textura 1: GLCM — Matriz Real PET vs.\ Banana}{Matriz de coocorrência calculada diretamente dentro das máscaras de \texttt{002133.jpg} e \texttt{002110.jpg}}
+
+\begin{center}
+  \includegraphics[width=0.99\textwidth,height=5.25cm,keepaspectratio]{slide_glcm_real_matriz.png}
+\end{center}
+
+\vspace{0.04cm}
+{\fontsize{7.8}{9.4}\selectfont\color{muted}
+  \textbf{\color{ink}Leitura da matriz:} valores na \textbf{\color{emerald}diagonal} indicam pixels vizinhos de tom igual (superfície uniforme: 96,2\% no PET); valores \textbf{\color{banana}fora da diagonal} medem saltos bruscos (manchas da banana: 16,3\% vs.\ 3,8\%).
+}
+\end{frame}
+
+% ============================================================================
+% SLIDE 21 — TEXTURA 1B: GLCM (ANÁLISE DAS 4 PROPRIEDADES NO MESMO PAR REAL)
+% ============================================================================
+\begin{frame}{Descritor de Textura 1: GLCM — Análise das 4 Features}{Valores reais de Haralick extraídos do mesmo par (\texttt{002133.jpg} vs.\ \texttt{002110.jpg})}
 
 \begin{columns}[T,totalwidth=\textwidth]
   \begin{column}{0.235\textwidth}
     \accentcard[petsoft]{petblue}{\linewidth}{%
-      {\fontsize{8.0}{9.4}\selectfont\bfseries\color{petblue} Contraste}\\[1.5pt]
-      {\fontsize{7.4}{8.8}\selectfont Diferenças bruscas entre vizinhos (reflexos do PET).}
+      {\fontsize{7.9}{9.2}\selectfont\bfseries\color{petblue} Contraste (no 13d)}\\[1.5pt]
+      {\fontsize{7.2}{8.6}\selectfont Banana (\textbf{1,401}) > PET (\textbf{0,594}) pelos saltos das pintas na casca.}
     }
   \end{column}
   \begin{column}{0.235\textwidth}
     \accentcard[cardwhite]{petblue}{\linewidth}{%
-      {\fontsize{8.0}{9.4}\selectfont\bfseries\color{petblue} Homogeneidade}\\[1.5pt]
-      {\fontsize{7.4}{8.8}\selectfont Proximidade dos tons à diagonal da matriz.}
+      {\fontsize{7.9}{9.2}\selectfont\bfseries\color{petblue} Homogeneidade}\\[1.5pt]
+      {\fontsize{7.2}{8.6}\selectfont PET (\textbf{0,883}) concentra pares na diagonal vs.\ Banana (\textbf{0,695}).}
     }
   \end{column}
   \begin{column}{0.235\textwidth}
     \accentcard[cardwhite]{banana}{\linewidth}{%
-      {\fontsize{8.0}{9.4}\selectfont\bfseries\color{banana} Energia (Unif.)}\\[1.5pt]
-      {\fontsize{7.4}{8.8}\selectfont Repetição uniforme de pares de intensidade.}
+      {\fontsize{7.9}{9.2}\selectfont\bfseries\color{banana} Energia (Unif.)}\\[1.5pt]
+      {\fontsize{7.2}{8.6}\selectfont Soma dos quadrados: mais alta no PET (\textbf{0,671} vs.\ \textbf{0,162}).}
     }
   \end{column}
   \begin{column}{0.235\textwidth}
     \accentcard[emeraldsoft]{emerald}{\linewidth}{%
-      {\fontsize{8.0}{9.4}\selectfont\bfseries\color{emerald} Correlação}\\[1.5pt]
-      {\fontsize{7.4}{8.8}\selectfont Continuidade linear de tons ao longo da superfície.}
+      {\fontsize{7.9}{9.2}\selectfont\bfseries\color{emerald} Correlação (no 13d)}\\[1.5pt]
+      {\fontsize{7.2}{8.6}\selectfont Continuidade linear dos tons: Banana \textbf{0,938} vs.\ PET \textbf{0,773}.}
     }
-  \end{column}
-\end{columns}
-
-\vspace{0.12cm}
-\begin{center}
-  \includegraphics[width=0.99\textwidth,height=4.00cm,keepaspectratio]{slide_glcm_explicacao.png}
-\end{center}
-\end{frame}
-
-% ============================================================================
-% SLIDE 21 — TEXTURA 2: LBP UNIFORME (PASSO A PASSO + EXEMPLO REAL)
-% ============================================================================
-\begin{frame}{Descritor de Textura 2: LBP Uniforme}{Padrões Binários Locais — compara cada pixel com seus 8 vizinhos}
-
-\begin{columns}[c,totalwidth=\textwidth]
-  \begin{column}{0.68\textwidth}
-    \begin{itemize}\setlength{\itemsep}{4pt}
-      \item {\fontsize{8.1}{9.8}\selectfont \textbf{Passo 1:} para cada pixel central $C$, compara seus 8 vizinhos ($\ge C \to 1$, $< C \to 0$).}
-      \item {\fontsize{8.1}{9.8}\selectfont \textbf{Passo 2:} converte os 8 bits em um código de textura e monta o histograma — robusto a mudanças globais de iluminação.}
-    \end{itemize}
-  \end{column}
-  \begin{column}{0.30\textwidth}
-    \centering
-    \begin{tikzpicture}[scale=0.46, every node/.style={font=\scriptsize\bfseries,anchor=center}]
-      \draw[banana!80,line width=0.8pt] (0,0) grid (3,3);
-      \fill[bananasoft] (1,1) rectangle (2,2);
-      \node at (0.5,2.5) {1}; \node at (1.5,2.5) {1}; \node at (2.5,2.5) {0};
-      \node at (0.5,1.5) {1}; \node[text=banana] at (1.5,1.5) {C}; \node at (2.5,1.5) {0};
-      \node at (0.5,0.5) {0}; \node at (1.5,0.5) {0}; \node at (2.5,0.5) {1};
-      \node[anchor=west,font=\scriptsize\color{muted}] at (3.25,1.5) {$\to$ \texttt{11001001}};
-    \end{tikzpicture}
   \end{column}
 \end{columns}
 
 \vspace{0.10cm}
 \begin{center}
-  \includegraphics[width=0.99\textwidth,height=4.05cm,keepaspectratio]{slide_lbp_explicacao.png}
+  \includegraphics[width=0.99\textwidth,height=4.05cm,keepaspectratio]{slide_glcm_explicacao.png}
 \end{center}
 \end{frame}
 
 % ============================================================================
-% SLIDE 22 — ATRIBUTOS TESTADOS E DESCARTADOS (COM TABELA REAL DE PROVA)
+% SLIDE 22 — TEXTURA 2A: LBP UNIFORME (JANELAS 3x3 REAIS DO MESMO PAR)
 % ============================================================================
-\begin{frame}{Nem Tudo Ajuda: Atributos Testados e Descartados}{Comprovação prática de redundância (\textit{5-Fold CV}, $n = 569$)}
+\begin{frame}{Descritor de Textura 2: LBP Uniforme — Passo a Passo Real}{Janelas $3{\times}3$ reais extraídas da Garrafa PET (\texttt{002133.jpg}) e da Banana (\texttt{002110.jpg})}
+
+\begin{center}
+  \includegraphics[width=0.99\textwidth,height=5.20cm,keepaspectratio]{slide_lbp_real_pixels.png}
+\end{center}
+
+\vspace{0.04cm}
+{\fontsize{7.8}{9.4}\selectfont\color{muted}
+  \textbf{\color{ink}Padrão Uniforme \& Invariância:} como só compara vizinhos com o centro ($\ge C \to 1$), somar brilho global não muda os bits; os \textbf{10 bins} agrupam \textbf{9 padrões uniformes} ($\le 2$ transições circulares, invariantes à rotação) $+$ \textbf{1 bin} com todos os padrões não-uniformes ($> 2$ transições).
+}
+\end{frame}
+
+% ============================================================================
+% SLIDE 23 — TEXTURA 2B: LBP UNIFORME (MAPAS E HISTOGRAMA REAL DO MESMO PAR)
+% ============================================================================
+\begin{frame}{Descritor de Textura 2: LBP na Prática}{Mapas de microtextura e histograma uniforme (10 bins) em \texttt{002133.jpg} vs.\ \texttt{002110.jpg}}
+
+\vspace{0.12cm}
+\begin{center}
+  \includegraphics[width=0.99\textwidth,height=5.35cm,keepaspectratio]{slide_lbp_explicacao.png}
+\end{center}
+\end{frame}
+
+% ============================================================================
+% SLIDE 24 — ATRIBUTOS TESTADOS E DESCARTADOS (5x5)
+% ============================================================================
+\begin{frame}{Nem Tudo Ajuda: Atributos Testados e Descartados}{Comprovação prática de redundância (\textit{5-Fold CV}, $n = 569$, Fech.\ $5{\times}5$)}
 
 \begin{columns}[c,totalwidth=\textwidth]
   \begin{column}{0.52\textwidth}
     \centering
-    \includegraphics[width=\linewidth,height=4.55cm,keepaspectratio]{didatico_04_excentricidade.png}\\[3pt]
-    {\fontsize{7.6}{9.2}\selectfont\color{muted} Excentricidade e Aspect Ratio têm alta correlação ($r = -0{,}73$) e sobreposição.}
+    \includegraphics[width=\linewidth,height=4.35cm,keepaspectratio]{didatico_04_excentricidade.png}\\[2pt]
+    {\fontsize{7.4}{8.8}\selectfont\color{muted} Excentricidade e Aspect Ratio têm alta correlação ($r = -0{,}73$) e sobreposição.*}\\
+    {\fontsize{6.6}{7.8}\selectfont\color{muted} *Gráfico sobre as 580 máscaras GT originais; tabela à direita no conjunto limpo $n = 569$.}
   \end{column}
 
   \begin{column}{0.46\textwidth}
@@ -701,24 +705,24 @@
       \toprule
       \textbf{Conjunto de Atributos} & \textbf{Acurácia} & \textbf{Erros (\%)} \\
       \midrule
-      \textbf{\color{emerald}13d Oficial (Enxuto)} & \textbf{\color{emerald}92,10\%} & \textbf{\color{emerald}7,91\%} \\
-      + Aspect Ratio & 91,92\% & 8,08\% \\
-      + Excentricidade & 91,74\% & 8,26\% \\
-      + Bins 3–5 (Chain Code Dif.) & 91,39\% & 8,61\% \\
+      \textbf{\color{emerald}13d Oficial (Enxuto)} & \textbf{\color{emerald}92,97\%} & \textbf{\color{emerald}7,03\%} \\
+      + Excentricidade & 92,80\% & 7,21\% \\
+      + Bins 3--5 (Chain Code Dif.) & 92,97\% & 7,03\% \\
+      + Aspect Ratio (redundante) & 93,15\% & 6,85\% \\
       \bottomrule
     \end{tabularx}
     }\\[10pt]
     {\fontsize{7.9}{9.8}\selectfont
-      Adicionar atributos redundantes ou zerados (\textbf{Chain Code Diferencial}, bins 3–5 $\approx 0\%$) não melhora e chega a reduzir a acurácia.
+      Adicionar atributos redundantes ou zerados (\textbf{Chain Code Diferencial}, bins 3--5 $\approx 0\%$) não traz ganho estatístico ($+0{,}18\text{ pp} = 1$ imagem) e aumenta complexidade.
     }
   \end{column}
 \end{columns}
 \end{frame}
 
 % ============================================================================
-% SLIDE 23 — SELEÇÃO ENXUTA: ESCADINHA EM ACURÁCIA (%) EM TELA QUASE CHEIA
+% SLIDE 25 — SELEÇÃO ENXUTA: ESCADINHA EM ACURÁCIA (%) EM 5x5
 % ============================================================================
-\begin{frame}{Seleção Enxuta: A ``Escadinha'' em Acurácia (\%)}{Busca incremental até o pico enxuto de 13 atributos (\textit{5-Fold CV}, $n = 569$)}
+\begin{frame}{Seleção Enxuta: A ``Escadinha'' em Acurácia (\%)}{Busca incremental até o pico enxuto de 13 atributos (\textit{5-Fold CV}, $n = 569$, Fech.\ $5{\times}5$)}
 
 \vspace{0.05cm}
 \begin{center}
@@ -727,7 +731,62 @@
 \end{frame}
 
 % ============================================================================
-% SLIDE 24 — CLASSIFICADORES (SVM vs. RANDOM FOREST) & VALIDAÇÃO
+% SLIDE 26 — EXEMPLO NUMÉRICO REAL DAS 13 FEATURES EXTRAÍDAS
+% ============================================================================
+\begin{frame}{Na Prática: Exemplo Numérico das 13 Features Extraídas}{Vetor real que entra no classificador SVM para uma Garrafa PET e uma Banana}
+
+\begin{columns}[c,totalwidth=\textwidth]
+  \begin{column}{0.26\textwidth}
+    \centering
+    \includegraphics[width=0.80\linewidth,height=2.12cm,keepaspectratio]{slide_ex_garrafa.png}\\[-1pt]
+    {\fontsize{7.5}{8.8}\selectfont\bfseries\color{petblue} Garrafa PET} {\fontsize{7.0}{8.2}\selectfont\color{muted}(\texttt{002133.jpg})}\\[0.16cm]
+    \includegraphics[width=0.80\linewidth,height=2.12cm,keepaspectratio]{slide_ex_banana.png}\\[-1pt]
+    {\fontsize{7.5}{8.8}\selectfont\bfseries\color{banana} Banana} {\fontsize{7.0}{8.2}\selectfont\color{muted}(\texttt{002110.jpg})}
+  \end{column}
+
+  \begin{column}{0.72\textwidth}
+    {\fontsize{7.2}{8.3}\selectfont
+    \setlength{\tabcolsep}{4pt}
+    \renewcommand{\arraystretch}{1.04}
+    \begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}X c c >{\raggedright\arraybackslash}p{3.6cm}}
+      \toprule
+      \textbf{Atributo (13d)} & \textbf{\color{petblue}PET} & \textbf{\color{banana}Banana} & \textbf{Leitura Física} \\
+      \midrule
+      \textbf{Solidez} & \textbf{\color{petblue}0,914} & \textbf{\color{banana}0,577} & PET cheia vs.\ arco côncavo \\
+      \textbf{Compacidade ($P^2/A$)} & \textbf{\color{petblue}26,39} & \textbf{\color{banana}41,30} & Banana mais alongada \\
+      \textbf{Momento \texttt{Hu\_1}} & 2,971 & 2,830 & Espalhamento global \\
+      \textbf{Momento \texttt{Hu\_4}} & 11,08 & 9,83 & Assimetria de 3ª ordem \\
+      \textbf{Momento \texttt{Hu\_5}} & \textbf{\color{petblue}+21,92} & \textbf{\color{banana}$-$19,28} & Sinal oposto da curvatura \\
+      \textbf{ChainDif.\ $0^\circ$ (Reto)} & 0,468 & 0,459 & Proporção de passos retos \\
+      \textbf{ChainDif.\ $+45^\circ$ / $-45^\circ$} & 0,260 / 0,262 & 0,264 / 0,268 & Curvas suaves da borda \\
+      \textbf{ChainDif.\ $+90^\circ$} & 0,004 & 0,006 & Quinas de $90^\circ$ \\
+      \textbf{GLCM Contraste} & \textbf{\color{petblue}0,594} & \textbf{\color{banana}1,401} & Manchas/textura na casca \\
+      \textbf{GLCM Correlação} & 0,773 & 0,938 & Continuidade de tons \\
+      \textbf{LBP Bin 2 / Bin 6} & 0,036 / 0,095 & 0,065 / 0,072 & Microtextura local \\
+      \bottomrule
+    \end{tabularx}
+    }
+  \end{column}
+\end{columns}
+\end{frame}
+
+% ============================================================================
+% SLIDE 27 — DISTRIBUIÇÃO DO DATASET & FRONTEIRA NÃO LINEAR DO SVM (RBF)
+% ============================================================================
+\begin{frame}{Como o SVM (Kernel RBF) Separa as Duas Classes}{Distribuição das 569 amostras (projeção PCA 2D das 13 features) e fronteira curva}
+
+\begin{center}
+  \includegraphics[width=0.99\textwidth,height=5.25cm,keepaspectratio]{slide_svm_rbf_fronteira.png}
+\end{center}
+
+\vspace{0.04cm}
+{\fontsize{7.8}{9.4}\selectfont\color{muted}
+  \textbf{\color{ink}Intuição do RBF:} em vez de uma reta rígida, o kernel \textit{Radial Basis Function} cria uma fronteira curva que envolve cada nuvem de pontos (no espaço completo 13D atinge \textbf{\color{emerald}92,97\%}).
+}
+\end{frame}
+
+% ============================================================================
+% SLIDE 28 — CLASSIFICADORES (SVM vs. RANDOM FOREST) & VALIDAÇÃO (5x5)
 % ============================================================================
 \begin{frame}{Classificadores \& Validação Cruzada}{\textit{Stratified 5-Fold CV} (80/20), \textit{Data Augmentation} e duelo SVM vs.\ Random Forest}
 
@@ -751,19 +810,19 @@
 \renewcommand{\arraystretch}{1.20}
 \begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}X c c c c c}
   \toprule
-  \textbf{Modelo (\texttt{13d}, \texttt{512\,px}, 5-Fold CV)} & \textbf{Acurácia} & \textbf{Precisão} & \textbf{Recall PET} & \textbf{Recall Banana} & \textbf{Erros (\%)} \\
+  \textbf{Modelo (\texttt{13d}, Fech.\ $5{\times}5$, 5-Fold CV)} & \textbf{Acurácia} & \textbf{Precisão} & \textbf{Recall PET} & \textbf{Recall Banana} & \textbf{Erros (\%)} \\
   \midrule
-  Random Forest (sem aug) & 90,51\% & 90,92\% & 94,81\% & 86,12\% & 9,49\% \\
-  Random Forest (c/ aug) & 89,63\% & 89,81\% & 92,38\% & 86,82\% & 10,37\% \\
-  SVM RBF (sem aug) & 92,10\% & 92,35\% & 95,16\% & 88,97\% & 7,91\% \\
-  \textbf{\color{emerald}SVM RBF (c/ aug, modelo final)} & \textbf{\color{emerald}92,45\%} & \textbf{\color{emerald}92,57\%} & \textbf{\color{emerald}94,47\%} & \textbf{\color{emerald}90,38\%} & \textbf{\color{emerald}7,56\%} \\
+  Random Forest (sem aug) & 89,81\% & 90,01\% & 92,73\% & 86,82\% & 10,19\% \\
+  Random Forest (c/ aug) & 90,51\% & 90,55\% & 90,99\% & 90,02\% & 9,49\% \\
+  SVM RBF (sem aug) & 92,97\% & 93,24\% & 96,55\% & 89,32\% & 7,03\% \\
+  \textbf{\color{emerald}SVM RBF (c/ aug, modelo final)} & \textbf{\color{emerald}92,97\%} & \textbf{\color{emerald}93,02\%} & \textbf{\color{emerald}94,11\%} & \textbf{\color{emerald}91,82\%} & \textbf{\color{emerald}7,03\%} \\
   \bottomrule
 \end{tabularx}
 }
 
 \vspace{0.12cm}
 {\fontsize{7.8}{9.4}\selectfont\color{muted}
-  \textbf{Treino/Validação:} 80\% treino / 20\% validação por fold (sem vazamento); \textit{data augmentation} apenas no treino elevou o Recall de Bananas em $+1{,}41\text{ pp}$.
+  \textbf{Treino/Validação:} 80\% treino / 20\% validação por fold (sem vazamento); \textit{data augmentation} reduziu o desvio padrão ($\pm 2{,}88 \to \pm 2{,}77$) e elevou o Recall de Bananas em $+2{,}50\text{ pp}$.
 }
 \end{frame}
 
@@ -797,53 +856,53 @@
 \end{tikzpicture}
 \end{center}
 
-\vspace{0.18cm}
-\begin{center}
-  \begin{tikzpicture}
-    \node[
-      draw=ruleline, dashed, line width=1.1pt, rounded corners=4pt,
-      fill=cardwhite, minimum width=12.6cm, minimum height=4.05cm,
-      align=center, text=muted, font=\fontsize{9.5}{12}\selectfont
-    ] {
-      \textbf{\color{ink}Espaço Reservado — Foto do Protótipo ESP32}\\[5pt]
-      {\footnotesize (ESP32 + Display LCD 16$\times$2 + LEDs + Buzzer)}
-    };
-  \end{tikzpicture}
-\end{center}
+\vspace{0.14cm}
+\begin{columns}[T,totalwidth=\textwidth]
+  \begin{column}{0.485\textwidth}
+    \centering
+    \includegraphics[width=\linewidth,height=3.65cm,keepaspectratio]{esp32_montagem.jpg}\\[3pt]
+    {\fontsize{7.8}{9.2}\selectfont\color{muted} Montagem completa: ESP32, protoboard, LEDs, buzzer e LCD 16$\times$2.}
+  \end{column}
+  \begin{column}{0.485\textwidth}
+    \centering
+    \includegraphics[width=\linewidth,height=3.65cm,keepaspectratio]{esp32_lcd.jpg}\\[3pt]
+    {\fontsize{7.8}{9.2}\selectfont\color{muted} Protótipo ativo exibindo \texttt{ESTEIRA PRONTA} e LED de status.}
+  \end{column}
+\end{columns}
 \end{frame}
 
 % ============================================================================
-% SLIDE 26 — RESULTADOS CONSOLIDADOS (SVM, ZERO F1, MATRIZ GRANDE)
+% SLIDE 30 — RESULTADOS CONSOLIDADOS (SVM 5x5 + AUG, ZERO F1, MATRIZ GRANDE)
 % ============================================================================
-\begin{frame}{Resultados Consolidados (SVM — 13 Features)}{Desempenho final em \textit{Stratified 5-Fold CV} ($n = 569$, \texttt{512\,px})}
+\begin{frame}{Resultados Consolidados (SVM — 13 Features)}{Desempenho final em \textit{Stratified 5-Fold CV} ($n = 569$, \texttt{512\,px}, Fech.\ $5{\times}5$, \textbf{c/ aug — modelo final})}
 
 \begin{columns}[T,totalwidth=\textwidth]
   \begin{column}{0.235\textwidth}
     \accentcard[emeraldsoft]{emerald}{\linewidth}{%
       {\fontsize{7.8}{9}\selectfont\bfseries\color{emerald} Acurácia}\\[2pt]
-      {\bfseries\fontsize{17}{19}\selectfont\color{ink} 92,45\%}\\[1pt]
-      {\fontsize{7.2}{8.5}\selectfont\color{muted} $\pm$ 2,85\% (Erros: 7,56\%)}
+      {\bfseries\fontsize{17}{19}\selectfont\color{ink} 92,97\%}\\[1pt]
+      {\fontsize{7.2}{8.5}\selectfont\color{muted} $\pm$ 2,77\% (Erros: 7,03\%)}
     }
   \end{column}
   \begin{column}{0.235\textwidth}
     \accentcard[emeraldsoft]{emerald}{\linewidth}{%
       {\fontsize{7.8}{9}\selectfont\bfseries\color{emerald} Precisão}\\[2pt]
-      {\bfseries\fontsize{17}{19}\selectfont\color{ink} 92,57\%}\\[1pt]
-      {\fontsize{7.2}{8.5}\selectfont\color{muted} IoU seg.: 0,830}
+      {\bfseries\fontsize{17}{19}\selectfont\color{ink} 93,02\%}\\[1pt]
+      {\fontsize{7.2}{8.5}\selectfont\color{muted} IoU seg.: 0,816}
     }
   \end{column}
   \begin{column}{0.235\textwidth}
     \accentcard[petsoft]{petblue}{\linewidth}{%
       {\fontsize{7.8}{9}\selectfont\bfseries\color{petblue} Recall PET}\\[2pt]
-      {\bfseries\fontsize{17}{19}\selectfont\color{ink} 94,47\%}\\[1pt]
-      {\fontsize{7.2}{8.5}\selectfont\color{muted} 272 / 288 acertos}
+      {\bfseries\fontsize{17}{19}\selectfont\color{ink} 94,11\%}\\[1pt]
+      {\fontsize{7.2}{8.5}\selectfont\color{muted} 271 / 288 acertos}
     }
   \end{column}
   \begin{column}{0.235\textwidth}
     \accentcard[bananasoft]{banana}{\linewidth}{%
       {\fontsize{7.8}{9}\selectfont\bfseries\color{banana} Recall Banana}\\[2pt]
-      {\bfseries\fontsize{17}{19}\selectfont\color{ink} 90,38\%}\\[1pt]
-      {\fontsize{7.2}{8.5}\selectfont\color{muted} 254 / 281 acertos}
+      {\bfseries\fontsize{17}{19}\selectfont\color{ink} 91,82\%}\\[1pt]
+      {\fontsize{7.2}{8.5}\selectfont\color{muted} 258 / 281 acertos}
     }
   \end{column}
 \end{columns}
@@ -855,10 +914,10 @@
     \begin{tikzpicture}[
       cell/.style={rectangle,minimum width=3.15cm,minimum height=1.38cm,align=center,font=\fontsize{13}{14.5}\selectfont\bfseries,draw=ruleline,line width=0.7pt}
     ]
-      \node[cell,fill=emeraldsoft,text=emerald] (c00) {272\\{\scriptsize\normalfont Garrafa $\to$ Garrafa}};
-      \node[cell,fill=bananasoft,text=banana,right=0pt of c00] (c01) {16\\{\scriptsize\normalfont Garrafa $\to$ Banana}};
-      \node[cell,fill=bananasoft,text=banana,below=0pt of c00] (c10) {27\\{\scriptsize\normalfont Banana $\to$ Garrafa}};
-      \node[cell,fill=emeraldsoft,text=emerald,below=0pt of c01] (c11) {254\\{\scriptsize\normalfont Banana $\to$ Banana}};
+      \node[cell,fill=emeraldsoft,text=emerald] (c00) {271\\{\scriptsize\normalfont Garrafa $\to$ Garrafa}};
+      \node[cell,fill=bananasoft,text=banana,right=0pt of c00] (c01) {17\\{\scriptsize\normalfont Garrafa $\to$ Banana}};
+      \node[cell,fill=bananasoft,text=banana,below=0pt of c00] (c10) {23\\{\scriptsize\normalfont Banana $\to$ Garrafa}};
+      \node[cell,fill=emeraldsoft,text=emerald,below=0pt of c01] (c11) {258\\{\scriptsize\normalfont Banana $\to$ Banana}};
 
       \node[above=5pt of c00,font=\fontsize{8.5}{10}\selectfont\bfseries\color{petblue}] {Predito: PET};
       \node[above=5pt of c01,font=\fontsize{8.5}{10}\selectfont\bfseries\color{banana}] {Predito: Banana};
@@ -869,7 +928,7 @@
 
   \begin{column}{0.38\textwidth}
     \begin{itemize}\setlength{\itemsep}{7pt}
-      \item {\fontsize{8.5}{10.5}\selectfont \textbf{Taxa de erro de apenas 7,56\%} (43 de 569 imagens).}
+      \item {\fontsize{8.5}{10.5}\selectfont \textbf{Taxa de erro de apenas 7,03\%} (40 de 569 imagens).}
       \item {\fontsize{8.5}{10.5}\selectfont \textbf{13 atributos clássicos} (Forma + Textura).}
       \item {\fontsize{8.5}{10.5}\selectfont Operando em tempo real no \textbf{ESP32}.}
     \end{itemize}
@@ -918,21 +977,21 @@
 \renewcommand{\arraystretch}{1.24}
 \begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}X c c c c c}
   \toprule
-  \textbf{Estratégia de ROI (\texttt{512\,px})} & \textbf{IoU Geral} & \textbf{IoU PET} & \textbf{IoU Banana} & \textbf{Acurácia (c/ aug)} & \textbf{Tempo / img} \\
+  \textbf{Estratégia de ROI (\texttt{512\,px}, Fech.\ $5{\times}5$)} & \textbf{IoU Geral} & \textbf{IoU PET} & \textbf{IoU Banana} & \textbf{Acurácia (c/ aug)} & \textbf{Tempo / img} \\
   \midrule
-  YOLO + Fallback Clássico & \textbf{0,8301} & 0,8308 & 0,8294 & 92,45\% & 120,8\,ms \\
-  \textbf{\color{emerald}100\% Fallback PDI Clássico} & \textbf{\color{emerald}0,8253} & \textbf{\color{emerald}0,8164} & \textbf{\color{emerald}0,8344} & \textbf{\color{emerald}92,62\%} & \textbf{\color{emerald}73,7\,ms ($-$39\%)} \\
-  Sem ROI (Imagem Inteira) & 0,8308 & 0,8269 & 0,8349 & 91,74\% & 92,2\,ms \\
+  \textbf{\color{emerald}YOLO + Fallback Clássico (Oficial)} & 0,8155 & 0,8164 & 0,8145 & 92,97\% & 77,5\,ms \\
+  100\% Fallback PDI Clássico & 0,8118 & 0,8030 & \textbf{0,8208} & 92,09\% & 93,9\,ms \\
+  Sem ROI (Imagem Inteira) & \textbf{0,8170} & 0,8140 & 0,8202 & \textbf{93,15\%} & \textbf{57,3\,ms} \\
   \bottomrule
 \end{tabularx}
 }
 \end{frame}
 
 % ----------------------------------------------------------------------------
-% ANEXO B — ABLAÇÃO DO CHAIN CODE (-45°) & DETALHE DE MOMENTOS DE HU
+% ANEXO B — ABLAÇÃO DO CHAIN CODE (-45°) EM 5x5
 % ----------------------------------------------------------------------------
 \stepcounter{appidx}
-\begin{frame}{Anexo B — Ablação na Escadinha (Degrau \texttt{ChainDiff\_7})}{Comprovação de que o bin $-45^\circ$ contribui em sinergia com os demais atributos}
+\begin{frame}{Anexo B — Ablação na Escadinha (Degrau \texttt{ChainDiff\_7})}{Comprovação de que o bin $-45^\circ$ contribui em sinergia com os demais atributos (Fech.\ $5{\times}5$)}
 
 \begin{itemize}\setlength{\itemsep}{5pt}
   \item {\fontsize{8.3}{10.2}\selectfont Embora o degrau 10 (\texttt{ChainDiff\_7}, giro $-45^\circ$) pareça estável isoladamente, removê-lo do conjunto final reduz a acurácia em ambos os regimes.}
@@ -943,13 +1002,13 @@
 \renewcommand{\arraystretch}{1.24}
 \begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}X c c c c c}
   \toprule
-  \textbf{Configuração (SVM RBF, 5-Fold CV)} & \textbf{Acurácia} & \textbf{Precisão} & \textbf{Recall PET} & \textbf{Recall Banana} & \textbf{Erros (\%)} \\
+  \textbf{Configuração (SVM RBF, Fech.\ $5{\times}5$, 5-Fold CV)} & \textbf{Acurácia} & \textbf{Precisão} & \textbf{Recall PET} & \textbf{Recall Banana} & \textbf{Erros (\%)} \\
   \midrule
-  \textbf{\color{emerald}13d com \texttt{ChainDiff\_7} (sem aug)} & \textbf{\color{emerald}92,10\%} & 92,35\% & 95,16\% & 88,97\% & \textbf{\color{emerald}7,91\%} \\
-  12d sem \texttt{ChainDiff\_7} (sem aug) & 91,57\% & 91,92\% & 95,16\% & 87,90\% & 8,44\% \\
+  \textbf{\color{emerald}13d com \texttt{ChainDiff\_7} (sem aug)} & \textbf{\color{emerald}92,97\%} & \textbf{\color{emerald}93,24\%} & \textbf{\color{emerald}96,55\%} & \textbf{\color{emerald}89,32\%} & \textbf{\color{emerald}7,03\%} \\
+  12d sem \texttt{ChainDiff\_7} (sem aug) & 92,62\% & 92,90\% & 96,19\% & 88,97\% & 7,38\% \\
   \midrule
-  \textbf{\color{emerald}13d com \texttt{ChainDiff\_7} (c/ aug)} & \textbf{\color{emerald}92,45\%} & \textbf{\color{emerald}92,57\%} & \textbf{\color{emerald}94,47\%} & \textbf{\color{emerald}90,38\%} & \textbf{\color{emerald}7,56\%} \\
-  12d sem \texttt{ChainDiff\_7} (c/ aug) & 91,22\% & 91,40\% & 93,09\% & 89,32\% & 8,79\% \\
+  \textbf{\color{emerald}13d com \texttt{ChainDiff\_7} (c/ aug)} & \textbf{\color{emerald}92,97\%} & \textbf{\color{emerald}93,02\%} & 94,11\% & \textbf{\color{emerald}91,82\%} & \textbf{\color{emerald}7,03\%} \\
+  12d sem \texttt{ChainDiff\_7} (c/ aug) & 92,80\% & 92,86\% & 94,11\% & 91,45\% & 7,21\% \\
   \bottomrule
 \end{tabularx}
 }
@@ -967,7 +1026,7 @@
 
 \vspace{0.04cm}
 {\fontsize{7.8}{9.6}\selectfont\color{muted}
-  \textbf{\color{ink}Linha 1:} 6 casos difíceis com menor confiança na classe real. \textbf{\color{ink}Linha 2:} protótipos classificados com 100\% de confiança.
+  \textbf{\color{ink}Linha 1:} protótipos classificados com 100\% de confiança (Fech.\ $5{\times}5$). \textbf{\color{ink}Linha 2:} 4 casos difíceis com menor confiança na classe real.
 }
 \end{frame}
 

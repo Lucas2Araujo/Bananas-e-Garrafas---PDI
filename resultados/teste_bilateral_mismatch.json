@@ -1,0 +1,64 @@
+{
+  "mediana_treino_mediana_val": {
+    "acc": 92.97,
+    "acc_std": 2.88,
+    "prec": 93.24,
+    "rec_pet": 96.55,
+    "rec_ban": 89.32,
+    "erros_n": 40,
+    "erros_pct": 7.03
+  },
+  "bilateral_treino_mediana_val": {
+    "acc": 92.62,
+    "acc_std": 3.7,
+    "prec": 92.76,
+    "rec_pet": 94.81,
+    "rec_ban": 90.39,
+    "erros_n": 42,
+    "erros_pct": 7.38
+  },
+  "bilateral_treino_bilateral_val": {
+    "acc": 93.5,
+    "acc_std": 2.96,
+    "prec": 93.75,
+    "rec_pet": 96.55,
+    "rec_ban": 90.39,
+    "erros_n": 37,
+    "erros_pct": 6.5
+  },
+  "tempos_ms": {
+    "Gaussiano_5x5": 0.05,
+    "Mediana_5x5": 1.02,
+    "Bilateral_5x5": 1.98
+  },
+  "glcm_info": {
+    "pet_glcm": {
+      "Contraste": 0.66,
+      "Homogeneidade": 0.825,
+      "Energia": 0.409,
+      "Correlação": 0.982
+    },
+    "ban_glcm": {
+      "Contraste": 0.579,
+      "Homogeneidade": 0.859,
+      "Energia": 0.559,
+      "Correlação": 0.982
+    }
+  },
+  "lbp_info": {
+    "Garrafa PET (002133.jpg)": {
+      "y": 225,
+      "x": 456,
+      "center": 224,
+      "bits": "11110000",
+      "code": 15
+    },
+    "Banana (002110.jpg)": {
+      "y": 165,
+      "x": 69,
+      "center": 154,
+      "bits": "01111100",
+      "code": 62
+    }
+  }
+}

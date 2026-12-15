@@ -86,7 +86,7 @@ PRESETS_DEMO: dict[str, dict] = {
         "cfg": _cfg_canal_v(filtro="Gaussiano", gamma=2.0),
     },
     "enxuto_13d_svm": {
-        "titulo": "🏆 Enxuto 13d — Canal V (512px, 11×11) + Forma + LBP + Hu + GLCM (SVM)",
+        "titulo": "🏆 Enxuto 13d — Canal V (512px, 5×5) + Forma + LBP + Hu + GLCM (SVM)",
         "categoria": "Enxuto",
         "tipo_modelo": "svm",
         "extratores": ("solidez", "compacidade", "chain_inv", "haralick", "lbp_roi", "hu"),
@@ -100,7 +100,7 @@ PRESETS_DEMO: dict[str, dict] = {
         "svm_gamma": "scale",
         "n_aug": 3,
         "filtro_iou_treino": 0.25,
-        "cfg": _cfg_canal_v(filtro="Mediana", gamma=2.0, resize_max_lado=512, morf_ksize=11),
+        "cfg": _cfg_canal_v(filtro="Mediana", gamma=2.0, resize_max_lado=512, morf_ksize=5),
     },
     "estavel_6d_svm": {
         "titulo": "⚡ Estável 6d — Canal V (256px, 7×7) + Forma + Chain + GLCM (SVM)",

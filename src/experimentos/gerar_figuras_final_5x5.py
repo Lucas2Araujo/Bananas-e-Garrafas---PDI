@@ -282,11 +282,20 @@ def gerar_slide_roi_real(metadados: list[dict]):
 
     for r_idx, cid in enumerate((0, 1)):
         if not cands[cid]:
-            # Fallback garantido: primeira imagem da classe
+            # Pega a menor cobertura e usa a bounding box justa do objeto (+15% margem) como visualização limpa de ROI
             p = Path(scored[cid][0][1])
             img = cv2.imread(str(p))
+            gt = cv2.imread(str(_mask_gt_path(p)), cv2.IMREAD_GRAYSCALE)
             h, w = img.shape[:2]
-            cands[cid].append((0, -0.8, 0.8, p, (int(w*0.1), int(h*0.1), int(w*0.8), int(h*0.8)), img, "Fallback"))
+            ys, xs = np.where(gt > 127)
+            x0, x1 = int(xs.min()), int(xs.max())
+            y0, y1 = int(ys.min()), int(ys.max())
+            pad_x, pad_y = int((x1 - x0) * 0.14), int((y1 - y0) * 0.14)
+            x0, y0 = max(0, x0 - pad_x), max(0, y0 - pad_y)
+            x1, y1 = min(w, x1 + pad_x), min(h, y1 + pad_y)
+            rw, rh = x1 - x0, y1 - y0
+            frac = (rw * rh) / float(h * w)
+            cands[cid].append((0, -frac, frac, p, (x0, y0, rw, rh), img, "ROI"))
         cands[cid].sort(key=lambda t: (t[0], t[1]), reverse=True)
         _, _, frac, p, (x, y, rw, rh), img, lbl = cands[cid][0]
         pct_rem = int(round((1.0 - frac) * 100))
@@ -456,11 +465,11 @@ def gerar_slide_4_segmentadores_limpo(metadados: list[dict]):
         t_adap = (time.perf_counter() - t0) * 1000.0
 
         t0 = time.perf_counter()
-        m_ws = aplicar_watershed(img_r, vg)
+        m_ws = aplicar_watershed(img_r, m_otsu)
         t_ws = (time.perf_counter() - t0) * 1000.0
 
         t0 = time.perf_counter()
-        m_gc = aplicar_grabcut(img_r, iteracoes=3)
+        m_gc = aplicar_grabcut(img_r, iter_count=3)
         t_gc = (time.perf_counter() - t0) * 1000.0
 
         iou_o = _iou(m_otsu, gt_r)
