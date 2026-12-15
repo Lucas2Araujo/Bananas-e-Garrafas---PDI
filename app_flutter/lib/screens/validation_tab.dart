@@ -355,10 +355,10 @@ class _ValidationTabState extends State<ValidationTab> {
                   isDense: true,
                   dropdownColor: const Color(0xFF18181B),
                   items: const [
-                    DropdownMenuItem(value: PdiMorfologia.fechamento11, child: Text('Fechamento 11×11 (512px)', style: TextStyle(fontSize: 12))),
+                    DropdownMenuItem(value: PdiMorfologia.fechamento11, child: Text('Fechamento 11×11', style: TextStyle(fontSize: 12))),
                     DropdownMenuItem(value: PdiMorfologia.fechamento9, child: Text('Fechamento 9×9 (384px)', style: TextStyle(fontSize: 12))),
                     DropdownMenuItem(value: PdiMorfologia.fechamento7, child: Text('Fechamento 7×7 (256px)', style: TextStyle(fontSize: 12))),
-                    DropdownMenuItem(value: PdiMorfologia.fechamento5, child: Text('Fechamento 5×5', style: TextStyle(fontSize: 12))),
+                    DropdownMenuItem(value: PdiMorfologia.fechamento5, child: Text('Fechamento 5×5 (Oficial / 512px)', style: TextStyle(fontSize: 12))),
                     DropdownMenuItem(value: PdiMorfologia.fechamento3, child: Text('Fechamento 3×3', style: TextStyle(fontSize: 12))),
                     DropdownMenuItem(value: PdiMorfologia.nenhum, child: Text('Nenhuma', style: TextStyle(fontSize: 12))),
                   ],

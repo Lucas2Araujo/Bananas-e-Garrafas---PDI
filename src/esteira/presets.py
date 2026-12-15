@@ -37,8 +37,25 @@ def _cfg_canal_v(
     }
 
 
-# 4 Sabores Oficiais (2 Campeões + 2 Clássicos) no padrão Canal V (HSV) + Otsu
+# Sabores Oficiais (Enxuto 13d como padrão + 2 Campeões + 2 Clássicos + Estável 6d) no padrão Canal V (HSV) + Otsu
 PRESETS_DEMO: dict[str, dict] = {
+    "enxuto_13d_svm": {
+        "titulo": "🏆 Enxuto 13d — Canal V (512px, 5×5) + Forma + LBP + Hu + GLCM (SVM)",
+        "categoria": "Enxuto",
+        "tipo_modelo": "svm",
+        "extratores": ("solidez", "compacidade", "chain_inv", "haralick", "lbp_roi", "hu"),
+        "features_selecionadas": (
+            "Solidez", "Har_Correl", "ChainDiff_2", "ChainDiff_1", "ChainDiff_0",
+            "Compacidade", "LBP_2", "Hu_4", "Har_Contraste", "ChainDiff_7",
+            "Hu_5", "LBP_6", "Hu_1",
+        ),
+        "hog_pca_n": None,
+        "svm_C": 1.0,
+        "svm_gamma": "scale",
+        "n_aug": 3,
+        "filtro_iou_treino": 0.25,
+        "cfg": _cfg_canal_v(filtro="Mediana", gamma=2.0, resize_max_lado=512, morf_ksize=5),
+    },
     "campeao_completo_svm": {
         "titulo": "🏆 Campeão 1 — Canal V + Completo + HOG_PCA16 (SVM)",
         "categoria": "Campeão",
@@ -84,23 +101,6 @@ PRESETS_DEMO: dict[str, dict] = {
         "n_aug": 3,
         "filtro_iou_treino": 0.25,
         "cfg": _cfg_canal_v(filtro="Gaussiano", gamma=2.0),
-    },
-    "enxuto_13d_svm": {
-        "titulo": "🏆 Enxuto 13d — Canal V (512px, 5×5) + Forma + LBP + Hu + GLCM (SVM)",
-        "categoria": "Enxuto",
-        "tipo_modelo": "svm",
-        "extratores": ("solidez", "compacidade", "chain_inv", "haralick", "lbp_roi", "hu"),
-        "features_selecionadas": (
-            "Solidez", "Har_Correl", "ChainDiff_2", "ChainDiff_1", "ChainDiff_0",
-            "Compacidade", "LBP_2", "Hu_4", "Har_Contraste", "ChainDiff_7",
-            "Hu_5", "LBP_6", "Hu_1",
-        ),
-        "hog_pca_n": None,
-        "svm_C": 1.0,
-        "svm_gamma": "scale",
-        "n_aug": 3,
-        "filtro_iou_treino": 0.25,
-        "cfg": _cfg_canal_v(filtro="Mediana", gamma=2.0, resize_max_lado=512, morf_ksize=5),
     },
     "estavel_6d_svm": {
         "titulo": "⚡ Estável 6d — Canal V (256px, 7×7) + Forma + Chain + GLCM (SVM)",

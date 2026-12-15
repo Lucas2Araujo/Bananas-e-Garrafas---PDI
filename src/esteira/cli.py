@@ -107,7 +107,7 @@ def main():
         type=int,
         choices=[256, 384, 512],
         default=None,
-        help="Sobrescreve resize_max_lado do modelo (ajusta morf_ksize proporcionalmente: 256->7, 384->9, 512->11).",
+        help="Sobrescreve resize_max_lado do modelo (mantém morf_ksize=5 no padrão oficial 5×5).",
     )
     parser.add_argument("--janela-media", type=int, default=5, help="Frames para média móvel da confiança (padrão 5).")
     parser.add_argument("--conf-min", type=float, default=0.70, help="Confiança mínima para acionar LED da classe (padrão 0.70).")
@@ -132,7 +132,7 @@ def main():
     def _aplicar_override_resize(cfg: dict) -> dict:
         if args.resize is None:
             return cfg
-        morf_por_resize = {256: 7, 384: 9, 512: 11}
+        morf_por_resize = {256: 5, 384: 5, 512: 5}
         novo = dict(cfg)
         novo["resize_max_lado"] = args.resize
         novo["morf_ksize"] = morf_por_resize[args.resize]
@@ -142,7 +142,9 @@ def main():
     rss_mb = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024.0
     print(
         f"✅ Modelo carregado: {caminho_modelo.name} | Extratores={extratores} | "
-        f"Resize={cfg_base.get('resize_max_lado')}px | ROI={args.roi} | RAM={rss_mb:.1f} MB"
+        f"Resize={cfg_base.get('resize_max_lado')}px | Filtro={cfg_base.get('filtro')}({cfg_base.get('filtro_ksize')}) | "
+        f"γ={cfg_base.get('gamma')} | Morf={cfg_base.get('morf_ksize')}×{cfg_base.get('morf_ksize')} | "
+        f"ROI={args.roi} | RAM={rss_mb:.1f} MB"
     )
 
     porta_alvo = args.porta
@@ -218,7 +220,7 @@ def main():
     t_prev = time.perf_counter()
 
     nomes_curtos_preset = {
-        "enxuto_13d_svm": "Enxuto 13d (384px)",
+        "enxuto_13d_svm": "Enxuto 13d (512px, 5x5)",
         "estavel_6d_svm": "Estavel 6d (256px)",
         "campeao_completo_svm": "Campeao 1 (HOG+Gab)",
         "campeao_enxuto_svm": "Campeao 2 (Gabor)",

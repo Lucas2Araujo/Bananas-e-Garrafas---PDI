@@ -111,7 +111,8 @@ class AbaEstudioMixin:
         lay_roi.addWidget(self.sld_pad)
 
         self.cmb_resize = QComboBox()
-        self.cmb_resize.addItems(["Antes Seg (256px)", "Após Morf (256px)", "Sem Resize (Bruto)"])
+        self.cmb_resize.addItems(["Antes Seg (512px)", "Antes Seg (384px)", "Antes Seg (256px)", "Após Morf (256px)", "Sem Resize (Bruto)"])
+        self.cmb_resize.setCurrentText("Antes Seg (512px)")
         self.cmb_resize.currentTextChanged.connect(self._agendar_recalculo)
         lay_roi.addWidget(QLabel("Normalização de Escala (Proporcional):"))
         lay_roi.addWidget(self.cmb_resize)
@@ -122,6 +123,7 @@ class AbaEstudioMixin:
         lay_pre = QVBoxLayout(grp_pre)
         self.cmb_canal = QComboBox()
         self.cmb_canal.addItems(["GRAY", "S", "V", "H", "R", "G", "B"])
+        self.cmb_canal.setCurrentText("V")
         self.cmb_canal.currentTextChanged.connect(self._agendar_recalculo)
         lay_pre.addWidget(QLabel("Canal de Intensidade:"))
         lay_pre.addWidget(self.cmb_canal)
@@ -136,6 +138,7 @@ class AbaEstudioMixin:
 
         self.cmb_filtro = QComboBox()
         self.cmb_filtro.addItems(["Gaussiano", "Nenhum", "Mediana", "Bilateral"])
+        self.cmb_filtro.setCurrentText("Mediana")
         self.cmb_filtro.currentTextChanged.connect(self._agendar_recalculo)
         lay_pre.addWidget(QLabel("Filtro Espacial:"))
         lay_pre.addWidget(self.cmb_filtro)
@@ -151,6 +154,7 @@ class AbaEstudioMixin:
 
         self.cmb_ordem_pre = QComboBox()
         self.cmb_ordem_pre.addItems(["Filtro → Gama", "Gama → Filtro"])
+        self.cmb_ordem_pre.setCurrentText("Filtro → Gama")
         self.cmb_ordem_pre.currentTextChanged.connect(self._agendar_recalculo)
         lay_pre.addWidget(QLabel("Ordem Pré-processamento:"))
         lay_pre.addWidget(self.cmb_ordem_pre)
@@ -161,6 +165,7 @@ class AbaEstudioMixin:
         lay_seg = QVBoxLayout(grp_seg)
         self.cmb_seg = QComboBox()
         self.cmb_seg.addItems(["Otsu", "Adaptativa", "Watershed", "GrabCut"])
+        self.cmb_seg.setCurrentText("Otsu")
         self.cmb_seg.currentTextChanged.connect(self._agendar_recalculo)
         lay_seg.addWidget(QLabel("Algoritmo:"))
         lay_seg.addWidget(self.cmb_seg)
@@ -177,6 +182,7 @@ class AbaEstudioMixin:
         lay_morf = QVBoxLayout(grp_morf)
         self.cmb_morf = QComboBox()
         self.cmb_morf.addItems(["Fechamento", "Nenhuma", "Abertura", "Fechamento + Abertura"])
+        self.cmb_morf.setCurrentText("Fechamento")
         self.cmb_morf.currentTextChanged.connect(self._agendar_recalculo)
         lay_morf.addWidget(QLabel("Operação:"))
         lay_morf.addWidget(self.cmb_morf)
@@ -406,8 +412,14 @@ class AbaEstudioMixin:
             self.cmb_roi.setCurrentText(cfg["modo_roi"])
             self.sld_pad.setValue(int(cfg["padding_roi"]))
             rpos = cfg.get("resize_pos", "nenhum")
+            rmax = int(cfg.get("resize_max_lado") or 256)
             if rpos == "antes_seg":
-                self.cmb_resize.setCurrentText("Antes Seg (256px)")
+                if rmax >= 512:
+                    self.cmb_resize.setCurrentText("Antes Seg (512px)")
+                elif rmax >= 384:
+                    self.cmb_resize.setCurrentText("Antes Seg (384px)")
+                else:
+                    self.cmb_resize.setCurrentText("Antes Seg (256px)")
             elif rpos == "apos_morf":
                 self.cmb_resize.setCurrentText("Após Morf (256px)")
             else:
@@ -461,7 +473,12 @@ class AbaEstudioMixin:
         mk = mk if mk % 2 == 1 else mk + 1
         r_txt = self.cmb_resize.currentText()
         if r_txt.startswith("Antes"):
-            resize_pos, resize_max = "antes_seg", 256
+            if "512" in r_txt:
+                resize_pos, resize_max = "antes_seg", 512
+            elif "384" in r_txt:
+                resize_pos, resize_max = "antes_seg", 384
+            else:
+                resize_pos, resize_max = "antes_seg", 256
         elif r_txt.startswith("Após"):
             resize_pos, resize_max = "apos_morf", 256
         else:
@@ -489,7 +506,7 @@ class AbaEstudioMixin:
             return
         cfg = self._cfg_pipeline_atual()
         fill_txt = "+Fill" if cfg["region_filling"] else ""
-        res_txt = f"Resize=256({cfg['resize_pos']})" if cfg["resize_max_lado"] else "Sem Resize"
+        res_txt = f"Resize={cfg['resize_max_lado']}({cfg['resize_pos']})" if cfg["resize_max_lado"] else "Sem Resize"
         self.lbl_cfg_herdado.setText(
             f"ROI={cfg['modo_roi']} | {res_txt} | Canal={cfg['canal']} | γ={cfg['gamma']:.1f} | "
             f"Filtro={cfg['filtro']}({cfg['filtro_ksize']}) | Seg={cfg['metodo_seg']} | "

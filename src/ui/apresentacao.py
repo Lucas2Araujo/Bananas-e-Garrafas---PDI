@@ -584,9 +584,7 @@ class ApresentacaoEsteiraWindow(QMainWindow):
         self._atualizar_card_decisao(cmd, status)
 
         self.mini_roi.atualizar(res.get("roi_bgr_feat"), res.get("label_roi", "ROI"))
-        canal = self.cfg_modelo.get("canal", "V")
-        gamma = self.cfg_modelo.get("gamma", 1.5)
-        self.mini_pre.atualizar(res.get("preproc_roi"), f"Canal {canal} • γ={gamma:.1f}")
+        self.mini_pre.atualizar(res.get("preproc_roi"), self._rotulo_preproc())
         lim = res.get("limiar_otsu")
         lim_s = f"Otsu T={lim:.0f}" if lim is not None else "Segmentado"
         self.mini_mask.atualizar(res.get("mask_feat"), f"{lim_s} • {res.get('pct_cobertura', 0.0):.1f}%")
@@ -726,13 +724,21 @@ class ApresentacaoEsteiraWindow(QMainWindow):
 
         # Mini-etapas do pipeline ao vivo
         self.mini_roi.atualizar(res.get("roi_bgr_feat"), res.get("label_roi", "ROI"))
-        canal = self.cfg_modelo.get("canal", "V")
-        gamma = self.cfg_modelo.get("gamma", 1.5)
-        self.mini_pre.atualizar(res.get("preproc_roi"), f"Canal {canal} • γ={gamma:.1f}")
+        self.mini_pre.atualizar(res.get("preproc_roi"), self._rotulo_preproc())
         lim = res.get("limiar_otsu")
         lim_s = f"Otsu T={lim:.0f}" if lim is not None else "Segmentado"
         self.mini_mask.atualizar(res.get("mask_feat"), f"{lim_s} • {res.get('pct_cobertura', 0.0):.1f}%")
         self.mini_ent.atualizar(res.get("entrada_rf"), f"{len(self.extratores)} extratores ativos")
+
+    def _rotulo_preproc(self) -> str:
+        """Formata o resumo de pré-processamento ativo do modelo para o mini-card."""
+        canal = self.cfg_modelo.get("canal", "V")
+        filtro = self.cfg_modelo.get("filtro", "Mediana")
+        fk = int(self.cfg_modelo.get("filtro_ksize", 5))
+        gamma = float(self.cfg_modelo.get("gamma", 2.0))
+        rz = self.cfg_modelo.get("resize_max_lado", 512)
+        mk = int(self.cfg_modelo.get("morf_ksize", 5))
+        return f"Canal {canal} • {filtro} {fk}×{fk} • γ={gamma:.1f} • {rz}px • Morf {mk}×{mk}"
 
     def closeEvent(self, event):
         if self.timer.isActive():

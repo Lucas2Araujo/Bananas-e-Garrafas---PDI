@@ -75,7 +75,7 @@ CATALOGO_EXPORTACAO = [
         "pkl": MODELOS_DEMO_DIR / "enxuto_13d_svm.pkl",
         "json_name": "modelo_svm_enxuto13.json",
         "label_curto": "🏆 Enxuto 13d",
-        "descricao": "Padrão 100% Clássico + LBP (13 features, 384px)",
+        "descricao": "Padrão 100% Clássico + LBP (13 features, 512px, 5×5)",
         "default_live": False,
         "default_validation": True,
     },
