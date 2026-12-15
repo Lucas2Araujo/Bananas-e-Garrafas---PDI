@@ -1169,7 +1169,7 @@ class _EsteiraShellPageState extends State<EsteiraShellPage> {
                         ),
                       ),
                       Text(
-                        '${_fps.toStringAsFixed(1)}/${_targetFps >= 30 ? "Máx" : _targetFps} FPS • ${_inferenceMs} ms',
+                        '${_fps.toStringAsFixed(1)}/${_targetFps >= 30 ? "Máx" : _targetFps} FPS • $_inferenceMs ms',
                         style: const TextStyle(fontSize: 11, color: Color(0xFFA1A1AA)),
                       ),
                     ],

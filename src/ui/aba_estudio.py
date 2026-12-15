@@ -48,6 +48,7 @@ from src.ui.renderizadores import (
     classificar_grupo_feature,
     exportar_imagem_300dpi,
     renderizar_figura_hu,
+    renderizar_figura_pca_svm,
     renderizar_figura_vetor,
 )
 from src.ui.tema import IMG_EXTS, carregar_gt_para_arquivo, cv2_to_qpixmap
@@ -218,7 +219,7 @@ class AbaEstudioMixin:
         self.chk_har = QCheckBox("Haralick GLCM — Textura (4)")
         self.chk_gabor = QCheckBox("Filtros de Gabor — Textura (16)")
         for chk in (self.chk_forma_inv, self.chk_lbp_roi, self.chk_chain, self.chk_lbp, self.chk_hu, self.chk_har, self.chk_gabor):
-            chk.stateChanged.connect(self._agendar_recalculo)
+            chk.stateChanged.connect(self._ao_alterar_extratores_manual)
             lay_feat.addWidget(chk)
         ctrl_lay.addWidget(grp_feat)
 
@@ -280,6 +281,7 @@ class AbaEstudioMixin:
         self.btn_m_feat = QPushButton("🧬 Chain/LBP")
         self.btn_m_hu = QPushButton("🌀 Momentos Hu")
         self.btn_m_vec = QPushButton("📦 Vetor Final")
+        self.btn_m_pca = QPushButton("🎯 PCA / SVM")
         for b, m in [
             (self.btn_m_vis, "visual"),
             (self.btn_m_hist, "hist"),
@@ -288,6 +290,7 @@ class AbaEstudioMixin:
             (self.btn_m_feat, "features"),
             (self.btn_m_hu, "hu"),
             (self.btn_m_vec, "vetor"),
+            (self.btn_m_pca, "pca_svm"),
         ]:
             b.setProperty("variant", "secondary")
             b.clicked.connect(lambda _=False, modo=m: self._mudar_modo_inspetor(modo))
@@ -392,16 +395,33 @@ class AbaEstudioMixin:
                 return
             spec = PRESETS_DEMO[dk]
             self.cmb_modelo_topo.setCurrentIndex(1 if spec["tipo_modelo"] == "svm" else 0)
+            if hasattr(self, "cmb_modelo_bench"):
+                self.cmb_modelo_bench.setCurrentIndex(1 if spec["tipo_modelo"] == "svm" else 0)
+            self.extratores_preset_ativos = tuple(spec["extratores"])
+            self.features_selecionadas_ativas = (
+                tuple(spec["features_selecionadas"]) if spec.get("features_selecionadas") else None
+            )
             pkl = MODELOS_DEMO_DIR / f"{dk}.pkl"
             if pkl.exists():
                 try:
-                    mod, _, _ = carregar_modelo_demo(pkl)
-                    self.rf_modelo = mod
-                    self.modelo_meta = {"tipo_modelo": spec["tipo_modelo"], "extratores": spec["extratores"]}
+                    import pickle as _pk
+                    with open(pkl, "rb") as _f:
+                        meta = _pk.load(_f)
+                    if isinstance(meta, dict) and "modelo" in meta:
+                        self.rf_modelo = meta["modelo"]
+                        self.modelo_meta = meta
+                        if meta.get("pca_viz") is not None:
+                            self.pca_viz_atual = meta["pca_viz"]
+                    else:
+                        mod, _, _ = carregar_modelo_demo(pkl)
+                        self.rf_modelo = mod
+                        self.modelo_meta = {"tipo_modelo": spec["tipo_modelo"], "extratores": spec["extratores"], "features_selecionadas": spec.get("features_selecionadas")}
                 except Exception:
                     pass
         elif chave in PRESETS_PIPELINES:
             spec = PRESETS_PIPELINES[chave]
+            self.extratores_preset_ativos = None
+            self.features_selecionadas_ativas = None
         else:
             return
         cfg = spec["cfg"]
@@ -437,7 +457,8 @@ class AbaEstudioMixin:
             self.sld_mk.setValue(int(cfg["morf_ksize"]))
             self.chk_region_filling.setChecked(bool(cfg.get("region_filling", False)))
 
-            self.chk_forma_inv.setChecked("forma_inv" in exts)
+            tem_forma_atomica = bool(exts & {"solidez", "compacidade", "chain_inv", "aspect_ratio", "excentricidade"})
+            self.chk_forma_inv.setChecked("forma_inv" in exts or tem_forma_atomica)
             self.chk_lbp_roi.setChecked("lbp_roi" in exts)
             self.chk_chain.setChecked("chain" in exts)
             self.chk_lbp.setChecked("lbp" in exts)
@@ -448,7 +469,15 @@ class AbaEstudioMixin:
             self._carregando_preset = False
         self._agendar_recalculo()
 
+    def _ao_alterar_extratores_manual(self):
+        if not self._carregando_preset:
+            self.extratores_preset_ativos = None
+            self.features_selecionadas_ativas = None
+        self._agendar_recalculo()
+
     def _extratores_ativos(self) -> tuple[str, ...]:
+        if self.extratores_preset_ativos is not None:
+            return self.extratores_preset_ativos
         ativos = []
         if self.chk_forma_inv.isChecked():
             ativos.append("forma_inv")
@@ -583,8 +612,8 @@ class AbaEstudioMixin:
         self.cards["mask_final"].atualizar(res["mask_final"], f"{cfg['morfologia']}{fill_badge} ({sinal}{delta_px} px)")
         self.cards["entrada_rf"].atualizar(res["entrada_rf"], f"Área: {res['pct_cobertura']:.1f}%")
 
-        self._atualizar_inspetor()
         self._atualizar_predicao(cfg, res)
+        self._atualizar_inspetor()
 
     def _selecionar_etapa(self, chave: str):
         self.etapa_selecionada = chave
@@ -708,8 +737,16 @@ class AbaEstudioMixin:
             return
         elif self.modo_inspetor == "vetor":
             ativos = self._extratores_ativos()
-            nomes = nomes_features(ativos)
-            vetor = extrair_vetor_caracteristicas(res["roi_bgr_feat"], res["mask_feat"], extratores=ativos)
+            nomes_all = nomes_features(ativos)
+            vetor_all = extrair_vetor_caracteristicas(res["roi_bgr_feat"], res["mask_feat"], extratores=ativos)
+            sel = self.features_selecionadas_ativas
+            if sel:
+                idx_map = {n: i for i, n in enumerate(nomes_all)}
+                sel_idxs = [idx_map[f] for f in sel if f in idx_map]
+                nomes = [nomes_all[i] for i in sel_idxs]
+                vetor = vetor_all[sel_idxs]
+            else:
+                nomes, vetor = nomes_all, vetor_all
             self.tbl_vetor.setRowCount(len(nomes))
             n_forma, n_tex = 0, 0
             for idx, (nm, val) in enumerate(zip(nomes, vetor)):
@@ -732,6 +769,33 @@ class AbaEstudioMixin:
                 f"<span style='color:#9333ea'><b>{n_tex} de Textura</b></span> "
                 f"(Extratores ativos: <code>{', '.join(ativos)}</code>). "
                 f"Use o botão acima para exportar o gráfico completo deste vetor em 300 DPI."
+            )
+            return
+        elif self.modo_inspetor == "pca_svm":
+            if self.pca_viz_atual is None:
+                self._ultima_img_inspetor = None
+                self.lbl_insp_img.setPixmap(self.lbl_insp_img.pixmap())
+                self.lbl_insp_img.setText("Execute '🧠 Treinar Modelo Atual' ou '▶ Executar Benchmark Completo' (SVM) para gerar a Nuvem PCA 2D.")
+                self.lbl_math.setText("<b>🎯 Nuvem PCA 2D + Fronteira SVM RBF:</b> nenhuma projeção PCA carregada ainda.")
+                return
+            pca_bgr = renderizar_figura_pca_svm(
+                self.pca_viz_atual,
+                x_atual=self._ultimo_x_vetor,
+                pred_atual=self._ultima_pred,
+                conf_atual=self._ultima_conf,
+                titulo_extra=nome_arq,
+            )
+            self._ultima_img_inspetor = pca_bgr
+            self._ultimo_titulo_export = f"Nuvem PCA 2D SVM RBF — {nome_arq}"
+            self.lbl_insp_img.setPixmap(cv2_to_qpixmap(pca_bgr, 660, 340))
+            v1 = self.pca_viz_atual.get("var1", 0.0)
+            v2 = self.pca_viz_atual.get("var2", 0.0)
+            nd = self.pca_viz_atual.get("n_dims", 13)
+            self.lbl_math.setText(
+                f"<b>🎯 Espaço PCA 2D ({nd} features → {v1 + v2:.1f}% da variância) + Fronteira Curva SVM (RBF):</b><br>"
+                f"A estrela mostra onde <b>{nome_arq}</b> caiu em relação às 569 amostras do dataset. "
+                f"Fundo <span style='color:#1E4E79'><b>azul</b></span> = zona Garrafa PET; fundo <span style='color:#C98A1A'><b>âmbar</b></span> = zona Banana; "
+                f"linha sólida preta = limiar de decisão."
             )
             return
         else:
@@ -795,8 +859,11 @@ class AbaEstudioMixin:
 
         ativos = self._extratores_ativos()
         x = extrair_vetor_caracteristicas(res["roi_bgr_feat"], res["mask_feat"], extratores=ativos).reshape(1, -1)
+        self._ultimo_x_vetor = x[0].copy()
         n_esperado = getattr(self.rf_modelo, "n_features_in_", None)
         if n_esperado is not None and x.shape[1] != n_esperado:
+            self._ultima_pred = None
+            self._ultima_conf = None
             self.lbl_pred_titulo.setText("⚠️ Re-treine para estes extratores")
             self.bar_garrafa.setValue(0)
             self.bar_banana.setValue(0)
@@ -811,6 +878,8 @@ class AbaEstudioMixin:
         p_garrafa = float(probs[0]) * 100.0
         p_banana = float(probs[1]) * 100.0
         pred = int(probs.argmax())
+        self._ultima_pred = pred
+        self._ultima_conf = p_banana if pred == 1 else p_garrafa
 
         if pred == 1:
             self.lbl_pred_titulo.setText(f"🍌 BANANA (1) — {p_banana:.1f}%")
@@ -828,7 +897,16 @@ class AbaEstudioMixin:
         self.bar_banana.setValue(int(round(p_banana)))
         self.bar_banana.setFormat(f"{p_banana:.1f}%")
 
-        nomes = nomes_features(ativos)
+        nomes_all = nomes_features(ativos)
+        sel = self.features_selecionadas_ativas
+        if sel:
+            idx_map = {n: i for i, n in enumerate(nomes_all)}
+            sel_idxs = [idx_map[f] for f in sel if f in idx_map]
+            nomes = [nomes_all[i] for i in sel_idxs]
+            vals_exibir = x[0][sel_idxs]
+        else:
+            nomes = nomes_all
+            vals_exibir = x[0]
         nome_arq = os.path.basename(self.caminho_atual) if self.caminho_atual else "Webcam Live"
         fill_pipe = "+Fill" if cfg["region_filling"] else ""
         linhas = [
@@ -839,7 +917,7 @@ class AbaEstudioMixin:
             f"Vetor extraído ({len(nomes)} features):",
         ]
         for i in range(0, len(nomes), 3):
-            par = [f"{n}={v:.3f}" for n, v in zip(nomes[i : i + 3], x[0][i : i + 3])]
+            par = [f"{n}={v:.3f}" for n, v in zip(nomes[i : i + 3], vals_exibir[i : i + 3])]
             linhas.append("  " + " | ".join(par))
         self.txt_rastreio.setPlainText("\n".join(linhas))
 

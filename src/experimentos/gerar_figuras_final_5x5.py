@@ -729,25 +729,32 @@ def gerar_auditoria_569(y: np.ndarray, y_oof: np.ndarray, proba_oof: np.ndarray,
     top_idxs = list(top_pet) + list(top_ban)
     bot_idxs = list(worst_pet) + list(worst_ban)
 
+    top_files: list[str] = []
+    bot_files: list[str] = []
+
     for c, idx in enumerate(top_idxs):
+        arq = Path(metadados[idx]["caminho"]).name
+        top_files.append(arq)
         img = cv2.imread(metadados[idx]["caminho"])
         ax = axes[0, c]
         ax.imshow(_square_replicate(cv2.cvtColor(img, cv2.COLOR_BGR2RGB), 260))
         cls_nome = "PET" if y[idx] == 0 else "Banana"
         conf = proba_oof[idx, y[idx]] * 100.0
-        ax.set_title(f"Acerto: {cls_nome}\nConf.: {conf:.1f}%", fontsize=9.2, color=EMERALD)
+        ax.set_title(f"{arq} — Acerto: {cls_nome}\nConf.: {conf:.1f}%", fontsize=8.4, color=EMERALD)
         ax.set_xticks([]); ax.set_yticks([])
         for sp in ax.spines.values():
             sp.set_edgecolor(EMERALD); sp.set_linewidth(1.8)
 
     for c, idx in enumerate(bot_idxs):
+        arq = Path(metadados[idx]["caminho"]).name
+        bot_files.append(arq)
         img = cv2.imread(metadados[idx]["caminho"])
         ax = axes[1, c]
         ax.imshow(_square_replicate(cv2.cvtColor(img, cv2.COLOR_BGR2RGB), 260))
         real = "PET" if y[idx] == 0 else "Banana"
         pred = "PET" if y_oof[idx] == 0 else "Banana"
         conf_real = proba_oof[idx, y[idx]] * 100.0
-        ax.set_title(f"Real: {real} → Pred: {pred}\nConf. classe real: {conf_real:.1f}%", fontsize=8.8, color=RED_ACC)
+        ax.set_title(f"{arq} — {real} → {pred}\nConf. classe real: {conf_real:.1f}%", fontsize=8.2, color=RED_ACC)
         ax.set_xticks([]); ax.set_yticks([])
         for sp in ax.spines.values():
             sp.set_edgecolor(RED_ACC); sp.set_linewidth(1.8)
@@ -756,7 +763,7 @@ def gerar_auditoria_569(y: np.ndarray, y_oof: np.ndarray, proba_oof: np.ndarray,
     out = GRAF_DIR / "slide_auditoria_569.png"
     plt.savefig(out, dpi=300, facecolor="#FAF8F2", bbox_inches="tight")
     plt.close(fig)
-    print(f"Salvo: {out.name}")
+    print(f"Salvo: {out.name} | Top: {top_files} | Bot: {bot_files}")
 
 
 def main():

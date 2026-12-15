@@ -4,10 +4,16 @@
  *
  * Hardware (Pinout Real):
  *   - LCD 16x2 I2C (SDA=GPIO 21, SCL=GPIO 22 — endereço 0x27/0x3F autodetectado)
- *   - LED Verde   (D12) — Pronto / Pode passar (pisca em modo aguardando)
- *   - LED Amarelo (D14) — Item classificado (aceso durante trava de 2,0s)
- *   - Buzzer      (D26) — Buzzer passivo: Boot curto, Mario Cogumelo ('B'), Mario 1-Up ('G')
- *   - (Opcional) LED Extra: defina PIN_LED_EXTRA (ex.: 27)
+ *   - LED Amarelo  (D14) — Esquerda: Banana (Orgânico) — pisca rápido e trava fixo
+ *   - LED Verde    (D12) — Meio: Garrafa PET (Reciclável) — pisca c/ Vermelho em espera; fixo em Garrafa
+ *   - LED Vermelho (D16) — Direita: Status / Espera — efeito vai-e-vem na conexão; pisca c/ Verde em espera
+ *   - Buzzer       (D26) — Buzzer passivo: Boot curto, Mario Cogumelo ('B'), Mario 1-Up ('G')
+ *
+ * Dinâmica Visual dos LEDs:
+ *   - Boot / Aguardando conexão / Descanso: vai-e-vem Amarelo -> Verde -> Vermelho -> Verde -> Amarelo
+ *   - App conectado (pronto/aguardando): Verde + Vermelho piscando juntos
+ *   - Banana ('B', 2s): piscada dupla rápida no Amarelo e trava fixo no Amarelo
+ *   - Garrafa ('G', 2s): trava fixo no Verde
  *
  * Modos simultâneos:
  *   1. Wi-Fi Access Point próprio (não depende de roteador/internet):
@@ -17,8 +23,9 @@
  *        - GET http://192.168.4.1/cmd?c=G:92   -> Garrafa (1-Up do Mario)
  *        - GET http://192.168.4.1/cmd?c=WAIT   -> Libera para o próximo item
  *        - GET http://192.168.4.1/cmd?c=BEEP   -> Teste rápido do buzzer
+ *        - GET http://192.168.4.1/cmd?c=RESYNC -> Ressincroniza barramento LCD I2C
  *   2. Serial USB (115200 baud) — fallback automático sempre ativo em paralelo:
- *        - Aceita exatamente os mesmos comandos terminados por '\n' (incluindo PING/STATUS/BEEP).
+ *        - Aceita exatamente os mesmos comandos terminados por '\n' (incluindo PING/STATUS/BEEP/RESYNC).
  */
 
 #include <WiFi.h>
@@ -46,26 +53,36 @@ const uint8_t CANAL_WIFI              = 2;
 void tocarMelodia(const Nota* melodia, int tamanho);
 void notificarAtividade(uint8_t origem, bool viaHandshake);
 void processarComando(String cmd, uint8_t origem);
+void definirLeds(bool amarelo, bool verde, bool vermelho);
+void atualizarLedVaiEVem(unsigned long agora, unsigned long intervaloMs);
+void ressincronizarLCD(bool limpar);
+void ressincronizarLCDSeNecessario();
+void redesenharTelaAtual();
 
 // ===== Configuração do Access Point Wi-Fi =====
 const char* AP_SSID = "EsteiraPDI";
 const char* AP_PASS = "12345678"; // mínimo 8 caracteres
 
 // ===== Pinout Real do Hardware =====
-const int PIN_LED_VERDE   = 12; // D12 — Pronto / Pode passar
-const int PIN_LED_AMARELO = 14; // D14 — Item classificado
-const int PIN_BUZZER      = 26; // D26 — Buzzer passivo (melodias chiptune)
-const int PIN_LED_EXTRA   = -1; // Opcional: defina um GPIO (ex.: 27)
+const int PIN_LED_AMARELO  = 14; // D14 — Esquerda: Banana (Orgânico)
+const int PIN_LED_VERDE    = 12; // D12 — Meio: Garrafa PET (Reciclável)
+const int PIN_LED_VERMELHO = 16; // D16 — Direita: Status / Espera
+const int PIN_BUZZER       = 26; // D26 — Buzzer passivo (melodias chiptune)
 
 // ===== Tempos (ms) =====
-const unsigned long TEMPO_TRAVA_MS         = 2000;
-const unsigned long TEMPO_BOOT_MS          = 1500;
-const unsigned long TEMPO_CONECTADO_MS     = 1200;
-const unsigned long TIMEOUT_CONEXAO_MS     = 12000; // 12s sem atividade -> modo reconexão
-const unsigned long TEMPO_DESCANSO_MS      = 30000; // 30s sem passar item -> tela padrão de boas-vindas
-const unsigned long INTERVALO_SCANNER_MS   = 160;
-const unsigned long INTERVALO_LETREIRO_MS  = 250;
-const unsigned long INTERVALO_PISCA_MS     = 500;
+const unsigned long TEMPO_TRAVA_MS            = 2000;
+const unsigned long TEMPO_BOOT_MS             = 1500;
+const unsigned long TEMPO_CONECTADO_MS        = 1200;
+const unsigned long TIMEOUT_CONEXAO_MS        = 12000; // 12s sem atividade -> modo reconexão
+const unsigned long TEMPO_DESCANSO_MS         = 30000; // 30s sem passar item -> tela padrão de boas-vindas
+const unsigned long INTERVALO_SCANNER_MS      = 300;
+const unsigned long INTERVALO_LETREIRO_MS     = 380;
+const unsigned long INTERVALO_PISCA_MS        = 500;
+const unsigned long INTERVALO_VAI_VEM_BOOT_MS = 220;
+const unsigned long INTERVALO_VAI_VEM_CONN_MS = 240;
+const unsigned long INTERVALO_VAI_VEM_DESC_MS = 340;
+const unsigned long INTERVALO_RESYNC_LCD_MS   = 45000; // Auto-ressincroniza LCD ocioso a cada 45s
+const unsigned long TEMPO_WAIT_LIMPAR_MS      = 1500;  // 1,5s sem objeto para liberar repetição da mesma classe
 
 LiquidCrystal_I2C* lcd = nullptr;
 WebServer server(80);
@@ -201,7 +218,7 @@ void tocarMelodia(const Nota* melodia, int tamanho) {
   inicioNotaMs = millis();
 
   if (melodiaAtual[0].freq > 0) {
-    tone(PIN_BUZZER, melodiaAtual[0].freq);
+    tone(PIN_BUZZER, melodiaAtual[0].freq, melodiaAtual[0].duracao + 25);
   } else {
     noTone(PIN_BUZZER);
   }
@@ -218,18 +235,19 @@ void atualizarSom(unsigned long agora) {
     }
     inicioNotaMs = agora;
     if (melodiaAtual[melodiaIdx].freq > 0) {
-      tone(PIN_BUZZER, melodiaAtual[melodiaIdx].freq);
+      tone(PIN_BUZZER, melodiaAtual[melodiaIdx].freq, melodiaAtual[melodiaIdx].duracao + 25);
     } else {
       noTone(PIN_BUZZER);
     }
   }
 }
 
-// ===== Estados da Interface LCD =====
+// ===== Estados da Interface LCD e LEDs =====
 uint8_t telaAtual = TELA_BOOT;
 uint8_t canalAtivo = CANAL_NENHUM;
 bool appConectado = false;
 bool jaConectouAntes = false;
+bool emReconexao = false;
 
 String bufferSerial = "";
 unsigned long inicioTelaMs = 0;
@@ -238,18 +256,46 @@ unsigned long ultimoItemMs = 0;
 unsigned long ultimoPiscaMs = 0;
 unsigned long ultimaAnimMs = 0;
 unsigned long inicioTravaMs = 0;
+unsigned long ultimoVaiEVemMs = 0;
+unsigned long ultimoResyncLcdMs = 0;
+unsigned long inicioWaitMs = 0;
 
 bool estadoPisca = false;
 bool travado = false;
 char ultimaClasseTravada = 'W'; // Evita re-apitar se o mesmo objeto continuar parado após 2s
 char classeAtual = 'W';
 int confAtual = 0;
+uint8_t passoVaiEVem = 0;
 
 // Animações da linha 1
 int posScanner = 0;
 int dirScanner = 1;
 int posLetreiro = 0;
 int ultimoNivelBarra = -1;
+
+// Cache 2x16 do LCD (reduz drasticamente o tráfego I2C)
+byte enderecoLcd = 0x27;
+uint8_t cacheLinha[2][16];
+bool cacheValido[2] = {false, false};
+
+// ===== Controle dos 3 LEDs =====
+void definirLeds(bool amarelo, bool verde, bool vermelho) {
+  digitalWrite(PIN_LED_AMARELO,  amarelo  ? HIGH : LOW);
+  digitalWrite(PIN_LED_VERDE,    verde    ? HIGH : LOW);
+  digitalWrite(PIN_LED_VERMELHO, vermelho ? HIGH : LOW);
+}
+
+void atualizarLedVaiEVem(unsigned long agora, unsigned long intervaloMs) {
+  if (agora - ultimoVaiEVemMs < intervaloMs) return;
+  ultimoVaiEVemMs = agora;
+  passoVaiEVem = (passoVaiEVem + 1) % 4;
+  switch (passoVaiEVem) {
+    case 0: definirLeds(true,  false, false); break; // Amarelo
+    case 1: definirLeds(false, true,  false); break; // Verde
+    case 2: definirLeds(false, false, true ); break; // Vermelho
+    case 3: definirLeds(false, true,  false); break; // Verde (volta)
+  }
+}
 
 // ===== Utilitários I2C e LCD =====
 byte buscarEnderecoI2C() {
@@ -275,22 +321,70 @@ void registrarCaracteresCustomizados() {
   lcd->home(); // Volta o ponteiro do HD44780 de CGRAM para DDRAM
 }
 
+void ressincronizarLCD(bool limpar) {
+  if (lcd == nullptr) return;
+  pararSom(); // Garante que o buzzer nunca fique preso durante reinicialização I2C
+  lcd->init();
+  // Aplicado APÓS lcd->init(), pois a biblioteca chama Wire.begin() e reseta para 100 kHz
+  Wire.setClock(50000);
+  Wire.setTimeOut(15);
+  lcd->backlight();
+  registrarCaracteresCustomizados();
+  if (limpar) {
+    lcd->clear();
+  }
+  cacheValido[0] = false;
+  cacheValido[1] = false;
+  ultimoResyncLcdMs = millis();
+}
+
+void ressincronizarLCDSeNecessario() {
+  if (millis() - ultimoResyncLcdMs >= 10000) {
+    ressincronizarLCD(false);
+  }
+}
+
+void escreverLinhaRaw(int linha, const uint8_t buf[16]) {
+  if (lcd == nullptr || linha < 0 || linha > 1) return;
+  int cursorAtual = -1;
+  for (int col = 0; col < 16; col++) {
+    if (!cacheValido[linha] || cacheLinha[linha][col] != buf[col]) {
+      if (cursorAtual != col) {
+        lcd->setCursor(col, linha);
+      }
+      lcd->write(buf[col]);
+      cacheLinha[linha][col] = buf[col];
+      cursorAtual = col + 1;
+    }
+  }
+  cacheValido[linha] = true;
+}
+
+void escreverCelula(int col, int linha, uint8_t val) {
+  if (lcd == nullptr || col < 0 || col > 15 || linha < 0 || linha > 1) return;
+  if (cacheValido[linha] && cacheLinha[linha][col] == val) return;
+  lcd->setCursor(col, linha);
+  lcd->write(val);
+  cacheLinha[linha][col] = val;
+}
+
 void escreverLinhaFixa(int linha, const String& texto) {
-  String s = texto;
-  while (s.length() < 16) s += " ";
-  lcd->setCursor(0, linha);
-  lcd->print(s.substring(0, 16));
+  uint8_t buf[16];
+  int n = texto.length();
+  for (int i = 0; i < 16; i++) {
+    buf[i] = (i < n) ? (uint8_t)texto[i] : (uint8_t)' ';
+  }
+  escreverLinhaRaw(linha, buf);
 }
 
 void desenharIconeCanal(int col, int linha) {
-  lcd->setCursor(col, linha);
+  uint8_t icone = (uint8_t)' ';
   if (canalAtivo == CANAL_WIFI) {
-    lcd->write(CHAR_WIFI);
+    icone = CHAR_WIFI;
   } else if (canalAtivo == CANAL_USB) {
-    lcd->write(CHAR_USB);
-  } else {
-    lcd->print(estadoPisca ? "." : " ");
+    icone = CHAR_USB;
   }
+  escreverCelula(col, linha, icone);
 }
 
 // ===== Telas da Interface =====
@@ -298,42 +392,49 @@ void mostrarTelaBoot() {
   telaAtual = TELA_BOOT;
   inicioTelaMs = millis();
   ultimoNivelBarra = -1;
+  passoVaiEVem = 0;
+  ultimoVaiEVemMs = inicioTelaMs;
+  definirLeds(true, false, false);
   escreverLinhaFixa(0, " > ESTEIRA PDI <");
   escreverLinhaFixa(1, "[              ]");
 }
 
-void desenharLetreiro(const String& texto) {
+void desenharLetreiro(const String& texto, bool avancar) {
   int n = texto.length();
   if (n <= 16) {
     escreverLinhaFixa(1, texto);
     return;
   }
-  String janela = "";
-  janela.reserve(16);
+  uint8_t buf[16];
   for (int i = 0; i < 16; i++) {
-    janela += texto[(posLetreiro + i) % n];
+    buf[i] = (uint8_t)texto[(posLetreiro + i) % n];
   }
-  lcd->setCursor(0, 1);
-  lcd->print(janela);
-  posLetreiro = (posLetreiro + 1) % n;
+  escreverLinhaRaw(1, buf);
+  if (avancar) {
+    posLetreiro = (posLetreiro + 1) % n;
+  }
 }
 
 void entrarModoDescanso() {
   travado = false;
+  inicioWaitMs = 0;
+  ultimaClasseTravada = 'W';
   telaAtual = TELA_DESCANSO;
   inicioTelaMs = millis();
   posLetreiro = 0;
 
-  digitalWrite(PIN_LED_AMARELO, LOW);
-  digitalWrite(PIN_LED_VERDE, HIGH);
-  if (PIN_LED_EXTRA >= 0) digitalWrite(PIN_LED_EXTRA, LOW);
+  passoVaiEVem = 0;
+  ultimoVaiEVemMs = inicioTelaMs;
+  definirLeds(true, false, false);
 
-  lcd->home();
-  lcd->setCursor(0, 0);
-  lcd->write(CHAR_BANANA);
-  lcd->print("  BEM-VINDO!  ");
-  lcd->write(CHAR_GARRAFA);
-  desenharLetreiro(textoDescanso);
+  ressincronizarLCDSeNecessario();
+  uint8_t buf0[16];
+  const char* txt = "  BEM-VINDO!  ";
+  buf0[0] = CHAR_BANANA;
+  for (int i = 0; i < 14; i++) buf0[1 + i] = (uint8_t)txt[i];
+  buf0[15] = CHAR_GARRAFA;
+  escreverLinhaRaw(0, buf0);
+  desenharLetreiro(textoDescanso, true);
   ultimaAnimMs = millis();
 }
 
@@ -341,25 +442,26 @@ void entrarModoAguardandoConexao(bool caiuConexao) {
   travado = false;
   appConectado = false;
   canalAtivo = CANAL_NENHUM;
+  inicioWaitMs = 0;
   ultimaClasseTravada = 'W';
+  emReconexao = caiuConexao;
   telaAtual = TELA_AGUARDANDO_CONEXAO;
   inicioTelaMs = millis();
   ultimoItemMs = inicioTelaMs;
   posLetreiro = 0;
 
-  digitalWrite(PIN_LED_AMARELO, LOW);
-  digitalWrite(PIN_LED_VERDE, LOW);
-  if (PIN_LED_EXTRA >= 0) digitalWrite(PIN_LED_EXTRA, LOW);
+  passoVaiEVem = 0;
+  ultimoVaiEVemMs = inicioTelaMs;
+  definirLeds(true, false, false);
 
-  // Re-sincroniza ponteiro do LCD em transições de reconexão (previne caracteres corrompidos)
-  lcd->home();
+  ressincronizarLCDSeNecessario();
   if (caiuConexao) {
     escreverLinhaFixa(0, "RECONECTANDO... ");
     tocarMelodia(SOM_DESCONECTADO, sizeof(SOM_DESCONECTADO) / sizeof(Nota));
   } else {
     escreverLinhaFixa(0, "AGUARD. CONEXAO ");
   }
-  desenharLetreiro(textoLetreiro);
+  desenharLetreiro(textoLetreiro, true);
   ultimaAnimMs = millis();
 }
 
@@ -378,20 +480,21 @@ void notificarAtividade(uint8_t origem, bool viaHandshake) {
     telaAtual = TELA_CONECTADO;
     inicioTelaMs = agora;
     ultimoItemMs = agora;
-    lcd->home();
-    lcd->setCursor(0, 0);
-    lcd->write(CHAR_CHECK);
-    lcd->print(" APP CONECTADO ");
-    lcd->setCursor(0, 1);
-    if (origem == CANAL_WIFI) {
-      lcd->write(CHAR_WIFI);
-      lcd->print(" Modo Wi-Fi AP ");
-    } else {
-      lcd->write(CHAR_USB);
-      lcd->print(" Modo SerialUSB");
-    }
+    definirLeds(false, true, true); // Verde + Vermelho acesos durante confirmação
+
+    ressincronizarLCDSeNecessario();
+    uint8_t buf0[16], buf1[16];
+    const char* l0 = " APP CONECTADO ";
+    buf0[0] = CHAR_CHECK;
+    for (int i = 0; i < 15; i++) buf0[1 + i] = (uint8_t)l0[i];
+    const char* l1 = (origem == CANAL_WIFI) ? " Modo Wi-Fi AP " : " Modo SerialUSB";
+    buf1[0] = (origem == CANAL_WIFI) ? CHAR_WIFI : CHAR_USB;
+    for (int i = 0; i < 15; i++) buf1[1 + i] = (uint8_t)l1[i];
+    escreverLinhaRaw(0, buf0);
+    escreverLinhaRaw(1, buf1);
+
     tocarMelodia(SOM_CONECTADO, sizeof(SOM_CONECTADO) / sizeof(Nota));
-  } else if (telaAtual == TELA_AGUARDANDO) {
+  } else if (telaAtual == TELA_AGUARDANDO && mudouCanal) {
     desenharIconeCanal(15, 0);
   }
 }
@@ -399,16 +502,13 @@ void notificarAtividade(uint8_t origem, bool viaHandshake) {
 void desenharScannerAguardando() {
   const int larguraInterna = 14; // colunas 1..14
   const int tamCursor = 3;
-  lcd->setCursor(0, 1);
-  lcd->print("[");
+  uint8_t buf[16];
+  buf[0] = (uint8_t)'[';
   for (int i = 0; i < larguraInterna; i++) {
-    if (i >= posScanner && i < posScanner + tamCursor) {
-      lcd->write(CHAR_BLOCO);
-    } else {
-      lcd->print(" ");
-    }
+    buf[1 + i] = (i >= posScanner && i < posScanner + tamCursor) ? CHAR_BLOCO : (uint8_t)' ';
   }
-  lcd->print("]");
+  buf[15] = (uint8_t)']';
+  escreverLinhaRaw(1, buf);
 
   posScanner += dirScanner;
   if (posScanner >= larguraInterna - tamCursor) {
@@ -426,9 +526,9 @@ void entrarModoAguardando(bool resetarHistorico) {
   if (resetarHistorico) {
     ultimaClasseTravada = 'W';
   }
-  digitalWrite(PIN_LED_AMARELO, LOW);
-  digitalWrite(PIN_LED_VERDE, HIGH);
-  if (PIN_LED_EXTRA >= 0) digitalWrite(PIN_LED_EXTRA, LOW);
+  estadoPisca = true;
+  ultimoPiscaMs = millis();
+  definirLeds(false, true, true); // Verde + Vermelho piscando juntos
 
   escreverLinhaFixa(0, "ESTEIRA PRONTA ");
   desenharIconeCanal(15, 0);
@@ -446,20 +546,19 @@ void desenharBarraTrava(unsigned long decorridoMs) {
   if (cheios == ultimoNivelBarra) return;
   ultimoNivelBarra = cheios;
 
-  lcd->setCursor(0, 1);
-  lcd->print((classeAtual == 'B') ? "ORG [" : "REC [");
+  uint8_t buf[16];
+  const char* prefix = (classeAtual == 'B') ? "ORG [" : "REC [";
+  for (int i = 0; i < 5; i++) buf[i] = (uint8_t)prefix[i];
   for (int i = 0; i < totalBlocos; i++) {
-    if (i < cheios) {
-      lcd->write(CHAR_BLOCO);
-    } else {
-      lcd->print(" ");
-    }
+    buf[5 + i] = (i < cheios) ? CHAR_BLOCO : (uint8_t)' ';
   }
-  lcd->print("]");
+  buf[15] = (uint8_t)']';
+  escreverLinhaRaw(1, buf);
 }
 
 void travarResultado(char tipo, int confianca) {
   travado = true;
+  inicioWaitMs = 0;
   telaAtual = TELA_RESULTADO;
   classeAtual = tipo;
   confAtual = confianca;
@@ -467,10 +566,11 @@ void travarResultado(char tipo, int confianca) {
   ultimoItemMs = inicioTravaMs;
   ultimoNivelBarra = -1;
 
-  digitalWrite(PIN_LED_AMARELO, HIGH);
-  digitalWrite(PIN_LED_VERDE, HIGH);
-  if (PIN_LED_EXTRA >= 0) {
-    digitalWrite(PIN_LED_EXTRA, (tipo == 'G') ? HIGH : LOW);
+  // Banana: começa piscando Amarelo rápido; Garrafa: Verde fixo
+  if (tipo == 'B') {
+    definirLeds(true, false, false);
+  } else {
+    definirLeds(false, true, false);
   }
 
   // Só toca o som se a esteira passou por WAIT ou se mudou de classe
@@ -486,12 +586,41 @@ void travarResultado(char tipo, int confianca) {
   String pct = String(confianca) + "%";
   String nome = (tipo == 'B') ? " BANANA" : " GARRAFA";
   while (nome.length() + pct.length() < 15) nome += " ";
+  String linha = (nome + pct).substring(0, 15);
 
-  lcd->setCursor(0, 0);
-  lcd->write((tipo == 'B') ? CHAR_BANANA : CHAR_GARRAFA);
-  lcd->print((nome + pct).substring(0, 15));
+  uint8_t buf0[16];
+  buf0[0] = (tipo == 'B') ? CHAR_BANANA : CHAR_GARRAFA;
+  for (int i = 0; i < 15; i++) {
+    buf0[1 + i] = (i < (int)linha.length()) ? (uint8_t)linha[i] : (uint8_t)' ';
+  }
+  escreverLinhaRaw(0, buf0);
 
   desenharBarraTrava(0);
+}
+
+void redesenharTelaAtual() {
+  switch (telaAtual) {
+    case TELA_AGUARDANDO_CONEXAO:
+      escreverLinhaFixa(0, emReconexao ? "RECONECTANDO... " : "AGUARD. CONEXAO ");
+      escreverCelula(15, 0, estadoPisca ? CHAR_WIFI : CHAR_USB);
+      desenharLetreiro(textoLetreiro, false);
+      break;
+    case TELA_DESCANSO: {
+      uint8_t buf0[16];
+      const char* txt = "  BEM-VINDO!  ";
+      buf0[0] = CHAR_BANANA;
+      for (int i = 0; i < 14; i++) buf0[1 + i] = (uint8_t)txt[i];
+      buf0[15] = CHAR_GARRAFA;
+      escreverLinhaRaw(0, buf0);
+      desenharLetreiro(textoDescanso, false);
+      break;
+    }
+    case TELA_AGUARDANDO:
+      escreverLinhaFixa(0, "ESTEIRA PRONTA ");
+      desenharIconeCanal(15, 0);
+      desenharScannerAguardando();
+      break;
+  }
 }
 
 // ===== Processamento de Comandos (Serial e Wi-Fi) =====
@@ -514,18 +643,37 @@ void processarComando(String cmd, uint8_t origem) {
     return;
   }
 
+  // Ressincronização manual do LCD via Serial/Wi-Fi
+  if (cmd == "RESYNC") {
+    notificarAtividade(origem, false);
+    if (!travado) {
+      ressincronizarLCD(false);
+      redesenharTelaAtual();
+    }
+    return;
+  }
+
   notificarAtividade(origem, false);
 
   if (travado) return;
 
   if (cmd == "WAIT") {
-    // Se já está na tela de descanso (30s ocioso), mantém o descanso e apenas libera o histórico
+    if (inicioWaitMs == 0) {
+      inicioWaitMs = millis();
+    }
+    bool tempoLimparAtingido = (millis() - inicioWaitMs >= TEMPO_WAIT_LIMPAR_MS);
+
+    // Se já está na tela de descanso (30s ocioso), mantém o descanso e libera o histórico após debounce
     if (telaAtual == TELA_DESCANSO) {
-      ultimaClasseTravada = 'W';
+      if (tempoLimparAtingido) {
+        ultimaClasseTravada = 'W';
+      }
       return;
     }
-    if (telaAtual != TELA_AGUARDANDO || ultimaClasseTravada != 'W') {
-      entrarModoAguardando(true);
+    if (telaAtual != TELA_AGUARDANDO) {
+      entrarModoAguardando(tempoLimparAtingido);
+    } else if (tempoLimparAtingido && ultimaClasseTravada != 'W') {
+      ultimaClasseTravada = 'W';
     }
     return;
   }
@@ -555,17 +703,24 @@ void handleCmd() {
 
 void setup() {
   Serial.begin(115200);
-  pinMode(PIN_LED_VERDE, OUTPUT);
-  pinMode(PIN_LED_AMARELO, OUTPUT);
-  if (PIN_LED_EXTRA >= 0) {
-    pinMode(PIN_LED_EXTRA, OUTPUT);
-    digitalWrite(PIN_LED_EXTRA, LOW);
-  }
+  pinMode(PIN_LED_AMARELO,  OUTPUT);
+  pinMode(PIN_LED_VERDE,    OUTPUT);
+  pinMode(PIN_LED_VERMELHO, OUTPUT);
+  definirLeds(false, false, false);
 
-  // 1) Sobe o Wi-Fi AP ANTES do LCD (evita que o pico de RF/corrente do Wi-Fi
-  //    dessincronize o barramento I2C 4-bit e gere caracteres japoneses no HD44780!)
+  // Teste rápido inicial do LED vermelho (2 piscadas fortes antes de tudo)
+  definirLeds(false, false, true);
+  delay(450);
+  definirLeds(false, false, false);
+  delay(150);
+  definirLeds(false, false, true);
+  delay(450);
+  definirLeds(false, false, false);
+
+  // 1) Sobe o Wi-Fi AP ANTES do LCD e com potência reduzida de bancada (evita picos de RF/corrente)
   WiFi.mode(WIFI_AP);
   WiFi.softAP(AP_SSID, AP_PASS);
+  WiFi.setTxPower(WIFI_POWER_11dBm);
   IPAddress ip = WiFi.softAPIP();
   ipApStr = ip.toString();
   textoLetreiro = "   Wi-Fi: EsteiraPDI (" + ipApStr + ")  |  ou USB 115200   ";
@@ -576,21 +731,15 @@ void setup() {
 
   delay(80); // Estabiliza alimentação após ligar rádio Wi-Fi
 
-  // 2) Inicializa I2C a 50 kHz (muito mais imune a ruído EMI do Wi-Fi/buzzer)
+  // 2) Inicializa I2C a 50 kHz (Wire.setClock aplicado APÓS lcd->init() via ressincronizarLCD)
   Wire.begin(21, 22);
-  Wire.setClock(50000);
-  Wire.setTimeOut(50);
-  byte addr = buscarEnderecoI2C();
-  lcd = new LiquidCrystal_I2C(addr, 16, 2);
-  lcd->init();
-  lcd->backlight();
-  lcd->clear();
-  registrarCaracteresCustomizados();
+  enderecoLcd = buscarEnderecoI2C();
+  lcd = new LiquidCrystal_I2C(enderecoLcd, 16, 2);
+  ressincronizarLCD(true);
 
-  // 3) Inicia tela de boas-vindas animada + bip curto (não-bloqueantes)
+  // 3) Inicia tela de boas-vindas animada (silenciosa no boot; som só no comando BEEP ou detecções)
   ultimoItemMs = millis();
   mostrarTelaBoot();
-  tocarMelodia(SOM_BOOT, sizeof(SOM_BOOT) / sizeof(Nota));
 
   Serial.println("ESP_ESTEIRA_OK");
   Serial.print("WIFI_AP_IP:");
@@ -624,9 +773,10 @@ void loop() {
     entrarModoAguardandoConexao(true);
   }
 
-  // 5) Máquina de estados da interface LCD
+  // 5) Máquina de estados da interface LCD + LEDs
   switch (telaAtual) {
     case TELA_BOOT: {
+      atualizarLedVaiEVem(agora, INTERVALO_VAI_VEM_BOOT_MS);
       unsigned long dt = agora - inicioTelaMs;
       if (dt >= TEMPO_BOOT_MS) {
         if (appConectado) {
@@ -638,14 +788,13 @@ void loop() {
         int blocos = (int)((dt * 14) / TEMPO_BOOT_MS);
         if (blocos != ultimoNivelBarra) {
           ultimoNivelBarra = blocos;
-          lcd->setCursor(1, 1);
+          uint8_t buf[16];
+          buf[0] = (uint8_t)'[';
           for (int i = 0; i < 14; i++) {
-            if (i <= blocos) {
-              lcd->write(CHAR_BLOCO);
-            } else {
-              lcd->print(" ");
-            }
+            buf[1 + i] = (i <= blocos) ? CHAR_BLOCO : (uint8_t)' ';
           }
+          buf[15] = (uint8_t)']';
+          escreverLinhaRaw(1, buf);
         }
       }
       break;
@@ -656,28 +805,34 @@ void loop() {
         entrarModoDescanso();
         break;
       }
+      atualizarLedVaiEVem(agora, INTERVALO_VAI_VEM_CONN_MS);
+      if (melodiaAtual == nullptr && (agora - ultimoResyncLcdMs >= INTERVALO_RESYNC_LCD_MS)) {
+        ressincronizarLCD(false);
+        redesenharTelaAtual();
+      }
       if (agora - ultimaAnimMs >= INTERVALO_LETREIRO_MS) {
         ultimaAnimMs = agora;
-        desenharLetreiro(textoLetreiro);
+        desenharLetreiro(textoLetreiro, true);
       }
       if (agora - ultimoPiscaMs >= INTERVALO_PISCA_MS) {
         ultimoPiscaMs = agora;
         estadoPisca = !estadoPisca;
-        digitalWrite(PIN_LED_VERDE, estadoPisca ? HIGH : LOW);
-        lcd->setCursor(15, 0);
-        lcd->write(estadoPisca ? CHAR_WIFI : CHAR_USB);
+        escreverCelula(15, 0, estadoPisca ? CHAR_WIFI : CHAR_USB);
       }
       break;
 
     case TELA_DESCANSO:
+      atualizarLedVaiEVem(agora, INTERVALO_VAI_VEM_DESC_MS);
+      if (ultimaClasseTravada != 'W' && inicioWaitMs > 0 && (agora - inicioWaitMs >= TEMPO_WAIT_LIMPAR_MS)) {
+        ultimaClasseTravada = 'W';
+      }
+      if (melodiaAtual == nullptr && (agora - ultimoResyncLcdMs >= INTERVALO_RESYNC_LCD_MS)) {
+        ressincronizarLCD(false);
+        redesenharTelaAtual();
+      }
       if (agora - ultimaAnimMs >= INTERVALO_LETREIRO_MS) {
         ultimaAnimMs = agora;
-        desenharLetreiro(textoDescanso);
-      }
-      if (agora - ultimoPiscaMs >= 1000) {
-        ultimoPiscaMs = agora;
-        estadoPisca = !estadoPisca;
-        digitalWrite(PIN_LED_VERDE, estadoPisca ? HIGH : LOW);
+        desenharLetreiro(textoDescanso, true);
       }
       break;
 
@@ -692,6 +847,18 @@ void loop() {
       if (dt >= TEMPO_TRAVA_MS) {
         entrarModoAguardando(false);
       } else {
+        if (classeAtual == 'B') {
+          // Piscada dupla rápida nos primeiros 360 ms, depois Amarelo fixo
+          if (dt < 360) {
+            bool aceso = ((dt / 90) % 2) == 0;
+            definirLeds(aceso, false, false);
+          } else {
+            definirLeds(true, false, false);
+          }
+        } else {
+          // Garrafa: somente Verde fixo
+          definirLeds(false, true, false);
+        }
         desenharBarraTrava(dt);
       }
       break;
@@ -702,6 +869,13 @@ void loop() {
         entrarModoDescanso();
         break;
       }
+      if (ultimaClasseTravada != 'W' && inicioWaitMs > 0 && (agora - inicioWaitMs >= TEMPO_WAIT_LIMPAR_MS)) {
+        ultimaClasseTravada = 'W';
+      }
+      if (melodiaAtual == nullptr && (agora - ultimoResyncLcdMs >= INTERVALO_RESYNC_LCD_MS)) {
+        ressincronizarLCD(false);
+        redesenharTelaAtual();
+      }
       if (agora - ultimaAnimMs >= INTERVALO_SCANNER_MS) {
         ultimaAnimMs = agora;
         desenharScannerAguardando();
@@ -709,7 +883,7 @@ void loop() {
       if (agora - ultimoPiscaMs >= INTERVALO_PISCA_MS) {
         ultimoPiscaMs = agora;
         estadoPisca = !estadoPisca;
-        digitalWrite(PIN_LED_VERDE, estadoPisca ? HIGH : LOW);
+        definirLeds(false, estadoPisca, estadoPisca); // Verde + Vermelho piscando juntos
       }
       break;
   }

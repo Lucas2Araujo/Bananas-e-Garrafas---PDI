@@ -3,9 +3,11 @@
 import pickle
 import time
 import cv2
-from PySide6.QtCore import Qt
+import numpy as np
+from PySide6.QtCore import Qt, QTimer
 from PySide6.QtWidgets import (
     QComboBox,
+    QFileDialog,
     QGroupBox,
     QHBoxLayout,
     QLabel,
@@ -19,11 +21,13 @@ from PySide6.QtWidgets import (
 from src.esteira import (
     MODELOS_DEMO_DIR,
     PRESETS_DEMO,
+    RAIZ,
     PonteSerialESP,
     carregar_modelo as carregar_modelo_demo,
     desenhar_painel as desenhar_painel_esteira,
     detectar_cameras_ativas,
     listar_portas_seriais,
+    processar_frame,
 )
 from src.ui.tema import cv2_to_qpixmap
 from src.ui.workers import TreinoPresetsWorker
@@ -88,14 +92,20 @@ class AbaEsteiraMixin:
         self.btn_esteira_toggle.clicked.connect(self._alternar_esteira)
         lc.addWidget(self.btn_esteira_toggle)
 
+        self.btn_esteira_testar_img = QPushButton("🖼️ Testar Imagem (Foto → ESP32)")
+        self.btn_esteira_testar_img.setProperty("variant", "secondary")
+        self.btn_esteira_testar_img.setToolTip("Classifica uma foto do computador com o preset atual e envia ao ESP32 conectado")
+        self.btn_esteira_testar_img.clicked.connect(self._testar_imagem_esteira)
+        lc.addWidget(self.btn_esteira_testar_img)
+
         self.btn_modo_apresentacao = QPushButton("🎬 Abrir Modo Apresentação (Tela Cheia)")
         self.btn_modo_apresentacao.setToolTip("Abre a interface limpa de apresentação da esteira para projetor/defesa")
         self.btn_modo_apresentacao.clicked.connect(self._abrir_modo_apresentacao)
         lc.addWidget(self.btn_modo_apresentacao)
         ctrl_col.addWidget(grp_cam)
 
-        # 3) Conexão ESP32 (Serial USB)
-        grp_esp = QGroupBox("3. Hardware ESP32 / ESP8266 (Serial USB)")
+        # 3) Conexão ESP32 (Wi-Fi Auto + Serial USB)
+        grp_esp = QGroupBox("3. Hardware ESP32 (Wi-Fi Auto / Serial USB)")
         le = QVBoxLayout(grp_esp)
         porta_row = QHBoxLayout()
         self.cmb_esp_porta = QComboBox()
@@ -108,7 +118,7 @@ class AbaEsteiraMixin:
         porta_row.addWidget(btn_ref)
         le.addLayout(porta_row)
 
-        self.btn_esp_conectar = QPushButton("🔌 Conectar ESP32 (115200)")
+        self.btn_esp_conectar = QPushButton("🔌 Conectar ESP32 (Wi-Fi / USB)")
         self.btn_esp_conectar.clicked.connect(self._alternar_esp)
         le.addWidget(self.btn_esp_conectar)
 
@@ -232,26 +242,92 @@ class AbaEsteiraMixin:
             self.esp_ponte.fechar()
             self.esp_ponte = None
             if ja_conectada:
-                self.btn_esp_conectar.setText("🔌 Conectar ESP32 (115200)")
+                self.btn_esp_conectar.setText("🔌 Conectar ESP32 (Wi-Fi / USB)")
                 self.lbl_esp_status.setText("⚪ Desconectada (Modo Simulador)")
                 self._log_esp("ESP32 desconectada.")
                 return
 
         porta = self.cmb_esp_porta.currentText()
-        if not porta or porta.startswith("Nenhuma"):
-            QMessageBox.warning(self, "ESP32", "Nenhuma porta USB detectada. Plugue o cabo USB da ESP32 e clique em 🔄.")
-            return
-        self.esp_ponte = PonteSerialESP(porta, baud=115200, modo="serial")
+        porta_fb = porta if (porta and not porta.startswith("Nenhuma")) else "AUTO"
+        self.esp_ponte = PonteSerialESP(porta_fb, baud=115200, modo="auto")
         if self.esp_ponte.conectado:
             self.btn_esp_conectar.setText("⏹ Desconectar ESP32")
-            self.lbl_esp_status.setText(f"🟢 Conectada em {self.esp_ponte.porta} (115200 baud)")
-            self._log_esp(f"Conectada em {self.esp_ponte.porta}.")
+            self.lbl_esp_status.setText(f"🟢 Conectada via {self.esp_ponte.canal_ativo}")
+            self._log_esp(f"Conectada via {self.esp_ponte.canal_ativo}.")
         else:
-            detalhe = self.esp_ponte.ultimo_erro or "verifique permissão dialout/porta ocupada"
+            detalhe = self.esp_ponte.ultimo_erro or "verifique Wi-Fi 'EsteiraPDI' ou cabo USB"
             self.esp_ponte.fechar()
             self.esp_ponte = None
-            self.lbl_esp_status.setText(f"🔴 Falha ao abrir {porta} ({detalhe})")
-            self._log_esp(f"Falha ao conectar em {porta}: {detalhe}.")
+            self.lbl_esp_status.setText(f"⚪ ESP32 não detectada em Wi-Fi (192.168.4.1) nem USB ({detalhe})")
+            self._log_esp(f"ESP32 offline: {detalhe}.")
+
+    def _testar_imagem_esteira(self):
+        if self.esteira_modelo is None:
+            QMessageBox.warning(self, "Modelo", "Carregue ou treine um preset primeiro.")
+            return
+        if self.timer_esteira.isActive():
+            self._alternar_esteira()
+
+        pasta_ini = str(RAIZ / "dataset") if (RAIZ / "dataset").exists() else str(RAIZ)
+        caminho, _ = QFileDialog.getOpenFileName(
+            self,
+            "Escolher foto para testar na Esteira (e enviar ao ESP32)",
+            pasta_ini,
+            "Imagens (*.jpg *.jpeg *.png *.bmp *.webp);;Todos os arquivos (*)",
+        )
+        if not caminho:
+            return
+        img = cv2.imread(caminho)
+        if img is None:
+            QMessageBox.warning(self, "Imagem", f"Não foi possível ler a imagem:\n{caminho}")
+            return
+
+        mapa_roi = {0: "pdi", 1: "yolo", 2: "caixa_fixa", 3: "sem_roi"}
+        modo_roi = mapa_roi.get(self.cmb_esteira_roi.currentIndex(), "pdi")
+        t0 = time.perf_counter()
+        res, probs, motivo = processar_frame(img, self.esteira_modelo, self.esteira_extratores, self.esteira_cfg, modo_roi)
+        dt_ms = (time.perf_counter() - t0) * 1000.0
+
+        if probs is None:
+            cmd = "WAIT"
+            status = f"Sem objeto válido ({motivo}) • {dt_ms:.0f} ms"
+            cor = (100, 116, 139)
+            self.lbl_esteira_decisao.setStyleSheet(
+                "background: #f8fafc; border: 2px solid #cbd5e1; border-radius: 12px; padding: 14px; font-size: 20px; font-weight: 800; color: #334155;"
+            )
+            self.lbl_esteira_decisao.setText(status)
+        else:
+            pred = int(np.argmax(probs))
+            conf = int(round(float(probs[pred]) * 100.0))
+            if pred == 1:
+                cmd = f"B:{conf}"
+                status = f"BANANA ({conf}%) — {caminho.split('/')[-1]} ({dt_ms:.0f} ms)"
+                cor = (24, 150, 230)
+                self.lbl_esteira_decisao.setStyleSheet(
+                    "background: #fef3c7; border: 3px solid #d97706; border-radius: 12px; padding: 14px; font-size: 22px; font-weight: 800; color: #92400e;"
+                )
+                self.lbl_esteira_decisao.setText(f"🍌 {status}")
+            else:
+                cmd = f"G:{conf}"
+                status = f"GARRAFA ({conf}%) — {caminho.split('/')[-1]} ({dt_ms:.0f} ms)"
+                cor = (235, 99, 37)
+                self.lbl_esteira_decisao.setStyleSheet(
+                    "background: #dbeafe; border: 3px solid #2563eb; border-radius: 12px; padding: 14px; font-size: 22px; font-weight: 800; color: #1e3a8a;"
+                )
+                self.lbl_esteira_decisao.setText(f"🍾 {status}")
+
+        if self.esp_ponte is not None and self.esp_ponte.conectado:
+            if cmd != "WAIT":
+                self._enviar_cmd_esp("WAIT", forcar=True)
+                QTimer.singleShot(90, lambda c=cmd: self._enviar_cmd_esp(c, forcar=True))
+            else:
+                self._enviar_cmd_esp("WAIT", forcar=True)
+        else:
+            self._enviar_cmd_esp(cmd, forcar=True)
+
+        esp_ok = self.esp_ponte is not None and self.esp_ponte.conectado
+        painel, _ = desenhar_painel_esteira(img, res, cmd, status, cor, 1000.0 / max(dt_ms, 1.0), esp_ok)
+        self.lbl_esteira_video.setPixmap(cv2_to_qpixmap(painel, 860, 560))
 
     def _enviar_cmd_esp(self, cmd: str, forcar: bool = False):
         if self.esp_ponte is not None and self.esp_ponte.conectado:

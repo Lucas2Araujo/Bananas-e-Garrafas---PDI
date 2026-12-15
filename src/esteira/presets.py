@@ -252,6 +252,16 @@ def treinar_presets_demo(progresso_cb=None, chaves: tuple[str, ...] | None = Non
         clf_final = _criar_clf(calibrado=True)
         clf_final.fit(X_final, y_final)
 
+        from src.core.validacao_metricas import nomes_features
+        from src.ui.renderizadores import construir_dados_pca_svm
+
+        pca_viz = construir_dados_pca_svm(
+            X_pipe,
+            y_arr,
+            features_selecionadas=feats_sel,
+            nomes_todos=nomes_features(spec["extratores"]),
+        )
+
         pacote = {
             "chave": chave,
             "titulo": spec["titulo"],
@@ -261,6 +271,7 @@ def treinar_presets_demo(progresso_cb=None, chaves: tuple[str, ...] | None = Non
             "extratores": spec["extratores"],
             "features_selecionadas": spec.get("features_selecionadas"),
             "cfg": spec["cfg"],
+            "pca_viz": pca_viz,
             "acc_mean": round(float(np.mean(accs) * 100.0), 2),
             "acc_std": round(float(np.std(accs) * 100.0), 2),
             "f1_mean": round(float(np.mean(f1s) * 100.0), 2),
@@ -275,5 +286,5 @@ def treinar_presets_demo(progresso_cb=None, chaves: tuple[str, ...] | None = Non
         if chave == "enxuto_13d_svm":
             with open(MODELO_PADRAO, "wb") as f:
                 pickle.dump(pacote, f)
-        resumo[chave] = {k: v for k, v in pacote.items() if k != "modelo"}
+        resumo[chave] = {k: v for k, v in pacote.items() if k not in ("modelo", "pca_viz")}
     return resumo

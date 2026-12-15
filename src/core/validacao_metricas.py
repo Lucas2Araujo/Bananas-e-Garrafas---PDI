@@ -229,6 +229,9 @@ def avaliar_modelo_cv(
     k_subclusters: int = 0,
     subclasses_arr: np.ndarray | None = None,
     pca_componentes: int | None = None,
+    features_selecionadas: tuple[str, ...] | None = None,
+    ious_arr: np.ndarray | None = None,
+    filtro_iou_treino: float = 0.0,
 ) -> dict:
     """
     Avalia RF ou SVM (kernel RBF com StandardScaler dentro do fold) sob Stratified K-Fold CV.
@@ -237,6 +240,25 @@ def avaliar_modelo_cv(
     Quando k_subclusters >= 2, descobre K sub-clusters por classe via KMeans apenas no treino
     do fold, treina um classificador multiclasse e mapeia a predição de volta para {0, 1}.
     """
+    nomes_base = nomes_features(extratores)
+    grupos_base = grupos_features(extratores)
+    if features_selecionadas:
+        idx_map = {n: i for i, n in enumerate(nomes_base)}
+        sel_idxs = [idx_map[f] for f in features_selecionadas if f in idx_map]
+        if sel_idxs:
+            X_gt_arr = X_gt_arr[:, sel_idxs]
+            X_pipe_arr = X_pipe_arr[:, sel_idxs]
+            if X_grab_arr is not None and len(X_grab_arr) > 0:
+                X_grab_arr = X_grab_arr[:, sel_idxs]
+            if X_aug_arr is not None and len(X_aug_arr) > 0:
+                X_aug_arr = X_aug_arr[:, sel_idxs]
+            nomes = [nomes_base[i] for i in sel_idxs]
+            grupos = [grupos_base[i] for i in sel_idxs]
+        else:
+            nomes, grupos = nomes_base, grupos_base
+    else:
+        nomes, grupos = nomes_base, grupos_base
+
     cv = StratifiedKFold(n_splits=n_splits, shuffle=True, random_state=42)
     y_pred = np.zeros_like(y_arr)
     acc_folds, f1_folds = [], []
@@ -245,6 +267,10 @@ def avaliar_modelo_cv(
     imps_folds = []
 
     for train_idx, test_idx in cv.split(X_pipe_arr, y_arr):
+        if filtro_iou_treino > 0 and ious_arr is not None:
+            tr_ok = train_idx[ious_arr[train_idx] >= filtro_iou_treino]
+            if len(tr_ok) >= 20:
+                train_idx = tr_ok
         if modo_experimento == "gt_para_gt":
             X_tr, y_tr = X_gt_arr[train_idx], y_arr[train_idx]
             X_te = X_gt_arr[test_idx]
@@ -331,8 +357,6 @@ def avaliar_modelo_cv(
     rec_global = float(recall_score(y_arr, y_pred, average="macro", zero_division=0))
     cm = confusion_matrix(y_arr, y_pred, labels=[0, 1])
 
-    nomes = nomes_features(extratores)
-    grupos = grupos_features(extratores)
     importancias = []
     peso_forma = 0.0
     peso_textura = 0.0
@@ -503,6 +527,8 @@ def executar_validacao_pipeline(
     n_aug: int = 0,
     k_subclusters: int = 0,
     usar_subclasses_csv: bool = False,
+    features_selecionadas: tuple[str, ...] | None = None,
+    filtro_iou_treino: float = 0.0,
 ) -> dict:
     """
     Avalia o pipeline unificado em todo o dataset rotulado.
@@ -543,6 +569,9 @@ def executar_validacao_pipeline(
         orig_idx_aug=dados.get("orig_idx_aug"),
         k_subclusters=k_subclusters,
         subclasses_arr=subclasses_arr,
+        features_selecionadas=features_selecionadas,
+        ious_arr=dados.get("ious"),
+        filtro_iou_treino=filtro_iou_treino,
     )
 
     nomes_cls = {0: "Garrafa", 1: "Banana"}
@@ -558,6 +587,14 @@ def executar_validacao_pipeline(
                 "dice": meta["dice"],
             })
     erros.sort(key=lambda e: e["iou"])
+
+    nomes_base = nomes_features(extratores)
+    if features_selecionadas:
+        idx_map = {n: i for i, n in enumerate(nomes_base)}
+        sel_idxs = [idx_map[f] for f in features_selecionadas if f in idx_map]
+        X_pipe_sel = dados["X_pipe"][:, sel_idxs] if sel_idxs else dados["X_pipe"]
+    else:
+        X_pipe_sel = dados["X_pipe"]
 
     return {
         "n_amostras": len(y_arr),
@@ -589,6 +626,9 @@ def executar_validacao_pipeline(
         "erros": erros,
         "modo_experimento": modo_experimento,
         "tipo_modelo": tipo_modelo,
+        "X_pipe_sel": X_pipe_sel,
+        "y": y_arr,
+        "features_selecionadas": features_selecionadas,
     }
 
 

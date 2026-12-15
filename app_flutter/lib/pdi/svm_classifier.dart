@@ -274,7 +274,7 @@ class SvmClassifier {
 
     final rawIdx = data['feature_indices'] as List?;
     final List<int>? featIndices =
-        rawIdx != null ? rawIdx.cast<num>().map((e) => e.toInt()).toList() : null;
+        rawIdx?.cast<num>().map((e) => e.toInt()).toList();
 
     final pCfg = (data['pipeline_cfg'] as Map<String, dynamic>?) ??
         (data['cfg'] as Map<String, dynamic>?) ??

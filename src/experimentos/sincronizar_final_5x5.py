@@ -144,8 +144,8 @@ def _pad_orig(im: np.ndarray, size: int = 300) -> np.ndarray:
 
 
 def regenerar_slide_13_bifurcacao():
-    """Par limpo (000608.jpg PET + 002110.jpg Banana) com máscara pós-5x5+Fill preenchida (sem furinhos!)."""
-    pet_p = RAIZ / "dataset" / "reciclavel" / "000608.jpg"
+    """Par limpo (002133.jpg PET translúcida + 002110.jpg Banana) com máscara pós-5x5+Fill preenchida."""
+    pet_p = RAIZ / "dataset" / "reciclavel" / "002133.jpg"
     ban_p = RAIZ / "dataset" / "organico" / "002110.jpg"
     cfg = _cfg()
 
@@ -191,26 +191,14 @@ def regenerar_slide_13_bifurcacao():
 
 
 def regenerar_slide_17_chain():
-    """Escolhe uma garrafa bem alinhada (com ChainDiff_0 alto > banana curva) para comparação intuitiva no Slide 17."""
+    """Usa a garrafa PET translúcida (002133.jpg, mesma do Slide 13) vs banana curva (002110.jpg) no Slide 17."""
     cfg = _cfg()
     ban_p = RAIZ / "dataset" / "organico" / "002110.jpg"
+    pet_p = RAIZ / "dataset" / "reciclavel" / "002133.jpg"
     res_b = executar_pipeline_unificado(cv2.imread(str(ban_p)), cfg)
+    res_p = executar_pipeline_unificado(cv2.imread(str(pet_p)), cfg)
     vec_b = extrair_vetor_caracteristicas(res_b["roi_bgr_feat"], res_b["mask_feat"], extratores=("chain_inv",))
-
-    best_pet = None
-    for p in sorted((RAIZ / "dataset" / "reciclavel").glob("*.jpg"))[:60]:
-        im = cv2.imread(str(p))
-        if im is None:
-            continue
-        r = executar_pipeline_unificado(im, cfg)
-        v = extrair_vetor_caracteristicas(r["roi_bgr_feat"], r["mask_feat"], extratores=("chain_inv",))
-        # Queremos PET com passos retos ChainDiff_0 > Banana + boa separação
-        diff0 = float(v[0] - vec_b[0])
-        if diff0 > 0.03:
-            if best_pet is None or diff0 > best_pet[0]:
-                best_pet = (diff0, p, r, v)
-
-    _, pet_p, res_p, vec_p = best_pet
+    vec_p = extrair_vetor_caracteristicas(res_p["roi_bgr_feat"], res_p["mask_feat"], extratores=("chain_inv",))
 
     fig = plt.figure(figsize=(11.8, 5.1), dpi=300)
     gs = fig.add_gridspec(1, 3, width_ratios=[1.0, 1.0, 1.45], wspace=0.26)

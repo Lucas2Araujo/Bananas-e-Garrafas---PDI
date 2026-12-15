@@ -48,10 +48,20 @@ class EstudioPDIWindow(AbaEstudioMixin, AbaBenchmarkMixin, AbaEsteiraMixin, QMai
         self._ultima_img_inspetor: np.ndarray | None = None
         self._ultimo_titulo_export: str = ""
 
-        # Modelo Classificador (RF ou SVM)
+        # Modelo Classificador (RF ou SVM) e Nuvem PCA 2D
         self.rf_modelo = None
         self.modelo_meta: dict = {}
         self._carregar_modelo_salvo()
+        self.extratores_preset_ativos: tuple[str, ...] | None = (
+            tuple(self.modelo_meta["extratores"]) if self.modelo_meta.get("extratores") else None
+        )
+        self.features_selecionadas_ativas: tuple[str, ...] | None = (
+            tuple(self.modelo_meta["features_selecionadas"]) if self.modelo_meta.get("features_selecionadas") else None
+        )
+        self.pca_viz_atual: dict | None = self.modelo_meta.get("pca_viz")
+        self._ultimo_x_vetor: np.ndarray | None = None
+        self._ultima_pred: int | None = None
+        self._ultima_conf: float | None = None
         self._carregando_preset = False
 
         # Webcam Live
@@ -81,8 +91,19 @@ class EstudioPDIWindow(AbaEstudioMixin, AbaBenchmarkMixin, AbaEsteiraMixin, QMai
         self._janela_apresentacao = None
 
         self._construir_ui()
+        # Abre diretamente no campeão oficial Enxuto 13d (512px, 5×5, SVM RBF)
+        idx_13d = next((i for i, (_, k) in enumerate(self._preset_keys) if k == "demo:enxuto_13d_svm"), -1)
+        if idx_13d >= 0:
+            self.cmb_preset.blockSignals(True)
+            self.cmb_preset.setCurrentIndex(idx_13d)
+            self.cmb_preset.blockSignals(False)
+            self._ao_selecionar_preset(idx_13d)
+        if hasattr(self, "cmb_modelo_bench"):
+            self.cmb_modelo_bench.setCurrentIndex(1)
+        if hasattr(self, "_esteira_preset_keys") and "enxuto_13d_svm" in self._esteira_preset_keys:
+            self.cmb_esteira_preset.setCurrentIndex(self._esteira_preset_keys.index("enxuto_13d_svm"))
         self._carregar_dataset_inicial()
-        self._carregar_preset_esteira(0)
+        self._carregar_preset_esteira(self.cmb_esteira_preset.currentIndex())
 
     def _carregar_modelo_salvo(self):
         for nome_arq in ("modelo_pdi.pkl", "modelo_rf.pkl"):
